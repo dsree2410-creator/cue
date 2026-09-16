@@ -1,8 +1,5 @@
+// AsyncStorage is mocked globally in jest.setup.ts.
 import { persistMandatoryUpdateFlag, readMandatoryUpdateFlag } from "./updateGate.ts";
-
-jest.mock("@react-native-async-storage/async-storage", () =>
-  jest.requireActual("@react-native-async-storage/async-storage/jest/async-storage-mock"),
-);
 
 describe("updateGate (M10 sticky mandatory-update flag)", () => {
   it("defaults to false when nothing has been persisted", async () => {

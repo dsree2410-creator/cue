@@ -35,6 +35,11 @@ export class MockAuthService implements AuthService {
   private forceNetworkError = false;
 
   constructor() {
+    this.seed();
+  }
+
+  private seed(): void {
+    this.users = new Map();
     const seeded: MockUser = {
       id: nextId(),
       email: "asha.kumar@gmail.com",
@@ -51,6 +56,20 @@ export class MockAuthService implements AuthService {
   }
   __setLatencyMs(ms: number): void {
     this.latencyMs = ms;
+  }
+  /** Test/dev hook — the real code is emailed, never surfaced in the UI or
+   * any log; tests otherwise have no way to complete the recovery flow. */
+  __getPendingRecoveryCode(): string | null {
+    return this.pendingRecovery?.code ?? null;
+  }
+  /** Test/dev hook — this class is a module-level singleton in the app's
+   * service container (services.auth), so screen tests that sign up, sign
+   * in, or change a password need a way back to a clean seeded state
+   * between tests, the same way a fresh process would start. */
+  __reset(): void {
+    this.seed();
+    this.currentSession = null;
+    this.pendingRecovery = null;
   }
 
   private async simulateLatency(): Promise<void> {

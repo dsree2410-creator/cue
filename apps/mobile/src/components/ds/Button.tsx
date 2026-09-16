@@ -39,6 +39,11 @@ export interface ButtonProps {
    * ghost buttons need this (handoff §8 item 10: they must read navy-on-
    * white, not white-on-pale, when pressed). */
   pressedStyleOverride?: { bg: string; fg: string; border?: string };
+  /** Overrides the resting (unpressed) text/icon color regardless of tone —
+   * paired with pressedStyleOverride for the same welcome-screen buttons,
+   * which must read white-on-navy at rest (outline/ghost's default tone
+   * colors are navy-on-transparent, meant for a light background). */
+  foregroundOverride?: string;
   testID?: string;
   accessibilityHint?: string;
 }
@@ -58,6 +63,7 @@ export function Button({
   onPress,
   style,
   pressedStyleOverride,
+  foregroundOverride,
   testID,
   accessibilityHint,
 }: ButtonProps) {
@@ -99,7 +105,7 @@ export function Button({
       }}
     >
       {({ pressed }) => {
-        const fg = disabled ? colors.action.disabledFg : pressed && pressedStyleOverride ? pressedStyleOverride.fg : t.fg;
+        const fg = disabled ? colors.action.disabledFg : pressed && pressedStyleOverride ? pressedStyleOverride.fg : (foregroundOverride ?? t.fg);
         const textStyle: TextStyle = {
           fontFamily: typography.fontFamily.body,
           fontWeight: typography.fontWeight.semibold,

@@ -59,11 +59,21 @@ describe("MockAuthService", () => {
     const service = makeService();
     await service.sendRecoveryCode("asha.kumar@gmail.com");
 
-    // The mock doesn't expose the generated code directly, so brute-force
-    // isn't practical here; instead verify the invalid path, then drive the
-    // reset via updatePassword after a manually-known code by re-sending
-    // with a forced RNG is out of scope — assert the invalid-code rejection
-    // and that updatePassword still requires a verified identity.
+    const code = service.__getPendingRecoveryCode();
+    expect(code).toMatch(/^\d{6}$/);
+    await service.verifyRecoveryCode("asha.kumar@gmail.com", code!);
+    await service.updatePassword({ newPassword: "NewPass1" });
+
+    await expect(service.signIn({ email: "asha.kumar@gmail.com", password: "Password1", keepSignedIn: false })).rejects.toMatchObject({
+      code: "invalid_credentials",
+    });
+    const session = await service.signIn({ email: "asha.kumar@gmail.com", password: "NewPass1", keepSignedIn: false });
+    expect(session.email).toBe("asha.kumar@gmail.com");
+  });
+
+  it("rejects verifying the wrong code without consuming the pending request", async () => {
+    const service = makeService();
+    await service.sendRecoveryCode("asha.kumar@gmail.com");
     await expect(service.verifyRecoveryCode("asha.kumar@gmail.com", "000001")).rejects.toMatchObject({
       code: "code_invalid_or_expired",
     });
@@ -99,5 +109,17 @@ describe("MockAuthService", () => {
     await expect(service.signIn({ email: "asha.kumar@gmail.com", password: "Password1", keepSignedIn: true })).rejects.toMatchObject({
       code: "network",
     });
+  });
+
+  it("__reset restores the seeded account, clearing any session or password change", async () => {
+    const service = makeService();
+    await service.signIn({ email: "asha.kumar@gmail.com", password: "Password1", keepSignedIn: true });
+    await service.updatePassword({ currentPassword: "Password1", newPassword: "Changed1" });
+
+    service.__reset();
+
+    expect(await service.getSession()).toBeNull();
+    const session = await service.signIn({ email: "asha.kumar@gmail.com", password: "Password1", keepSignedIn: true });
+    expect(session.email).toBe("asha.kumar@gmail.com");
   });
 });

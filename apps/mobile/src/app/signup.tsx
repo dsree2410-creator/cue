@@ -1,12 +1,109 @@
+import { useState } from "react";
+import { Text, View } from "react-native";
+import { router } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
-import { ScreenPlaceholder } from "@/components/chrome/ScreenPlaceholder.tsx";
+import { Button } from "@/components/ds/Button.tsx";
+import { Input } from "@/components/ds/Input.tsx";
+import { Checkbox } from "@/components/ds/Checkbox.tsx";
+import { StatusAlert } from "@/components/ds/StatusAlert.tsx";
+import { PasswordRequirementsCard } from "@/components/auth/PasswordRequirementsCard.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
+import { useSpeechController } from "@/speech/SpeechProvider.tsx";
+import { services } from "@/services/container.ts";
+import { AuthError } from "@/services/contracts/auth.ts";
+import { authCopy } from "@/copy/index.ts";
+import { signupPasswordRules } from "@/copy/passwordRules.ts";
+import { isValidEmail } from "@/lib/validation.ts";
+import { typography } from "@/theme/typography.ts";
+import { colors } from "@/theme/colors.ts";
 
 export default function SignupScreen() {
   const chrome = useAppChrome("signup");
+  const speech = useSpeechController();
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [agree, setAgree] = useState(false);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  function fail(message: string) {
+    setError(message);
+    speech.speak(message);
+  }
+
+  async function submitSignup() {
+    if (name.trim().length < 2) return fail(authCopy.errors.nameRequired);
+    if (!isValidEmail(email)) return fail(authCopy.errors.emailInvalid);
+    const unmetRule = signupPasswordRules.find((rule) => !rule.test(password));
+    if (unmetRule) return fail(`${unmetRule.text}.`);
+    if (!agree) return fail(authCopy.errors.termsRequired);
+
+    setError("");
+    setSubmitting(true);
+    try {
+      const session = await services.auth.signUp({ fullName: name.trim(), email: email.trim(), password, termsAccepted: agree });
+      await services.sessionStorage.save(session);
+      setPassword("");
+      speech.speak(authCopy.accountCreated);
+      router.replace("/permissions");
+    } catch (e) {
+      fail(e instanceof AuthError ? e.message : authCopy.errors.emailInvalid);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function togglePassword() {
+    setShowPassword((v) => !v);
+    speech.speak(showPassword ? authCopy.passwordShown : authCopy.passwordHidden);
+  }
+
   return (
     <AppShell {...chrome}>
-      <ScreenPlaceholder routeName="signup" />
+      <Text style={{ fontFamily: typography.fontFamily.heading, fontSize: 26, lineHeight: 26 * 1.2, color: colors.text.heading }}>Create your account</Text>
+      <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.body, lineHeight: typography.fontSize.body * 1.55, color: colors.text.body }}>
+        Three fields, then setup continues. Cue reads each field aloud as you reach it.
+      </Text>
+
+      <Input label="Your name" icon="user" placeholder="What should Cue call you?" value={name} onChangeText={setName} />
+      <Input label="Email" icon="mail" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
+      <Input
+        label="Password"
+        icon="lock"
+        placeholder="At least 8 characters"
+        secureTextEntry={!showPassword}
+        value={password}
+        onChangeText={setPassword}
+      />
+      <Button tone="ghost" size="md" icon={showPassword ? "eye-off" : "eye"} onPress={togglePassword}>
+        {showPassword ? "Hide password" : "Show password"}
+      </Button>
+
+      <PasswordRequirementsCard rules={signupPasswordRules} password={password} />
+
+      <Checkbox label="I accept the terms and privacy notice" checked={agree} onChange={setAgree} />
+
+      {error ? <StatusAlert tone="danger" title={authCopy.alertTitles.signupOrSigninOrForgot} detail={error} chevron={false} /> : null}
+
+      <View style={{ marginTop: "auto", gap: 12 }}>
+        <Button tone="primary" size="lg" fullWidth onPress={submitSignup} disabled={submitting}>
+          Create account and continue
+        </Button>
+        <Button
+          tone="ghost"
+          size="md"
+          fullWidth
+          onPress={() => {
+            speech.speak(authCopy.goSignin);
+            router.push("/signin");
+          }}
+        >
+          I already have an account
+        </Button>
+      </View>
     </AppShell>
   );
 }
