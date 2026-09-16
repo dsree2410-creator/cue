@@ -1,0 +1,41 @@
+// SOS screen. Two copy points differ from Cue Prototype.dc.html by approved
+// decision, both recorded in docs/decisions.md:
+//
+// - M6: the hold duration is 2000ms (matching the on-screen copy and
+//   Practice's "Hold two seconds"), not the prototype code's 800ms — what
+//   users are told must be true.
+// - M7: Phase 2 has no real SMS/location sharing, so every line that claims
+//   a location message was or will be sent is dropped. The product owner
+//   confirmed the calling line should read "Calling Priya now." only
+//   (see docs/decisions.md M7). The same principle is applied to the
+//   counting-state detail line, which made the identical unverifiable claim
+//   ("Your location will be sent at the same time") — left in, it would be
+//   the same false claim on the same screen; this is the M7 decision
+//   applied consistently, not a separate new decision.
+
+export const sosCopy = {
+  holdDurationMs: 2000,
+
+  headline: {
+    idle: (contactName: string) => `Hold to call ${contactName}`,
+    counting: (contactName: string, count: number) => `Calling ${contactName} in ${count}`,
+    calling: (contactName: string) => `Calling ${contactName}`,
+  },
+  detail: {
+    idle: "Press and hold anywhere in this red area for two seconds.",
+    counting: "Cue will call as soon as the countdown ends.",
+    calling: "Calling now.",
+  },
+  holdLabel: {
+    idleOrArmed: "Hold anywhere to call",
+    counting: "Hold anywhere to cancel",
+    calling: "Call connected",
+  },
+  cancelHint: "A tap cannot cancel — taps happen in pockets.",
+
+  spokenArmCountdown: (contactName: string) => `Calling ${contactName} in 3, 2, 1 — hold anywhere to cancel.`,
+  spokenCancelled: "Call cancelled.",
+  spokenCalling: (contactName: string) => `Calling ${contactName} now.`,
+
+  noContactExplanation: "You don't have an emergency contact yet. Add one to use SOS.",
+} as const;
