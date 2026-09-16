@@ -23,7 +23,7 @@ interface QueueItem {
 export interface SpeechEngine {
   speak(text: string, opts: { language?: string; onDone: () => void; onStopped: () => void; onError: () => void }): void;
   stop(): void;
-  getAvailableVoicesAsync?: () => Promise<Array<{ language: string; identifier: string }>>;
+  getAvailableVoicesAsync?: () => Promise<{ language: string; identifier: string }[]>;
 }
 
 const defaultEngine: SpeechEngine = {

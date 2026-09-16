@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Animated, Text, View } from "react-native";
 import { Icon } from "./Icon.tsx";
 import { colors } from "@/theme/colors.ts";
@@ -29,8 +29,8 @@ export interface VoiceStatusProps {
 export function VoiceStatus({ state, title, detail }: VoiceStatusProps) {
   const active = state === "listening" || state === "speaking";
   const reducedMotion = useReducedMotion();
-  const scale = useRef(new Animated.Value(0.9)).current;
-  const opacity = useRef(new Animated.Value(0.9)).current;
+  const [scale] = useState(() => new Animated.Value(0.9));
+  const [opacity] = useState(() => new Animated.Value(0.9));
 
   useEffect(() => {
     if (!active || reducedMotion) {

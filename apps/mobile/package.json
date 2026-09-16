@@ -15,11 +15,14 @@
   "dependencies": {
     "@cue/shared": "workspace:*",
     "@expo/metro-runtime": "57.0.15",
+    "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/netinfo": "12.0.1",
     "@tanstack/react-query": "5.103.1",
+    "aes-js": "3.1.2",
     "expo": "57.0.23",
     "expo-application": "57.0.3",
     "expo-constants": "57.0.18",
+    "expo-crypto": "57.0.3",
     "expo-file-system": "57.0.7",
     "expo-font": "57.0.4",
     "expo-intent-launcher": "57.0.1",
@@ -43,6 +46,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.26.0",
+    "@types/aes-js": "3.1.4",
     "@testing-library/react-native": "14.0.1",
     "@types/jest": "^29.5.14",
     "@types/react": "~19.2.0",

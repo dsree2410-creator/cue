@@ -1,15 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { SpeechController } from "./SpeechController.ts";
 import { authCopy } from "@/copy/index.ts";
 
 const SpeechContext = createContext<SpeechController | null>(null);
 
 export function SpeechProvider({ children }: { children: ReactNode }) {
-  const controllerRef = useRef<SpeechController | null>(null);
-  if (!controllerRef.current) {
-    controllerRef.current = new SpeechController();
-  }
-  return <SpeechContext.Provider value={controllerRef.current}>{children}</SpeechContext.Provider>;
+  const [controller] = useState(() => new SpeechController());
+  return <SpeechContext.Provider value={controller}>{children}</SpeechContext.Provider>;
 }
 
 export function useSpeechController(): SpeechController {
