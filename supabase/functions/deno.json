@@ -1,0 +1,8 @@
+{
+  "imports": {
+    "zod": "npm:zod@^3.23.8",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@^2.45.4",
+    "aws4fetch": "npm:aws4fetch@^1.0.20",
+    "js-sha256": "npm:js-sha256@^0.11.0"
+  }
+}

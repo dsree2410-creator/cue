@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/fonts.css">
+<link rel="stylesheet" href="_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/colors.css">
+<link rel="stylesheet" href="_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/typography.css">
+<link rel="stylesheet" href="_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/spacing.css">
+<link rel="stylesheet" href="_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/elevation.css">
+<link rel="stylesheet" href="_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/motion.css">
+<link rel="stylesheet" href="_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/base.css">
+<link rel="stylesheet" href="_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/styles.css">
+<script src="_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/_ds_bundle.js"></script>
+<style>
+  body { margin: 0; background: #EBEFF5; }
+  a { color: #0F5B67; }
+  a:hover { color: #0F1F3D; }
+  :focus-visible { outline: 3px solid #FFB703; outline-offset: 2px; }
+  @keyframes cue-ping { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.9); opacity: 0; } }
+</style>
+</helmet>
+
+<div style="min-height:100vh;background:#EBEFF5;font-family:'Albert Sans',system-ui,sans-serif;color:#111827;padding:28px 24px 64px;display:flex;flex-direction:column;align-items:center;gap:24px;">
+
+  <div style="width:100%;max-width:1120px;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between;">
+    <div>
+      <div style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#0F5B67;font-weight:600;">Cue · Working prototype</div>
+      <h1 style="font-family:'Bitter',Georgia,serif;font-size:32px;line-height:1.15;letter-spacing:-0.01em;margin:8px 0 0;color:#0F1F3D;">Guiding you. Every step.</h1>
+    </div>
+    <div style="display:flex;gap:8px;background:#fff;border:1px solid #DFE4EC;border-radius:999px;padding:6px;">
+      <button type="button" onClick="{{ showMobile }}" style="{{ mobileTabStyle }}">Mobile app</button>
+      <button type="button" onClick="{{ showWeb }}" style="{{ webTabStyle }}">Web companion</button>
+    </div>
+  </div>
+
+  <div style="{{ shellStyle }}">
+
+    <sc-if value="{{ isMobile }}" hint-placeholder-val="{{ true }}">
+      <div style="height:30px;background:#0F1F3D;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:12px;font-weight:600;flex:none;">
+        <span>9:41</span>
+        <sc-if value="{{ statusConn }}" hint-placeholder-val="{{ true }}">
+          <span>{{ connLabel }}</span>
+        </sc-if>
+      </div>
+      <sc-if value="{{ showConn }}" hint-placeholder-val="{{ false }}">
+        <header style="background:#0F1F3D;padding:14px 16px 10px;flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <img src="assets/cue-mark.png" alt="" style="height:52px;width:auto;display:block;">
+            <span style="font-family:'Bitter',Georgia,serif;font-size:34px;font-weight:700;color:#fff;letter-spacing:-0.01em;">Cue</span>
+          </div>
+          <span style="display:flex;align-items:center;gap:8px;font-size:15px;color:#E7ECF4;">
+            <span style="width:10px;height:10px;border-radius:999px;background:#2E8B70;flex:none;"></span>{{ connLabel }}
+          </span>
+        </header>
+      </sc-if>
+      <sc-if value="{{ showAppBar }}" hint-placeholder-val="{{ false }}">
+      <header style="display:flex;align-items:center;gap:10px;background:#0F1F3D;padding:10px 12px;flex:none;">
+        <div style="flex:none;display:flex;align-items:center;gap:6px;min-width:64px;">
+          <sc-if value="{{ showLogo }}" hint-placeholder-val="{{ true }}">
+            <img src="assets/cue-mark.png" alt="Cue" style="height:32px;width:auto;display:block;">
+          </sc-if>
+          <sc-if value="{{ showBack }}" hint-placeholder-val="{{ false }}">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.IconButton" icon="arrow-left" label="Back" tone="inverse" size="sm" onClick="{{ goBack }}" hint-size="44px,44px"></x-import>
+          </sc-if>
+        </div>
+        <span style="flex:1;min-width:0;text-align:center;font-family:'Bitter',Georgia,serif;font-size:20px;font-weight:600;color:#fff;letter-spacing:-0.01em;">{{ title }}</span>
+        <div style="flex:none;display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:64px;">
+          <sc-if value="{{ showProfile }}" hint-placeholder-val="{{ false }}">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.IconButton" icon="circle-user-round" label="Profile" tone="inverse" size="sm" onClick="{{ goProfile }}" hint-size="44px,44px"></x-import>
+          </sc-if>
+        </div>
+      </header>
+      </sc-if>
+    </sc-if>
+
+    <sc-if value="{{ isWeb }}" hint-placeholder-val="{{ false }}">
+      <div style="height:44px;background:#0F1F3D;display:flex;align-items:center;gap:8px;padding:0 16px;flex:none;">
+        <span style="width:12px;height:12px;border-radius:999px;background:#FF5F57;"></span>
+        <span style="width:12px;height:12px;border-radius:999px;background:#FFBD2E;"></span>
+        <span style="width:12px;height:12px;border-radius:999px;background:#28C840;"></span>
+        <div style="margin-left:16px;color:#B9C4D6;font-size:13px;">Cue companion — {{ title }}</div>
+      </div>
+    </sc-if>
+
+    <div style="flex:1;min-height:0;display:flex;">
+
+      <sc-if value="{{ showSidebar }}" hint-placeholder-val="{{ false }}">
+        <nav style="width:248px;flex:none;background:#0F1F3D;padding:20px 14px;display:flex;flex-direction:column;gap:6px;">
+          <span style="display:flex;align-items:center;gap:10px;margin:0 6px 18px;">
+            <img src="assets/cue-mark.png" alt="" style="height:34px;width:auto;display:block;">
+            <span style="font-family:'Bitter',Georgia,serif;font-size:24px;font-weight:700;color:#fff;letter-spacing:-0.01em;">Cue</span>
+          </span>
+          <sc-for list="{{ navItems }}" as="item" hint-placeholder-count="4">
+            <button type="button" onClick="{{ item.go }}" style="{{ item.style }}">
+              <x-import component-from-global-scope="CueDesignSystem_7dbac3.Icon" name="{{ item.icon }}" size="{{ n22 }}" hint-size="22px,22px"></x-import>
+              <span>{{ item.label }}</span>
+            </button>
+          </sc-for>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="accent" size="md" full-width="{{ yes }}" icon="navigation" onClick="{{ goSearch }}" hint-size="100%,52px">Start guiding</x-import>
+            <p style="margin:0;font-size:13px;line-height:1.5;color:#B9C4D6;">The companion mirrors the phone. Anything here can also be done by voice.</p>
+          </div>
+        </nav>
+      </sc-if>
+
+      <main style="{{ mainStyle }}">
+
+        <sc-if value="{{ atWelcome }}" hint-placeholder-val="{{ true }}">
+          <div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:24px;">
+            <div style="flex:1;min-height:260px;border-radius:24px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);padding:36px 26px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:18px;">
+              <h2 style="font-family:'Bitter',serif;font-size:42px;line-height:1.05;letter-spacing:-0.01em;margin:0;color:#fff;text-wrap:pretty;">Welcome to Cue</h2>
+              <p style="margin:0;font-family:'Caacupe One',serif;font-size:28px;line-height:1.25;color:#FFB703;">Guiding your every step.</p>
+              <p style="margin:0;font-size:18px;line-height:1.55;color:#E7ECF4;max-width:30ch;">Cue reads what is in front of you and speaks short alerts, so you decide where to move.</p>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:18px;">
+              <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="accent" size="lg" full-width="{{ yes }}" onClick="{{ goSignup }}" hint-size="100%,60px">Start setup</x-import>
+              <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="outline" size="lg" full-width="{{ yes }}" icon="volume-2" onClick="{{ hearHow }}" dc-props="{{ outlineBtnProps }}" hint-size="100%,60px">Hear how Cue works</x-import>
+              <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" full-width="{{ yes }}" onClick="{{ goSignin }}" dc-props="{{ ghostBtnProps }}" hint-size="100%,52px">I already have an account</x-import>
+              <p style="margin:0;font-size:15px;line-height:1.5;color:#B9C4D6;text-align:center;">Setup takes about 4 minutes. Cue speaks every step.</p>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atSignup }}" hint-placeholder-val="{{ false }}">
+          <h2 style="font-family:'Bitter',serif;font-size:26px;line-height:1.2;margin:0;color:#0F1F3D;">Create your account</h2>
+          <p style="margin:0;font-size:17px;line-height:1.55;">Three fields, then setup continues. Cue reads each field aloud as you reach it.</p>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Your name" icon="user" placeholder="What should Cue call you?" value="{{ name }}" onChange="{{ onName }}" hint-size="100%,110px"></x-import>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Email" type="email" icon="mail" placeholder="you@example.com" value="{{ email }}" onChange="{{ onEmail }}" hint-size="100%,110px"></x-import>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Password" type="{{ pwType }}" icon="lock" placeholder="At least 8 characters" value="{{ pw }}" onChange="{{ onPw }}" hint-size="100%,110px"></x-import>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" icon="{{ pwIcon }}" onClick="{{ togglePw }}" hint-size="auto,52px">{{ pwToggleLabel }}</x-import>
+          <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;box-shadow:0 2px 6px rgba(15,31,61,.08);padding:18px;display:flex;flex-direction:column;gap:12px;">
+            <span style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0F5B67;font-weight:700;">Requirements</span>
+            <sc-for list="{{ signupRules }}" as="r" hint-placeholder-count="2">
+              <span style="display:flex;align-items:center;gap:12px;font-size:16px;color:#3A4250;">
+                <span style="{{ r.markStyle }}">{{ r.mark }}</span>{{ r.text }}
+              </span>
+            </sc-for>
+          </div>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Checkbox" label="I accept the terms and privacy notice" checked="{{ agree }}" onChange="{{ toggleAgree }}" hint-size="100%,56px"></x-import>
+          <sc-if value="{{ authErr }}" hint-placeholder-val="{{ false }}">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.StatusAlert" tone="danger" title="Check Your Details" detail="{{ authErr }}" hint-size="100%,92px"></x-import>
+          </sc-if>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="lg" full-width="{{ yes }}" onClick="{{ submitSignup }}" hint-size="100%,60px">Create account and continue</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" full-width="{{ yes }}" onClick="{{ goSignin }}" hint-size="100%,52px">I already have an account</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atSignin }}" hint-placeholder-val="{{ false }}">
+          <h2 style="font-family:'Bitter',serif;font-size:26px;line-height:1.2;margin:0;color:#0F1F3D;">Sign in to Cue</h2>
+          <p style="margin:0;font-size:17px;line-height:1.55;">Your saved places and alert settings come with your account. Cue reads every field aloud.</p>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Email" type="email" icon="mail" placeholder="you@example.com" value="{{ email }}" onChange="{{ onEmail }}" hint-size="100%,110px"></x-import>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Password" type="{{ pwType }}" icon="lock" placeholder="At least 8 characters" value="{{ pw }}" onChange="{{ onPw }}" hint-size="100%,110px"></x-import>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" icon="{{ pwIcon }}" onClick="{{ togglePw }}" hint-size="auto,52px">{{ pwToggleLabel }}</x-import>
+          <sc-if value="{{ authErr }}" hint-placeholder-val="{{ false }}">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.StatusAlert" tone="danger" title="Check Your Details" detail="{{ authErr }}" hint-size="100%,92px"></x-import>
+          </sc-if>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Checkbox" label="Keep me signed in" checked="{{ keep }}" onChange="{{ toggleKeep }}" hint-size="100%,56px"></x-import>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="lg" full-width="{{ yes }}" onClick="{{ submitSignin }}" hint-size="100%,60px">Sign in</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" full-width="{{ yes }}" onClick="{{ goForgot }}" hint-size="100%,52px">Forgot password?</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atForgot }}" hint-placeholder-val="{{ false }}">
+          <h2 style="font-family:'Bitter',serif;font-size:26px;line-height:1.2;margin:0;color:#0F1F3D;">Reset your password</h2>
+          <p style="margin:0;font-size:17px;line-height:1.55;">Enter the email on your account. Cue sends a 6-digit code that works for 30 minutes.</p>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Email" type="email" icon="mail" placeholder="you@example.com" value="{{ email }}" onChange="{{ onEmail }}" hint-size="100%,110px"></x-import>
+          <sc-if value="{{ authErr }}" hint-placeholder-val="{{ false }}">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.StatusAlert" tone="danger" title="Check Your Details" detail="{{ authErr }}" hint-size="100%,92px"></x-import>
+          </sc-if>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="lg" full-width="{{ yes }}" onClick="{{ sendCode }}" hint-size="100%,60px">Send the code</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" full-width="{{ yes }}" icon="arrow-left" onClick="{{ goSignin }}" hint-size="100%,52px">Back to sign in</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atSent }}" hint-placeholder-val="{{ false }}">
+          <h2 style="font-family:'Bitter',serif;font-size:26px;line-height:1.2;margin:0;color:#0F1F3D;">Check your email</h2>
+          <p style="margin:0;font-size:17px;line-height:1.55;">We sent a 6-digit code to {{ emailShown }}. Enter it below, or say the digits.</p>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.StatusAlert" tone="info" title="{{ codeStatusTitle }}" detail="{{ codeStatusDetail }}" hint-size="100%,92px"></x-import>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="6-digit code" type="text" icon="key-round" placeholder="123456" value="{{ code }}" onChange="{{ onCode }}" hint="The code expires in 30 minutes." hint-size="100%,130px"></x-import>
+          <sc-if value="{{ authErr }}" hint-placeholder-val="{{ false }}">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.StatusAlert" tone="danger" title="Code Not Accepted" detail="{{ authErr }}" hint-size="100%,92px"></x-import>
+          </sc-if>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="lg" full-width="{{ yes }}" onClick="{{ verifyCode }}" hint-size="100%,60px">Verify the code</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" full-width="{{ yes }}" icon="rotate-ccw" onClick="{{ resendCode }}" hint-size="100%,52px">{{ resendLabel }}</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atReset }}" hint-placeholder-val="{{ false }}">
+          <h2 style="font-family:'Bitter',serif;font-size:26px;line-height:1.2;margin:0;color:#0F1F3D;">{{ resetHeading }}</h2>
+          <p style="margin:0;font-size:17px;line-height:1.55;">Cue confirms each requirement out loud as you type.</p>
+          <sc-if value="{{ needsCurrent }}" hint-placeholder-val="{{ false }}">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Current password" type="{{ pwType }}" icon="lock" placeholder="Your password today" value="{{ cur }}" onChange="{{ onCur }}" hint-size="100%,110px"></x-import>
+          </sc-if>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="New password" type="{{ pwType }}" icon="lock" placeholder="At least 8 characters" value="{{ pw }}" onChange="{{ onPw }}" hint-size="100%,110px"></x-import>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Confirm new password" type="{{ pwType }}" icon="lock" placeholder="Type it again" value="{{ pw2 }}" onChange="{{ onPw2 }}" hint-size="100%,110px"></x-import>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" icon="{{ pwIcon }}" onClick="{{ togglePw }}" hint-size="auto,52px">{{ pwToggleLabel }}</x-import>
+          <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;box-shadow:0 2px 6px rgba(15,31,61,.08);padding:18px;display:flex;flex-direction:column;gap:12px;">
+            <span style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0F5B67;font-weight:700;">Requirements</span>
+            <sc-for list="{{ pwRules }}" as="r" hint-placeholder-count="3">
+              <span style="display:flex;align-items:center;gap:12px;font-size:16px;color:#3A4250;">
+                <span style="{{ r.markStyle }}">{{ r.mark }}</span>{{ r.text }}
+              </span>
+            </sc-for>
+          </div>
+          <sc-if value="{{ authErr }}" hint-placeholder-val="{{ false }}">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.StatusAlert" tone="danger" title="Password Not Saved" detail="{{ authErr }}" hint-size="100%,92px"></x-import>
+          </sc-if>
+          <div style="margin-top:auto;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="lg" full-width="{{ yes }}" onClick="{{ savePassword }}" hint-size="100%,60px">Save password</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atDone }}" hint-placeholder-val="{{ false }}">
+          <h2 style="font-family:'Bitter',serif;font-size:26px;line-height:1.2;margin:0;color:#0F1F3D;">Password updated</h2>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.StatusAlert" tone="safe" title="Password Changed" detail="Sign in with your new password. Other devices were signed out." hint-size="100%,92px"></x-import>
+          <p style="margin:0;font-size:17px;line-height:1.55;">If you did not make this change, contact cue@gmail.com straight away.</p>
+          <div style="margin-top:auto;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="lg" full-width="{{ yes }}" onClick="{{ goSignin }}" hint-size="100%,60px">Sign in</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atPermissions }}" hint-placeholder-val="{{ false }}">
+          <h2 style="font-family:'Bitter',serif;font-size:26px;line-height:1.2;margin:0;color:#0F1F3D;">Three permissions</h2>
+          <p style="margin:0;font-size:17px;line-height:1.55;">Cue needs these to detect obstacles and speak them. Nothing leaves your phone.</p>
+          <sc-for list="{{ perms }}" as="p" hint-placeholder-count="3">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="{{ p.icon }}" tone="{{ p.tone }}" title="{{ p.title }}" detail="{{ p.detail }}" trailing="{{ p.badge }}" onClick="{{ p.grant }}" hint-size="100%,76px"></x-import>
+          </sc-for>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="lg" full-width="{{ yes }}" onClick="{{ permsNext }}" hint-size="100%,60px">{{ permsCta }}</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" full-width="{{ yes }}" onClick="{{ goPairing }}" hint-size="100%,52px">Skip for now</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atPairing }}" hint-placeholder-val="{{ false }}">
+          <h2 style="font-family:'Bitter',serif;font-size:26px;line-height:1.2;margin:0;color:#0F1F3D;">{{ pairHeading }}</h2>
+          <p style="margin:0;font-size:17px;line-height:1.55;">Hold the button on the right arm until you hear two tones.</p>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.VoiceStatus" state="{{ pairVoiceState }}" title="{{ pairVoiceTitle }}" detail="{{ pairVoiceDetail }}" hint-size="100%,104px"></x-import>
+          <sc-if value="{{ pairFound }}" hint-placeholder-val="{{ false }}">
+            <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0F5B67;font-weight:700;">Found nearby</div>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="glasses" tone="teal" title="Cue Glasses" detail="Battery 82 percent" chevron="{{ yes }}" onClick="{{ pairConnect }}" hint-size="100%,76px"></x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="headphones" tone="teal" title="Earphones" detail="Connected" hint-size="100%,76px"></x-import>
+          </sc-if>
+          <div style="margin-top:auto;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="secondary" size="lg" full-width="{{ yes }}" icon="refresh-cw" onClick="{{ pairSearch }}" hint-size="100%,60px">Search again</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atAim }}" hint-placeholder-val="{{ false }}">
+          <h2 style="font-family:'Bitter',serif;font-size:26px;line-height:1.2;margin:0;color:#0F1F3D;">Face a wall of text</h2>
+          <p style="margin:0;font-size:17px;line-height:1.55;">Stand about a metre from a poster, a sign or a page. Cue will say what it can read.</p>
+          <div style="border-radius:16px;background:#0F1F3D;color:#fff;padding:26px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Icon" name="scan-line" size="{{ n40 }}" hint-size="40px,40px"></x-import>
+            <div style="font-family:'Bitter',serif;font-size:21px;">{{ aimReadTitle }}</div>
+            <p style="margin:0;font-size:17px;line-height:1.5;color:#E7ECF4;">{{ aimReadText }}</p>
+          </div>
+          <sc-if value="{{ aimChecked }}" hint-placeholder-val="{{ false }}">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.StatusAlert" tone="safe" title="Aim Looks Right" detail="Text is centred. The glasses are sitting straight." hint-size="100%,92px"></x-import>
+          </sc-if>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="lg" full-width="{{ yes }}" onClick="{{ aimNext }}" hint-size="100%,60px">{{ aimCta }}</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" full-width="{{ yes }}" onClick="{{ shareStatus }}" hint-size="100%,52px">Ask a sighted helper</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atPractice }}" hint-placeholder-val="{{ false }}">
+          <h2 style="font-family:'Bitter',serif;font-size:26px;line-height:1.2;margin:0;color:#0F1F3D;">Practise, don't read</h2>
+          <p style="margin:0;font-size:17px;line-height:1.55;">Try each gesture now. Cue confirms it out loud. Every gesture also has a button.</p>
+          <sc-for list="{{ gestures }}" as="g" hint-placeholder-count="3">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="{{ g.icon }}" tone="{{ g.tone }}" title="{{ g.title }}" detail="{{ g.detail }}" trailing="{{ g.badge }}" onClick="{{ g.run }}" hint-size="100%,76px"></x-import>
+          </sc-for>
+          <div style="margin-top:auto;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="lg" full-width="{{ yes }}" onClick="{{ finishSetup }}" hint-size="100%,60px">{{ practiceCta }}</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atHome }}" hint-placeholder-val="{{ false }}">
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Card" tone="brand" padding="lg" hint-size="100%,150px">
+            <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#FFB703;font-weight:700;">Spoken on launch</div>
+            <p style="margin:10px 0 0;font-family:'Bitter',serif;font-size:21px;line-height:1.35;color:#fff;">{{ launchLine }}</p>
+          </x-import>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="secondary" size="lg" full-width="{{ yes }}" icon="navigation" onClick="{{ goSearch }}" hint-size="100%,60px">Start guiding</x-import>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="accent" size="md" full-width="{{ yes }}" icon="banknote" onClick="{{ goCurrency }}" hint-size="100%,56px">Read a note</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="danger" size="md" full-width="{{ yes }}" icon="phone" onClick="{{ goSos }}" hint-size="100%,56px">Emergency call</x-import>
+          </div>
+          <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0F5B67;font-weight:700;">Status</div>
+          <div style="border:1px solid #DFE4EC;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="glasses" tone="{{ glassesTone }}" title="Glasses" detail="{{ glassesDetail }}" trailing="{{ glassesBadge }}" chevron="{{ no }}" onClick="{{ toggleGlasses }}" hint-size="100%,76px"></x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="headphones" tone="teal" title="Earphones" detail="Connected" chevron="{{ no }}" hint-size="100%,76px"></x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="volume-2" tone="default" title="Alert detail" detail="{{ verbosity }}" chevron="{{ yes }}" onClick="{{ goSettings }}" hint-size="100%,76px"></x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atSearch }}" hint-placeholder-val="{{ false }}">
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Destination" icon="search" placeholder="Say or type a place" value="{{ query }}" onChange="{{ onQuery }}" hint="Finding the place matters more than avoiding obstacles." hint-size="100%,110px"></x-import>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="secondary" size="lg" full-width="{{ yes }}" icon="mic" onClick="{{ voiceSearch }}" hint-size="100%,60px">Say a destination</x-import>
+          <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0F5B67;font-weight:700;">{{ resultsLabel }}</div>
+          <sc-for list="{{ results }}" as="r" hint-placeholder-count="3">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="{{ r.icon }}" tone="default" title="{{ r.name }}" detail="{{ r.detail }}" chevron="{{ yes }}" onClick="{{ r.start }}" hint-size="100%,76px"></x-import>
+          </sc-for>
+          <sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}">
+            <p style="margin:0;font-size:17px;color:#6B7484;">Nothing matches "{{ query }}". Try a saved place.</p>
+          </sc-if>
+        </sc-if>
+
+        <sc-if value="{{ atPlaces }}" hint-placeholder-val="{{ false }}">
+          <p style="margin:0;font-size:17px;line-height:1.55;">A vertical list, never a carousel. One tap starts guiding to that place.</p>
+          <sc-for list="{{ places }}" as="pl" hint-placeholder-count="4">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="{{ pl.icon }}" tone="{{ pl.tone }}" title="{{ pl.name }}" detail="{{ pl.detail }}" chevron="{{ yes }}" onClick="{{ pl.start }}" hint-size="100%,76px"></x-import>
+          </sc-for>
+          <div style="margin-top:auto;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="lg" full-width="{{ yes }}" icon="plus" onClick="{{ addPlace }}" hint-size="100%,60px">Add a place</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atGuiding }}" hint-placeholder-val="{{ false }}">
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.VoiceStatus" state="{{ guideVoiceState }}" title="{{ guideVoiceTitle }}" detail="{{ guideVoiceDetail }}" hint-size="100%,104px"></x-import>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0F5B67;font-weight:700;">Live alerts · {{ verbosity }}</div>
+            <div style="font-size:15px;color:#6B7484;">{{ etaLine }}</div>
+          </div>
+          <sc-for list="{{ liveAlerts }}" as="a" hint-placeholder-count="3">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.StatusAlert" tone="{{ a.tone }}" title="{{ a.title }}" detail="{{ a.detail }}" onClick="{{ a.replay }}" hint-size="100%,92px"></x-import>
+          </sc-for>
+          <sc-if value="{{ noAlertsYet }}" hint-placeholder-val="{{ false }}">
+            <p style="margin:0;font-size:17px;color:#6B7484;">Listening to the path. The first alert arrives in a moment.</p>
+          </sc-if>
+          <div style="margin-top:auto;display:flex;gap:12px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="lg" full-width="{{ yes }}" icon="rotate-ccw" onClick="{{ repeatLast }}" hint-size="100%,60px">Repeat</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="danger" size="lg" full-width="{{ yes }}" icon="square" onClick="{{ stopGuiding }}" hint-size="100%,60px">Stop</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atCurrency }}" hint-placeholder-val="{{ false }}">
+          <div style="border-radius:16px;background:#0F1F3D;padding:34px 24px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;">
+            <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#FFB703;font-weight:700;">Spoken first</div>
+            <div style="font-family:'Bitter',serif;font-size:56px;line-height:1;color:#fff;">{{ noteAmount }}</div>
+            <p style="margin:0;font-size:17px;color:#E7ECF4;">{{ noteHint }}</p>
+          </div>
+          <sc-if value="{{ noteRead }}" hint-placeholder-val="{{ false }}">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.StatusAlert" tone="{{ noteTone }}" title="{{ noteTitle }}" detail="{{ noteDetail }}" hint-size="100%,92px"></x-import>
+          </sc-if>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="secondary" size="lg" full-width="{{ yes }}" icon="rotate-ccw" onClick="{{ readNote }}" hint-size="100%,60px">{{ noteCta }}</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" full-width="{{ yes }}" onClick="{{ goHome }}" hint-size="100%,52px">Back to home</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atLog }}" hint-placeholder-val="{{ false }}">
+          <p style="margin:0;font-size:17px;line-height:1.55;color:#3A4250;">Today's alerts, newest first. Tap a row to hear it again.</p>
+          <sc-for list="{{ logRows }}" as="row" hint-placeholder-count="4">
+            <div onClick="{{ row.replay }}" style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;box-shadow:0 2px 6px rgba(15,31,61,.08);padding:18px 18px 14px;display:flex;flex-direction:column;gap:10px;cursor:pointer;">
+              <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+                <span style="width:12px;height:12px;border-radius:999px;flex:none;background:{{ row.dot }}"></span>
+                <span style="flex:1;min-width:0;font-family:'Bitter',serif;font-size:19px;font-weight:600;color:#0F1F3D;overflow-wrap:anywhere;">{{ row.title }}</span>
+                <span style="flex:none;font-size:15px;font-weight:600;color:#6B7484;">{{ row.time }}</span>
+              </div>
+              <p style="margin:0;font-size:16px;line-height:1.45;color:#3A4250;overflow-wrap:anywhere;">{{ row.detail }}</p>
+              <span style="font-size:15px;font-weight:700;color:#0F5B67;">Replay this alert</span>
+            </div>
+          </sc-for>
+          <sc-if value="{{ logEmpty }}" hint-placeholder-val="{{ false }}">
+            <p style="margin:0;font-size:17px;color:#6B7484;">No alerts yet. Start guiding and they collect here.</p>
+          </sc-if>
+          <div style="margin-top:auto;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" full-width="{{ yes }}" icon="share-2" onClick="{{ shareStatus }}" hint-size="100%,52px">Send status summary</x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atProfile }}" hint-placeholder-val="{{ false }}">
+          <div style="background:#0F1F3D;border-radius:16px;padding:26px 22px;display:flex;align-items:center;gap:18px;">
+            <span style="width:72px;height:72px;border-radius:999px;flex:none;background:#1A7F8F;color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Bitter',serif;font-size:26px;font-weight:700;">{{ profileInitials }}</span>
+            <span style="min-width:0;display:flex;flex-direction:column;gap:6px;">
+              <span style="font-family:'Bitter',serif;font-size:24px;line-height:1.2;color:#fff;overflow-wrap:anywhere;">{{ profileName }}</span>
+              <span style="font-size:17px;color:#E7ECF4;overflow-wrap:anywhere;">{{ profileEmail }}</span>
+            </span>
+          </div>
+          <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0F5B67;font-weight:700;">Password</div>
+          <div style="border:1px solid #DFE4EC;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="lock" tone="teal" title="Change password" detail="You will need your current password" chevron="{{ yes }}" onClick="{{ goChangePw }}" hint-size="100%,76px"></x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="mail" tone="amber" title="Reset password by email" detail="Cue sends a 6-digit code to {{ profileEmail }}" chevron="{{ yes }}" onClick="{{ goForgot }}" hint-size="100%,76px"></x-import>
+          </div>
+          <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0F5B67;font-weight:700;">Account</div>
+          <div style="border:1px solid #DFE4EC;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="settings" tone="default" title="Settings" detail="Alert detail, audio and emergency contact" chevron="{{ yes }}" onClick="{{ goSettings }}" hint-size="100%,76px"></x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="log-out" tone="default" title="Sign out" detail="Saved places stay on your account" chevron="{{ yes }}" onClick="{{ signOut }}" hint-size="100%,76px"></x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atSettings }}" hint-placeholder-val="{{ false }}">
+          <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0F5B67;font-weight:700;">Alert detail</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <sc-for list="{{ verbosityOptions }}" as="v" hint-placeholder-count="3">
+              <button type="button" onClick="{{ v.pick }}" style="{{ v.style }}">{{ v.label }}</button>
+            </sc-for>
+          </div>
+          <p style="margin:0;font-size:15px;color:#6B7484;">{{ verbosityHint }}</p>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Switch" checked="{{ spatial }}" onChange="{{ setSpatial }}" label="Spatial tone before speech" description="A short tone panned left or right, then the sentence." hint-size="100%,84px"></x-import>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Switch" checked="{{ duck }}" onChange="{{ setDuck }}" label="Duck under TalkBack" description="Cue pauses while the screen reader is speaking." hint-size="100%,84px"></x-import>
+          <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0F5B67;font-weight:700;">Emergency</div>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="phone" tone="amber" title="Emergency contact" detail="Priya · sister" chevron="{{ yes }}" onClick="{{ goSos }}" hint-size="100%,76px"></x-import>
+          <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#0F5B67;font-weight:700;">Account</div>
+          <div style="border:1px solid #DFE4EC;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.ListRow" icon="log-out" tone="default" title="Sign out" detail="Saved places stay on your account" chevron="{{ yes }}" onClick="{{ signOut }}" hint-size="100%,76px"></x-import>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ atSos }}" hint-placeholder-val="{{ false }}">
+          <div onMouseDown="{{ sosCancelDown }}" onMouseUp="{{ sosCancelUp }}" onTouchStart="{{ sosCancelDown }}" onTouchEnd="{{ sosCancelUp }}" style="flex:1;border-radius:20px;background:#D64545;padding:36px 24px 24px;display:flex;flex-direction:column;justify-content:space-between;text-align:center;align-items:center;gap:24px;">
+            <div style="display:flex;flex-direction:column;gap:18px;align-items:center;">
+              <div style="position:relative;width:96px;height:96px;display:flex;align-items:center;justify-content:center;">
+                <span style="position:absolute;inset:0;border-radius:999px;background:#fff;opacity:.5;animation:cue-ping 1.6s cubic-bezier(.2,.8,.2,1) infinite;"></span>
+                <span style="position:relative;width:96px;height:96px;border-radius:999px;background:#fff;display:flex;align-items:center;justify-content:center;color:#D64545;">
+                  <x-import component-from-global-scope="CueDesignSystem_7dbac3.Icon" name="phone" size="{{ n44 }}" hint-size="44px,44px"></x-import>
+                </span>
+              </div>
+              <h2 style="font-family:'Bitter',serif;font-size:30px;line-height:1.15;margin:0;color:#fff;">{{ sosHeadline }}</h2>
+              <p style="margin:0;font-size:18px;line-height:1.5;color:#fff;max-width:28ch;">{{ sosDetail }}</p>
+            </div>
+            <div style="width:100%;display:flex;flex-direction:column;gap:12px;">
+              <div style="min-height:92px;border-radius:16px;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;color:#fff;padding:12px;">{{ sosHoldLabel }}</div>
+              <p style="margin:0;font-size:15px;color:#FFE2E2;">A tap cannot cancel — taps happen in pockets.</p>
+            </div>
+          </div>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" full-width="{{ yes }}" onClick="{{ goHome }}" hint-size="100%,52px">Back to home</x-import>
+        </sc-if>
+
+      </main>
+    </div>
+
+    <div style="flex:none;background:#0B172E;padding:12px 18px;display:flex;gap:12px;align-items:center;">
+      <span style="width:10px;height:10px;border-radius:999px;background:#FFB703;flex:none;"></span>
+      <p style="margin:0;font-size:15px;line-height:1.45;color:#E7ECF4;">{{ spoken }}</p>
+    </div>
+
+    <sc-if value="{{ showTabs }}" hint-placeholder-val="{{ false }}">
+      <x-import component-from-global-scope="CueDesignSystem_7dbac3.TabBar" items="{{ tabs }}" value="{{ tab }}" onChange="{{ setTab }}" hint-size="100%,76px"></x-import>
+    </sc-if>
+
+  </div>
+
+  <p style="margin:0;max-width:60ch;text-align:center;font-size:15px;line-height:1.55;color:#3A4250;">Everything is clickable: run setup, start a route, watch alerts arrive, change the verbosity dial and hear the sentences change, hold the SOS target, replay from the log.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1180,&quot;height&quot;:1000}}">
+const PLACES = [
+  { id: 'home', icon: 'house', tone: 'teal', name: 'Home', detail: 'Jayanagar 4th Block · 14 min walk' },
+  { id: 'office', icon: 'briefcase', tone: 'teal', name: 'Office', detail: 'MG Road · 8 min walk' },
+  { id: 'metro', icon: 'train-front', tone: 'default', name: 'Metro station', detail: 'Indiranagar · 12 min walk' },
+  { id: 'clinic', icon: 'stethoscope', tone: 'default', name: 'Clinic', detail: 'Dr Rao · Wednesdays' },
+  { id: 'coffee', icon: 'coffee', tone: 'default', name: 'Third Wave', detail: '100 Feet Road · 5 min walk' }
+];
+
+const SCRIPT = [
+  { tone: 'safe', icon: 'check', title: 'Path Clear', brief: 'Continue.', normal: 'You can continue straight.', detailed: 'You can continue straight for about 20 meters.' },
+  { tone: 'danger', icon: 'triangle-alert', title: 'Obstacle Ahead', brief: 'Chair, 2 meters.', normal: 'Chair detected 2 meters ahead.', detailed: 'Chair detected 2 meters ahead, slightly to your left.' },
+  { tone: 'warning', icon: 'users', title: 'Crowded Area', brief: 'Crowd ahead.', normal: 'Slow down, several people nearby.', detailed: 'Slow down, several people nearby around a bus stop.' },
+  { tone: 'warning', icon: 'construction', title: 'Step Down', brief: 'Kerb, 1 meter.', normal: 'Kerb 1 meter ahead, step down.', detailed: 'Kerb 1 meter ahead, step down about 15 centimetres.' },
+  { tone: 'safe', icon: 'corner-up-right', title: 'Turn Right', brief: 'Right in 5.', normal: 'Turn right in 5 meters.', detailed: 'Turn right in 5 meters onto the pavement beside the bakery.' },
+  { tone: 'safe', icon: 'flag', title: 'Arriving', brief: 'Arrived.', normal: 'You have arrived. Entrance is on your right.', detailed: 'You have arrived. The entrance is on your right, five steps ahead.' }
+];
+
+const SCREEN_TITLES = {
+  welcome: 'Cue', permissions: 'Setup · Step 1 of 4', pairing: 'Setup · Step 2 of 4',
+  aim: 'Setup · Step 3 of 4', practice: 'Setup · Step 4 of 4', home: 'Cue',
+  search: 'Where to', places: 'Places', guiding: 'Guiding', currency: 'Read a note',
+  log: 'Log', settings: 'Settings', sos: 'Emergency', profile: 'Profile',
+  signin: 'Sign in', signup: 'Create account', forgot: 'Reset password', sent: 'Check your email',
+  reset: 'New password', done: 'Password updated'
+};
+
+const AUTH_SCREENS = ['signin', 'signup', 'forgot', 'sent', 'reset', 'done'];
+
+class Component extends DCLogic {
+  state = {
+    platform: 'mobile',
+    screen: 'welcome',
+    spoken: 'Cue is ready. Tap Start setup to begin.',
+    perms: { camera: true, mic: true, location: false },
+    pairing: 'searching',
+    glassesOn: true,
+    aimChecked: false,
+    gestures: { tap: false, swipe: false, hold: false },
+    query: '',
+    dest: null,
+    liveIndex: 0,
+    alerts: [],
+    log: [],
+    verbosity: 'Normal',
+    spatial: true, duck: true, bone: false,
+    note: null,
+    sos: 'idle',
+    sosCount: 3,
+    name: '', agree: false, cur: '', hoverBtn: null,
+    email: '', pw: '', pw2: '', code: '', showPw: false, keep: true,
+    authErr: '', codeResent: false, resetFrom: 'forgot'
+  };
+
+  componentWillUnmount() { this.clearAll(); }
+
+  clearAll() {
+    clearInterval(this._guide); clearTimeout(this._pair);
+    clearTimeout(this._hold); clearInterval(this._sos); clearTimeout(this._resend);
+    this._guide = this._pair = this._hold = this._sos = this._resend = null;
+  }
+
+  speak(text) { this.setState({ spoken: text }); }
+
+  go(screen, line) {
+    if (screen !== 'guiding') { clearInterval(this._guide); this._guide = null; }
+    if (screen !== 'sos') { clearInterval(this._sos); this._sos = null; }
+    this.setState({ screen, sos: screen === 'sos' ? 'armed' : 'idle', sosCount: 3 });
+    if (line) this.speak(line);
+  }
+
+  now() {
+    const d = new Date();
+    return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  detailFor(a) {
+    const key = this.state.verbosity.toLowerCase();
+    return a[key] || a.normal;
+  }
+
+  pushAlert(a) {
+    const entry = { ...a, detail: this.detailFor(a), time: this.now() };
+    this.setState(s => ({ alerts: [entry, ...s.alerts].slice(0, 4), log: [entry, ...s.log].slice(0, 12) }));
+    const tone = this.state.spatial ? 'Tone, then: ' : '';
+    this.speak(tone + '"' + entry.title + '. ' + entry.detail + '"');
+  }
+
+  startGuiding(place) {
+    clearInterval(this._guide);
+    this.setState({ screen: 'guiding', dest: place, alerts: [], liveIndex: 0, query: '' });
+    this.speak('Guiding to ' + place.name + '. ' + place.detail.split('·').pop().trim() + '.');
+    this._guide = setInterval(() => {
+      const i = this.state.liveIndex;
+      if (i >= SCRIPT.length) { clearInterval(this._guide); this._guide = null; return; }
+      this.pushAlert(SCRIPT[i]);
+      this.setState({ liveIndex: i + 1 });
+    }, 2600);
+  }
+
+  searchAgain() {
+    clearTimeout(this._pair);
+    this.setState({ pairing: 'searching' });
+    this.speak('Searching for your glasses.');
+    this._pair = setTimeout(() => {
+      this.setState({ pairing: 'found' });
+      this.speak('Cue Glasses found. Battery 82 percent.');
+    }, 1800);
+  }
+
+  sosArm() {
+    clearInterval(this._sos);
+    this.setState({ sos: 'counting', sosCount: 3 });
+    this.speak('Calling Priya in 3, 2, 1 — hold anywhere to cancel.');
+    this._sos = setInterval(() => {
+      const n = this.state.sosCount - 1;
+      if (n <= 0) {
+        clearInterval(this._sos); this._sos = null;
+        this.setState({ sos: 'calling' });
+        this.speak('Calling Priya now. Your location has been sent.');
+      } else {
+        this.setState({ sosCount: n });
+      }
+    }, 1000);
+  }
+
+  renderVals() {
+    const DS = window.CueDesignSystem_7dbac3 || {};
+    const s = this.state;
+    const isMobile = s.platform === 'mobile';
+    const badge = (tone, text) => DS.Badge ? React.createElement(DS.Badge, { tone, size: 'sm' }, text) : null;
+    const onb = ['welcome', 'permissions', 'pairing', 'aim', 'practice'].includes(s.screen);
+    const auth = AUTH_SCREENS.includes(s.screen);
+    const noChrome = onb || auth;
+    const pwRuleDefs = [
+      { text: 'At least 8 characters', ok: s.pw.length >= 8 },
+      { text: 'Contains a number', ok: /\d/.test(s.pw) },
+      { text: 'Both passwords match', ok: s.pw.length > 0 && s.pw === s.pw2 }
+    ];
+    const email = s.email.trim();
+    const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
+
+    const navBtn = (active) => 'display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;border-radius:12px;border:none;cursor:pointer;font:600 16px/1.2 Albert Sans,system-ui,sans-serif;text-align:left;' +
+      (active ? 'background:#1B3159;color:#fff;' : 'background:transparent;color:#B9C4D6;');
+
+    const tabFor = { home: 'home', search: 'places', places: 'places', guiding: 'home', currency: 'home', log: 'log', settings: 'settings', sos: 'home', profile: 'settings' };
+    const profileName = s.name.trim() || 'Asha Kumar';
+    const profileEmail = s.email.trim() || 'asha.kumar@gmail.com';
+
+    const q = s.query.trim().toLowerCase();
+    const results = (q ? PLACES.filter(p => p.name.toLowerCase().includes(q)) : PLACES.slice(0, 3))
+      .map(p => ({ ...p, start: () => this.startGuiding(p) }));
+
+    const gestureDefs = [
+      { key: 'tap', icon: 'hand', tone: 'teal', title: 'Tap once', detail: 'Repeat the last alert', say: 'Tap. Repeating the last alert.' },
+      { key: 'swipe', icon: 'move-horizontal', tone: 'teal', title: 'Swipe forward', detail: 'Describe what is ahead', say: 'Swipe. Describing what is ahead.' },
+      { key: 'hold', icon: 'timer', tone: 'amber', title: 'Hold two seconds', detail: 'Call your emergency contact', say: 'Hold. This calls your emergency contact.' }
+    ];
+    const gesturesDone = gestureDefs.every(g => s.gestures[g.key]);
+
+    const permDefs = [
+      { key: 'camera', icon: 'camera', title: 'Camera', detail: 'Sees the path ahead' },
+      { key: 'mic', icon: 'mic', title: 'Microphone', detail: 'Hears voice commands' },
+      { key: 'location', icon: 'map-pin', title: 'Location', detail: 'Needed for routes and SOS' }
+    ];
+    const allPerms = permDefs.every(p => s.perms[p.key]);
+
+    const lastAlert = s.alerts[0];
+    const arrived = s.liveIndex >= SCRIPT.length && s.alerts.length > 0;
+
+    return {
+      yes: true, no: false, n22: 22, n40: 40, n44: 44,
+      isMobile, isWeb: !isMobile,
+      spoken: s.spoken,
+      title: SCREEN_TITLES[s.screen] || 'Cue',
+      connLabel: s.glassesOn ? 'Glasses connected' : 'Glasses off',
+      showMobile: () => this.setState({ platform: 'mobile' }),
+      showWeb: () => this.setState({ platform: 'web' }),
+      mobileTabStyle: 'min-height:44px;padding:0 20px;border-radius:999px;border:none;cursor:pointer;font:700 15px/1 Albert Sans,system-ui,sans-serif;' + (isMobile ? 'background:#0F1F3D;color:#fff;' : 'background:transparent;color:#0F1F3D;'),
+      webTabStyle: 'min-height:44px;padding:0 20px;border-radius:999px;border:none;cursor:pointer;font:700 15px/1 Albert Sans,system-ui,sans-serif;' + (!isMobile ? 'background:#0F1F3D;color:#fff;' : 'background:transparent;color:#0F1F3D;'),
+      shellStyle: isMobile
+        ? 'width:390px;height:844px;border-radius:28px;background:#F6F8FB;border:1px solid #DFE4EC;box-shadow:0 10px 30px rgba(15,31,61,.18);overflow:hidden;display:flex;flex-direction:column;'
+        : 'width:100%;max-width:1120px;height:720px;border-radius:16px;background:#F6F8FB;border:1px solid #DFE4EC;box-shadow:0 10px 30px rgba(15,31,61,.18);overflow:hidden;display:flex;flex-direction:column;',
+      mainStyle: 'flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column;gap:16px;' + (isMobile ? 'padding:16px;' : 'padding:28px 32px;max-width:760px;width:100%;') + (s.screen === 'welcome' ? 'background:#0F1F3D;justify-content:center;' : ''),
+      showConn: s.screen === 'welcome',
+      statusConn: s.screen !== 'welcome',
+      showAppBar: s.screen !== 'welcome',
+      outlineBtnProps: {
+        onMouseEnter: () => this.setState({ hoverBtn: 'outline' }),
+        onMouseLeave: () => this.setState({ hoverBtn: null }),
+        style: s.hoverBtn === 'outline'
+          ? { color: '#0F1F3D', borderColor: '#fff', background: '#fff' }
+          : { color: '#fff', borderColor: '#fff' }
+      },
+      ghostBtnProps: {
+        onMouseEnter: () => this.setState({ hoverBtn: 'ghost' }),
+        onMouseLeave: () => this.setState({ hoverBtn: null }),
+        style: s.hoverBtn === 'ghost'
+          ? { color: '#0F1F3D', background: '#fff' }
+          : { color: '#fff' }
+      },
+      showSidebar: !isMobile,
+      showTabs: isMobile && !noChrome,
+      showBack: (onb && s.screen !== 'welcome') || auth,
+      showLogo: !((onb && s.screen !== 'welcome') || auth),
+      showSettings: !noChrome,
+      goBack: () => {
+        if (auth) {
+          const back = { signin: 'welcome', signup: 'welcome', forgot: 'signin', sent: 'forgot', done: 'signin',
+                         reset: s.resetFrom === 'forgot' ? 'sent' : s.resetFrom };
+          this.setState({ authErr: '' });
+          this.go(back[s.screen] || 'signin');
+          return;
+        }
+        const order = ['welcome', 'permissions', 'pairing', 'aim', 'practice'];
+        const i = order.indexOf(s.screen);
+        if (i > 0) this.go(order[i - 1]);
+      },
+      navItems: [
+        { id: 'home', label: 'Home', icon: 'house' },
+        { id: 'places', label: 'Places', icon: 'map-pin' },
+        { id: 'log', label: 'Log', icon: 'list' },
+        { id: 'settings', label: 'Settings', icon: 'settings' }
+      ].map(n => ({ ...n, style: navBtn(tabFor[s.screen] === n.id), go: () => this.go(n.id === 'places' ? 'places' : n.id) })),
+      tabs: [
+        { id: 'home', label: 'Home', icon: 'house' },
+        { id: 'places', label: 'Places', icon: 'map-pin' },
+        { id: 'log', label: 'Log', icon: 'list' },
+        { id: 'settings', label: 'Settings', icon: 'settings' }
+      ],
+      tab: tabFor[s.screen] || 'home',
+      setTab: (id) => this.go(id),
+
+      atWelcome: s.screen === 'welcome',
+      atPermissions: s.screen === 'permissions',
+      atPairing: s.screen === 'pairing',
+      atAim: s.screen === 'aim',
+      atPractice: s.screen === 'practice',
+      atHome: s.screen === 'home',
+      atSearch: s.screen === 'search',
+      atPlaces: s.screen === 'places',
+      atGuiding: s.screen === 'guiding',
+      atCurrency: s.screen === 'currency',
+      atLog: s.screen === 'log',
+      atSettings: s.screen === 'settings',
+      atSos: s.screen === 'sos',
+      atSignin: s.screen === 'signin',
+      atSignup: s.screen === 'signup',
+      atProfile: s.screen === 'profile',
+      showProfile: !noChrome,
+      goProfile: () => this.go('profile', 'Profile. ' + profileName + ', ' + profileEmail + '.'),
+      profileName, profileEmail,
+      profileInitials: profileName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase(),
+      name: s.name, agree: s.agree,
+      onName: (e) => this.setState({ name: e.target.value, authErr: '' }),
+      toggleAgree: (v) => this.setState({ agree: typeof v === 'boolean' ? v : !s.agree, authErr: '' }),
+      signupRules: pwRuleDefs.slice(0, 2).map(r => ({
+        text: r.text,
+        mark: r.ok ? '✓' : '·',
+        markStyle: {
+          width: 26, height: 26, borderRadius: 999, flex: 'none', display: 'inline-flex',
+          alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700,
+          background: r.ok ? '#2E8B70' : '#EBEFF5', color: r.ok ? '#fff' : '#3A4250'
+        }
+      })),
+      goSignup: () => { this.setState({ authErr: '', pw: '', pw2: '' }); this.go('signup', 'Create your Cue account. Name field first.'); },
+      submitSignup: () => {
+        if (s.name.trim().length < 2) { this.setState({ authErr: 'Enter the name Cue should call you by.' }); this.speak('Enter the name Cue should call you by.'); return; }
+        if (!emailOk) { this.setState({ authErr: 'Enter an email address you can open.' }); this.speak('Enter an email address you can open.'); return; }
+        const bad = pwRuleDefs.slice(0, 2).find(r => !r.ok);
+        if (bad) { this.setState({ authErr: bad.text + '.' }); this.speak(bad.text + '.'); return; }
+        if (!s.agree) { this.setState({ authErr: 'Accept the terms to create an account.' }); this.speak('Accept the terms to create an account.'); return; }
+        this.setState({ pw: '', pw2: '', authErr: '' });
+        this.go('permissions', 'Account created. Step 1 of 4. Three permissions.');
+      },
+
+      atForgot: s.screen === 'forgot',
+      atSent: s.screen === 'sent',
+      atReset: s.screen === 'reset',
+      atDone: s.screen === 'done',
+
+      email: s.email, pw: s.pw, pw2: s.pw2, code: s.code, keep: s.keep,
+      authErr: s.authErr,
+      emailShown: email || 'your email',
+      onEmail: (e) => this.setState({ email: e.target.value, authErr: '' }),
+      onPw: (e) => this.setState({ pw: e.target.value, authErr: '' }),
+      onPw2: (e) => this.setState({ pw2: e.target.value, authErr: '' }),
+      onCode: (e) => this.setState({ code: e.target.value.replace(/\D/g, '').slice(0, 6), authErr: '' }),
+      toggleKeep: (v) => this.setState({ keep: typeof v === 'boolean' ? v : !s.keep }),
+      pwType: s.showPw ? 'text' : 'password',
+      pwIcon: s.showPw ? 'eye-off' : 'eye',
+      pwToggleLabel: s.showPw ? 'Hide password' : 'Show password',
+      togglePw: () => { this.setState({ showPw: !s.showPw }); this.speak(s.showPw ? 'Password hidden.' : 'Password shown on screen.'); },
+
+      goSignin: () => { this.setState({ authErr: '', code: '', pw2: '' }); this.go('signin', 'Sign in to Cue. Email field first.'); },
+      submitSignin: () => {
+        if (!emailOk) { this.setState({ authErr: 'Enter the email address on your account.' }); this.speak('Enter the email address on your account.'); return; }
+        if (s.pw.length < 8) { this.setState({ authErr: 'Your password is at least 8 characters.' }); this.speak('Your password is at least 8 characters.'); return; }
+        this.setState({ pw: '', authErr: '' });
+        this.go('home', 'Signed in. Cue is on, earphones connected. Read aloud is on.');
+      },
+      goForgot: () => { this.setState({ authErr: '', code: '', codeResent: false }); this.go('forgot', 'Reset your password. Enter the email on your account.'); },
+      sendCode: () => {
+        if (!emailOk) { this.setState({ authErr: 'Enter the email address on your account.' }); this.speak('Enter the email address on your account.'); return; }
+        this.setState({ authErr: '', resetFrom: 'forgot' });
+        this.go('sent', 'Code sent to ' + email + '. Enter the 6 digits.');
+      },
+      codeStatusTitle: s.codeResent ? 'Code Resent' : 'Code Sent',
+      codeStatusDetail: s.codeResent ? 'A new code is on its way. The older code no longer works.' : 'The message arrives in under a minute.',
+      resendLabel: s.codeResent ? 'Code resent' : 'Resend the code',
+      resendCode: () => {
+        this.setState({ codeResent: true, code: '', authErr: '' });
+        this.speak('A new code has been sent.');
+        clearTimeout(this._resend);
+        this._resend = setTimeout(() => this.setState({ codeResent: false }), 2400);
+      },
+      verifyCode: () => {
+        if (s.code.length !== 6) { this.setState({ authErr: 'Enter all 6 digits from the email.' }); this.speak('Enter all 6 digits from the email.'); return; }
+        this.setState({ authErr: '', pw: '', pw2: '', resetFrom: 'forgot' });
+        this.go('reset', 'Code accepted. Choose a new password.');
+      },
+      goChangePw: () => { this.setState({ pw: '', pw2: '', cur: '', authErr: '', resetFrom: s.screen === 'profile' ? 'profile' : 'settings' }); this.go('reset', 'Change your password.'); },
+      signOut: () => { this.setState({ pw: '', pw2: '', code: '', authErr: '' }); this.go('signin', 'Signed out. Sign in to continue.'); },
+      resetHeading: s.resetFrom === 'forgot' ? 'Choose a new password' : 'Change your password',
+      needsCurrent: s.resetFrom !== 'forgot',
+      cur: s.cur,
+      onCur: (e) => this.setState({ cur: e.target.value, authErr: '' }),
+      pwRules: pwRuleDefs.map(r => ({
+        text: r.text,
+        mark: r.ok ? '✓' : '·',
+        markStyle: {
+          width: 26, height: 26, borderRadius: 999, flex: 'none', display: 'inline-flex',
+          alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700,
+          background: r.ok ? '#2E8B70' : '#EBEFF5', color: r.ok ? '#fff' : '#3A4250'
+        }
+      })),
+      savePassword: () => {
+        if (s.resetFrom !== 'forgot' && s.cur.length < 8) {
+          this.setState({ authErr: 'Enter your current password first.' });
+          this.speak('Enter your current password first.'); return;
+        }
+        const bad = pwRuleDefs.find(r => !r.ok);
+        if (bad) { this.setState({ authErr: bad.text + '.' }); this.speak(bad.text + '.'); return; }
+        this.setState({ pw: '', pw2: '', cur: '', code: '', authErr: '' });
+        if (s.resetFrom === 'settings' || s.resetFrom === 'profile') this.go(s.resetFrom, 'Password changed. Other devices were signed out.');
+        else this.go('done', 'Password changed. Sign in with your new password.');
+      },
+
+      goPermissions: () => this.go('permissions', 'Step 1 of 4. Three permissions.'),
+      hearHow: () => this.speak('Cue watches the path through your glasses and speaks short alerts. You stay in charge of every step.'),
+      perms: permDefs.map(p => ({
+        ...p,
+        tone: s.perms[p.key] ? 'teal' : 'amber',
+        badge: badge(s.perms[p.key] ? 'safe' : 'warning', s.perms[p.key] ? 'Granted' : 'Needed'),
+        grant: () => {
+          this.setState(st => ({ perms: { ...st.perms, [p.key]: !st.perms[p.key] } }));
+          this.speak(p.title + (s.perms[p.key] ? ' turned off.' : ' granted.'));
+        }
+      })),
+      permsCta: allPerms ? 'Continue to pairing' : 'Allow location',
+      permsNext: () => {
+        if (!allPerms) {
+          this.setState(st => ({ perms: { ...st.perms, location: true } }));
+          this.speak('Location granted.');
+        } else { this.go('pairing', 'Step 2 of 4. Looking for your glasses.'); this.searchAgain(); }
+      },
+      goPairing: () => { this.go('pairing', 'Step 2 of 4. Looking for your glasses.'); this.searchAgain(); },
+      pairHeading: s.pairing === 'searching' ? 'Looking for your glasses' : 'Glasses found',
+      pairVoiceState: s.pairing === 'searching' ? 'listening' : 'speaking',
+      pairVoiceTitle: s.pairing === 'searching' ? 'Searching' : 'Ready to connect',
+      pairVoiceDetail: s.pairing === 'searching' ? "Keep the glasses within arm's reach." : 'Tap Cue Glasses to connect.',
+      pairFound: s.pairing === 'found',
+      pairSearch: () => this.searchAgain(),
+      pairConnect: () => this.go('aim', 'Connected. Step 3 of 4. Face a wall of text.'),
+
+      aimChecked: s.aimChecked,
+      aimReadTitle: s.aimChecked ? 'Read' : 'Reading',
+      aimReadText: s.aimChecked ? '"Platform 3 — Trains to Central"' : 'Point your head at a sign or a page.',
+      aimCta: s.aimChecked ? 'Aim is good' : 'Read what I see',
+      aimNext: () => {
+        if (!s.aimChecked) { this.setState({ aimChecked: true }); this.speak('Platform 3. Trains to Central. Text is centred, the glasses are straight.'); }
+        else this.go('practice', 'Step 4 of 4. Practise the three gestures.');
+      },
+      shareStatus: () => this.speak('Status summary sent: glasses connected, earphones connected, location on, 4 alerts today.'),
+
+      gestures: gestureDefs.map(g => ({
+        ...g,
+        badge: badge(s.gestures[g.key] ? 'safe' : 'warning', s.gestures[g.key] ? 'Done' : 'Try it'),
+        run: () => { this.setState(st => ({ gestures: { ...st.gestures, [g.key]: true } })); this.speak(g.say); }
+      })),
+      practiceCta: gesturesDone ? 'Finish setup' : 'Skip the rest',
+      finishSetup: () => this.go('home', 'Cue is on. Camera connected, earphones connected. Read aloud is on.'),
+
+      launchLine: '"Cue is on. ' + (s.glassesOn ? 'Camera connected' : 'Camera off') + ', earphones connected. Read aloud is on."',
+      glassesTone: s.glassesOn ? 'teal' : 'amber',
+      glassesDetail: s.glassesOn ? 'Battery 82 percent' : 'Guiding has stopped',
+      glassesBadge: badge(s.glassesOn ? 'safe' : 'danger', s.glassesOn ? 'On' : 'Off'),
+      toggleGlasses: () => {
+        const next = !s.glassesOn;
+        this.setState({ glassesOn: next });
+        if (!next) { clearInterval(this._guide); this._guide = null; }
+        this.speak(next ? 'Glasses reconnected.' : 'Glasses disconnected. Guiding has stopped. Use your cane.');
+      },
+      verbosity: s.verbosity,
+      goHome: () => this.go('home'),
+      goSearch: () => this.go('search', 'Where to? Say or type a place.'),
+      goCurrency: () => { this.setState({ note: null }); this.go('currency', 'Hold the note anywhere in view.'); },
+      goSos: () => { this.go('sos', 'Emergency. Hold the red target to call Priya.'); },
+      goSettings: () => this.go('settings', 'Settings. Alert detail is ' + s.verbosity + '.'),
+
+      query: s.query,
+      onQuery: (e) => this.setState({ query: e.target.value }),
+      voiceSearch: () => { this.setState({ query: 'Office' }); this.speak('Heard: Office. MG Road, 8 minutes on foot.'); },
+      resultsLabel: q ? 'Matches' : 'Recent',
+      results,
+      noResults: q.length > 0 && results.length === 0,
+
+      places: PLACES.map(p => ({ ...p, start: () => this.startGuiding(p) })),
+      addPlace: () => this.speak('Say the name of the place, then hold still while Cue records where you are.'),
+
+      guideVoiceState: s.glassesOn ? (lastAlert ? 'speaking' : 'listening') : 'muted',
+      guideVoiceTitle: !s.glassesOn ? 'Guiding stopped' : (arrived ? 'Arrived' : (lastAlert ? 'Speaking' : 'Listening')),
+      guideVoiceDetail: !s.glassesOn ? 'Glasses disconnected. Use your cane.' : (s.dest ? 'Guiding to ' + s.dest.name + '.' : 'Guiding.'),
+      etaLine: arrived ? 'Arrived' : (s.dest ? s.dest.detail.split('·').pop().trim() : ''),
+      liveAlerts: s.alerts.map((a, i) => ({ ...a, replay: () => this.speak('Replaying: "' + a.title + '. ' + a.detail + '"') })),
+      noAlertsYet: s.alerts.length === 0,
+      repeatLast: () => this.speak(lastAlert ? 'Repeating: "' + lastAlert.title + '. ' + lastAlert.detail + '"' : 'Nothing to repeat yet.'),
+      stopGuiding: () => { clearInterval(this._guide); this._guide = null; this.go('home', 'Guiding stopped.'); },
+
+      noteAmount: s.note ? s.note.amount : '—',
+      noteHint: s.note ? 'Read in 0.6 seconds.' : 'Hold the note anywhere in view, then tap Read.',
+      noteRead: !!s.note,
+      noteTone: s.note && s.note.low ? 'warning' : 'info',
+      noteTitle: s.note && s.note.low ? 'Low Confidence' : 'Confidence High',
+      noteDetail: s.note && s.note.low ? 'Check again — the note may be folded.' : 'No need to hold the note out again.',
+      noteCta: s.note ? 'Read again' : 'Read the note',
+      readNote: () => {
+        const opts = [{ amount: '₹500', low: false }, { amount: '₹200', low: false }, { amount: '₹100', low: true }, { amount: '₹50', low: false }];
+        const pick = opts[Math.floor(Math.random() * opts.length)];
+        this.setState({ note: pick });
+        this.speak('"' + pick.amount + '."' + (pick.low ? ' Low confidence — check again.' : ''));
+      },
+
+      logRows: s.log.map(a => ({
+        title: a.title,
+        detail: a.detail,
+        time: a.time,
+        dot: a.tone === 'safe' ? '#2E8B70' : (a.tone === 'danger' ? '#D64545' : '#FFB703'),
+        replay: () => this.speak('Replaying: "' + a.title + '. ' + a.detail + '"')
+      })),
+      logEmpty: s.log.length === 0,
+
+      verbosityOptions: ['Brief', 'Normal', 'Detailed'].map(v => ({
+        label: v,
+        style: 'min-height:56px;border-radius:999px;cursor:pointer;font:' + (s.verbosity === v ? '700' : '600') + ' 15px/1 Albert Sans,system-ui,sans-serif;' +
+          (s.verbosity === v ? 'border:2px solid #0F1F3D;background:#0F1F3D;color:#fff;' : 'border:2px solid #DFE4EC;background:#fff;color:#0F1F3D;'),
+        pick: () => { this.setState({ verbosity: v }); this.speak('Alert detail set to ' + v + '. Example: "' + SCRIPT[1][v.toLowerCase()] + '"'); }
+      })),
+      verbosityHint: 'Say "Cue, be brief" mid-walk to change this without stopping.',
+      spatial: s.spatial, duck: s.duck, bone: s.bone,
+      setSpatial: (v) => { this.setState({ spatial: v }); this.speak(v ? 'Spatial tone on. A tone plays before each sentence.' : 'Spatial tone off.'); },
+      setDuck: (v) => { this.setState({ duck: v }); this.speak(v ? 'Cue will pause while TalkBack speaks.' : 'Cue will speak over TalkBack.'); },
+      setBone: (v) => { this.setState({ bone: v }); this.speak(v ? 'Bone-conduction mode on. Your ear canal stays open.' : 'Bone-conduction mode off.'); },
+
+      sosHeadline: s.sos === 'calling' ? 'Calling Priya' : (s.sos === 'counting' ? 'Calling Priya in ' + s.sosCount : 'Hold to call Priya'),
+      sosDetail: s.sos === 'calling' ? 'Your location has been sent as a message.' : (s.sos === 'counting' ? 'Your location will be sent at the same time.' : 'Press and hold anywhere in this red area for two seconds.'),
+      sosHoldLabel: s.sos === 'idle' || s.sos === 'armed' ? 'Hold anywhere to call' : (s.sos === 'counting' ? 'Hold anywhere to cancel' : 'Call connected'),
+      sosCancelDown: () => {
+        clearTimeout(this._hold);
+        if (s.sos === 'counting') {
+          clearInterval(this._sos); this._sos = null;
+          this.setState({ sos: 'armed', sosCount: 3 });
+          this.speak('Call cancelled.');
+        } else if (s.sos !== 'calling') {
+          this._hold = setTimeout(() => this.sosArm(), 800);
+        }
+      },
+      sosCancelUp: () => { clearTimeout(this._hold); this._hold = null; }
+    };
+  }
+}
+</script>
+</body>
+</html>

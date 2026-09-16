@@ -1,0 +1,19 @@
+{
+  "name": "cue",
+  "private": true,
+  "version": "0.0.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "db:reset": "supabase db reset",
+    "db:diff": "supabase db diff",
+    "gen:types": "pnpm --filter @cue/shared run gen:types",
+    "test:shared": "pnpm --filter @cue/shared run test",
+    "test:pgtap": "supabase test db",
+    "test:functions": "deno test --allow-all supabase/functions"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}

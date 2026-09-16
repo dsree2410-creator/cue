@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="../_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/fonts.css">
+<link rel="stylesheet" href="../_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/colors.css">
+<link rel="stylesheet" href="../_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/typography.css">
+<link rel="stylesheet" href="../_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/spacing.css">
+<link rel="stylesheet" href="../_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/elevation.css">
+<link rel="stylesheet" href="../_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/motion.css">
+<link rel="stylesheet" href="../_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/tokens/base.css">
+<link rel="stylesheet" href="../_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/styles.css">
+<script src="../_ds/cue-design-system-7dbac324-5f4e-4fcc-9793-8fc5e5f717c9/_ds_bundle.js"></script>
+<style>
+  body { margin: 0; background: #EBEFF5; }
+  a { color: #0F5B67; }
+  a:hover { color: #0F1F3D; }
+  :focus-visible { outline: 3px solid #FFB703; outline-offset: 2px; }
+</style>
+</helmet>
+
+<div style="min-height:100vh;background:#EBEFF5;font-family:'Albert Sans',system-ui,sans-serif;color:#1B2536;display:flex;flex-direction:column;align-items:center;padding:20px 16px 40px;gap:14px;">
+
+  <div style="width:100%;max-width:1440px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#0F5B67;font-weight:700;">Cue · Super Admin Portal</div>
+
+  <sc-if value="{{ isAuth }}" hint-placeholder-val="{{ false }}">
+    <div style="width:100%;max-width:1440px;min-height:760px;border:1px solid #DFE4EC;border-radius:18px;overflow:hidden;box-shadow:0 12px 32px rgba(15,31,61,.14);background:linear-gradient(135deg,#0F1F3D 0%,#1A7F8F 100%);display:flex;align-items:center;justify-content:center;padding:48px 24px;">
+      <div style="width:100%;max-width:460px;background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(6,14,30,.35);padding:32px;display:flex;flex-direction:column;gap:22px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="../assets/cue-mark.png" alt="" style="height:36px;width:auto;display:block;">
+          <span style="display:flex;flex-direction:column;line-height:1.1;">
+            <span style="font-family:'Bitter',Georgia,serif;font-size:22px;font-weight:700;color:#0F1F3D;">Cue</span>
+            <span style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Super admin</span>
+          </span>
+        </div>
+
+        <sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;gap:22px;">
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <h1 style="font-family:'Bitter',Georgia,serif;font-size:28px;letter-spacing:-0.01em;margin:0;color:#0F1F3D;">Sign in</h1>
+              <p style="margin:0;font-size:16px;color:#5A6B85;">Release management for the Cue Android app.</p>
+            </div>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Work email" type="email" placeholder="you@cue.app" hint-size="100%,88px"></x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Password" type="password" placeholder="••••••••" hint-size="100%,88px"></x-import>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <x-import component-from-global-scope="CueDesignSystem_7dbac3.Checkbox" label="Keep me signed in" checked="{{ remember }}" onChange="{{ toggleRemember }}" hint-size="auto,44px"></x-import>
+              <button type="button" onClick="{{ goForgot }}" style="background:transparent;border:0;padding:12px 0;font-family:'Albert Sans',system-ui,sans-serif;font-size:16px;font-weight:700;color:#0F5B67;cursor:pointer;text-decoration:underline;text-underline-offset:3px;">Forgot password?</button>
+            </div>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="md" full-width="{{ true }}" onClick="{{ signIn }}" hint-size="100%,52px">Sign in</x-import>
+            <p style="margin:0;font-size:14px;color:#5A6B85;">Access is limited to invited Cue team members. Contact <a href="mailto:cue@gmail.com">cue@gmail.com</a> for an invite.</p>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isForgot }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:22px;">
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <h1 style="font-family:'Bitter',Georgia,serif;font-size:28px;letter-spacing:-0.01em;margin:0;color:#0F1F3D;">Reset your password</h1>
+              <p style="margin:0;font-size:16px;color:#5A6B85;">Enter your work email and we will send a reset link. The link expires in 30 minutes.</p>
+            </div>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Work email" type="email" placeholder="you@cue.app" hint-size="100%,88px"></x-import>
+            <sc-if value="{{ resetSent }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;align-items:flex-start;gap:12px;background:#E4F2EC;border-radius:12px;padding:14px 16px;">
+                <span style="width:10px;height:10px;border-radius:999px;background:#2E8B70;flex:none;margin-top:7px;"></span>
+                <span style="font-size:16px;color:#1E6B55;font-weight:600;">Reset link sent. Check your inbox.</span>
+              </div>
+            </sc-if>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="md" full-width="{{ true }}" onClick="{{ sendReset }}" hint-size="100%,52px">Send reset link</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="md" full-width="{{ true }}" icon="arrow-left" onClick="{{ goLogin }}" hint-size="100%,52px">Back to sign in</x-import>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isApp }}" hint-placeholder-val="{{ true }}">
+  <div style="width:100%;max-width:1440px;border:1px solid #DFE4EC;border-radius:18px;overflow:hidden;box-shadow:0 12px 32px rgba(15,31,61,.14);background:#F6F8FB;display:grid;grid-template-columns:minmax(0,248px) minmax(0,1fr);min-height:900px;position:relative;">
+
+    <aside style="background:#0F1F3D;color:#C7D3E4;padding:20px 14px;display:flex;flex-direction:column;gap:24px;">
+      <div style="display:flex;align-items:center;gap:10px;padding:0 8px;">
+        <img src="../assets/cue-mark.png" alt="" style="height:32px;width:auto;display:block;">
+        <span style="display:flex;flex-direction:column;line-height:1.1;">
+          <span style="font-family:'Bitter',Georgia,serif;font-size:20px;font-weight:700;color:#fff;">Cue</span>
+          <span style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8FA6C4;font-weight:700;">Super admin</span>
+        </span>
+      </div>
+      <nav aria-label="Sections" style="display:flex;flex-direction:column;gap:4px;">
+        <button type="button" onClick="{{ goDash }}" style="{{ navDashStyle }}">
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Icon" name="layout-dashboard" size="{{ 20 }}" color="currentColor" hint-size="20px,20px"></x-import>
+          Dashboard
+        </button>
+        <button type="button" onClick="{{ goRecent }}" style="{{ navRecentStyle }}">
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Icon" name="clock" size="{{ 20 }}" color="currentColor" hint-size="20px,20px"></x-import>
+          Recent releases
+        </button>
+        <button type="button" onClick="{{ goManage }}" style="{{ navManageStyle }}">
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Icon" name="package" size="{{ 20 }}" color="currentColor" hint-size="20px,20px"></x-import>
+          Release management
+        </button>
+        <button type="button" onClick="{{ goUsers }}" style="{{ navUsersStyle }}">
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Icon" name="contact" size="{{ 20 }}" color="currentColor" hint-size="20px,20px"></x-import>
+          App users
+        </button>
+        <button type="button" onClick="{{ goAdmins }}" style="{{ navAdminsStyle }}">
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Icon" name="users" size="{{ 20 }}" color="currentColor" hint-size="20px,20px"></x-import>
+          Admins
+        </button>
+      </nav>
+      <div style="margin-top:auto;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border-radius:12px;padding:12px;">
+        <span style="width:36px;height:36px;border-radius:999px;background:#1A7F8F;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:none;">AD</span>
+        <span style="min-width:0;flex:1;display:flex;flex-direction:column;line-height:1.2;">
+          <span style="font-size:14px;font-weight:700;color:#fff;">Amara Dias</span>
+          <span style="font-size:12px;color:#8FA6C4;">Super admin</span>
+        </span>
+        <x-import component-from-global-scope="CueDesignSystem_7dbac3.IconButton" icon="log-out" label="Sign out" tone="inverse" size="sm" onClick="{{ signOut }}" hint-size="44px,44px"></x-import>
+      </div>
+    </aside>
+
+    <div style="min-width:0;display:flex;flex-direction:column;">
+
+      <header style="background:#fff;border-bottom:1px solid #DFE4EC;padding:18px 28px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;">
+        <div style="min-width:0;">
+          <h1 style="font-family:'Bitter',Georgia,serif;font-size:26px;letter-spacing:-0.01em;margin:0;color:#0F1F3D;">{{ pageTitle }}</h1>
+          <p style="margin:4px 0 0;font-size:15px;color:#5A6B85;">{{ pageSub }}</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="display:inline-flex;align-items:center;gap:8px;border:1px solid #DFE4EC;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;color:#5A6B85;background:#F6F8FB;">Sample data</span>
+          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="sm" icon="{{ primaryIcon }}" onClick="{{ primaryAction }}" hint-size="auto,44px">{{ primaryLabel }}</x-import>
+        </div>
+      </header>
+
+      <div style="flex:1;min-width:0;padding:24px 28px 32px;display:flex;flex-direction:column;gap:20px;">
+
+        <sc-if value="{{ isDash }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;gap:20px;">
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;">
+              <div style="background:#0F1F3D;color:#fff;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;">
+                <span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#9FB4D0;font-weight:700;">Current version</span>
+                <span style="font-family:'Bitter',Georgia,serif;font-size:34px;font-weight:700;letter-spacing:-0.01em;">2.4.0</span>
+                <span style="font-size:14px;color:#D6E3E8;">Faster obstacle detection and clearer voice alerts.</span>
+              </div>
+              <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+                <span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Version code</span>
+                <span style="font-family:'Bitter',Georgia,serif;font-size:34px;font-weight:700;color:#0F1F3D;letter-spacing:-0.01em;">240</span>
+                <span style="font-size:14px;color:#5A6B85;">Published 12 Sep 2026</span>
+              </div>
+              <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                  <span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Active users</span>
+                  <span style="display:flex;gap:2px;background:#EBEFF5;border-radius:999px;padding:3px;">
+                    <button type="button" onClick="{{ setDaily }}" style="{{ dailyStyle }}">D</button>
+                    <button type="button" onClick="{{ setWeekly }}" style="{{ weeklyStyle }}">W</button>
+                    <button type="button" onClick="{{ setMonthly }}" style="{{ monthlyStyle }}">M</button>
+                  </span>
+                </div>
+                <span style="font-family:'Bitter',Georgia,serif;font-size:34px;font-weight:700;color:#0F1F3D;letter-spacing:-0.01em;">{{ activeUsers }}</span>
+                <span style="font-size:14px;color:#2E8B70;font-weight:600;">{{ activeDelta }}</span>
+              </div>
+              <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+                <span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Total downloads</span>
+                <span style="font-family:'Bitter',Georgia,serif;font-size:34px;font-weight:700;color:#0F1F3D;letter-spacing:-0.01em;">18,406</span>
+                <span style="font-size:14px;color:#5A6B85;">Since 2.0.0 · Mar 2025</span>
+              </div>
+              <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+                <span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Downloads today</span>
+                <span style="font-family:'Bitter',Georgia,serif;font-size:34px;font-weight:700;color:#0F1F3D;letter-spacing:-0.01em;">186</span>
+                <span style="font-size:14px;color:#5A6B85;">Updated 09:41</span>
+              </div>
+              <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+                <span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Downloads this month</span>
+                <span style="font-family:'Bitter',Georgia,serif;font-size:34px;font-weight:700;color:#0F1F3D;letter-spacing:-0.01em;">3,204</span>
+                <span style="font-size:14px;color:#5A6B85;">1–15 Sep 2026</span>
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start;">
+              <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;padding:22px;box-shadow:0 2px 6px rgba(15,31,61,.08);display:flex;flex-direction:column;gap:18px;">
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;">
+                  <h2 style="font-family:'Bitter',Georgia,serif;font-size:20px;margin:0;color:#0F1F3D;">Version distribution</h2>
+                  <span style="font-size:13px;color:#5A6B85;">10,940 active users</span>
+                </div>
+                <sc-if value="{{ isDonut }}" hint-placeholder-val="{{ true }}">
+                  <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
+                    <div style="{{ donutStyle }}">
+                      <div style="position:absolute;inset:26%;border-radius:999px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+                        <span style="font-family:'Bitter',Georgia,serif;font-size:22px;font-weight:700;color:#0F1F3D;">62%</span>
+                        <span style="font-size:11px;color:#5A6B85;text-align:center;line-height:1.2;">on 2.4.0</span>
+                      </div>
+                    </div>
+                    <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;min-width:160px;">
+                      <sc-for list="{{ versions }}" as="v" hint-placeholder-count="4">
+                        <li style="display:flex;align-items:center;gap:10px;font-size:15px;color:#1B2536;">
+                          <span style="{{ v.dot }}"></span>
+                          <span style="font-weight:700;">{{ v.name }}</span>
+                          <span style="margin-left:auto;color:#5A6B85;">{{ v.pct }}</span>
+                        </li>
+                      </sc-for>
+                    </ul>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ isBar }}" hint-placeholder-val="{{ false }}">
+                  <div style="display:flex;flex-direction:column;gap:14px;">
+                    <sc-for list="{{ versions }}" as="bv" hint-placeholder-count="0">
+                      <div style="display:flex;flex-direction:column;gap:6px;">
+                        <div style="display:flex;justify-content:space-between;font-size:15px;"><span style="font-weight:700;color:#0F1F3D;">{{ bv.name }}</span><span style="color:#5A6B85;">{{ bv.users }} · {{ bv.pct }}</span></div>
+                        <div style="height:12px;border-radius:999px;background:#EBEFF5;overflow:hidden;"><div style="{{ bv.bar }}"></div></div>
+                      </div>
+                    </sc-for>
+                  </div>
+                </sc-if>
+              </div>
+
+              <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;box-shadow:0 2px 6px rgba(15,31,61,.08);overflow:hidden;">
+                <div style="padding:22px 22px 14px;"><h2 style="font-family:'Bitter',Georgia,serif;font-size:20px;margin:0;color:#0F1F3D;">Users by version</h2></div>
+                <table style="width:100%;border-collapse:collapse;font-size:15px;">
+                  <thead>
+                    <tr style="background:#F6F8FB;color:#5A6B85;text-align:left;">
+                      <th style="padding:12px 22px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Version</th>
+                      <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Code</th>
+                      <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;text-align:right;">Users</th>
+                      <th style="padding:12px 22px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;text-align:right;">%</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <sc-for list="{{ versions }}" as="v" hint-placeholder-count="4">
+                      <tr style="border-top:1px solid #EBEFF5;">
+                        <td style="padding:14px 22px;font-weight:700;color:#0F1F3D;"><span style="display:inline-flex;align-items:center;gap:10px;"><span style="{{ v.dot }}"></span>{{ v.name }}</span></td>
+                        <td style="padding:14px;color:#3A4A63;font-variant-numeric:tabular-nums;">{{ v.code }}</td>
+                        <td style="padding:14px;color:#3A4A63;text-align:right;font-variant-numeric:tabular-nums;">{{ v.users }}</td>
+                        <td style="padding:14px 22px;color:#3A4A63;text-align:right;font-variant-numeric:tabular-nums;">{{ v.pct }}</td>
+                      </tr>
+                    </sc-for>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isRecent }}" hint-placeholder-val="{{ false }}">
+          <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;box-shadow:0 2px 6px rgba(15,31,61,.08);overflow:hidden;">
+            <div style="padding:20px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #EBEFF5;">
+              <h2 style="font-family:'Bitter',Georgia,serif;font-size:20px;margin:0;color:#0F1F3D;">Recent releases</h2>
+              <span style="font-size:14px;color:#5A6B85;">Last 6 builds</span>
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:15px;">
+              <thead>
+                <tr style="background:#F6F8FB;color:#5A6B85;text-align:left;">
+                  <th style="padding:12px 22px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Version</th>
+                  <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Code</th>
+                  <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Release date</th>
+                  <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">APK size</th>
+                  <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;text-align:right;">Downloads</th>
+                  <th style="padding:12px 22px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <sc-for list="{{ releases }}" as="r" hint-placeholder-count="6">
+                  <tr style="border-top:1px solid #EBEFF5;">
+                    <td style="padding:16px 22px;font-weight:700;color:#0F1F3D;">{{ r.name }}</td>
+                    <td style="padding:16px;color:#3A4A63;font-variant-numeric:tabular-nums;">{{ r.code }}</td>
+                    <td style="padding:16px;color:#3A4A63;">{{ r.date }}</td>
+                    <td style="padding:16px;color:#3A4A63;font-variant-numeric:tabular-nums;">{{ r.size }}</td>
+                    <td style="padding:16px;color:#3A4A63;text-align:right;font-variant-numeric:tabular-nums;">{{ r.downloads }}</td>
+                    <td style="padding:16px 22px;"><span style="{{ r.statusStyle }}">{{ r.status }}</span></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isManage }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;box-shadow:0 2px 6px rgba(15,31,61,.08);overflow:hidden;">
+              <div style="padding:20px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #EBEFF5;">
+                <h2 style="font-family:'Bitter',Georgia,serif;font-size:20px;margin:0;color:#0F1F3D;">Release history</h2>
+                <span style="font-size:14px;color:#5A6B85;">Select a row to see details</span>
+              </div>
+              <div style="overflow-x:auto;">
+              <table style="width:100%;min-width:900px;border-collapse:collapse;font-size:15px;">
+                <thead>
+                  <tr style="background:#F6F8FB;color:#5A6B85;text-align:left;">
+                    <th style="padding:12px 22px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Code</th>
+                    <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Version name</th>
+                    <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Release notes</th>
+                    <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Size</th>
+                    <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Published</th>
+                    <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Download link</th>
+                    <th style="padding:12px 22px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;text-align:right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <sc-for list="{{ releases }}" as="r" hint-placeholder-count="6">
+                    <tr onClick="{{ r.select }}" style="{{ r.rowStyle }}">
+                      <td style="padding:16px 22px;font-weight:700;color:#0F1F3D;font-variant-numeric:tabular-nums;">{{ r.code }}</td>
+                      <td style="padding:16px;color:#0F1F3D;font-weight:600;">{{ r.name }}</td>
+                      <td style="padding:16px;color:#3A4A63;max-width:280px;">{{ r.notes }}</td>
+                      <td style="padding:16px;color:#3A4A63;font-variant-numeric:tabular-nums;">{{ r.size }}</td>
+                      <td style="padding:16px;color:#3A4A63;white-space:nowrap;">{{ r.datetime }}</td>
+                      <td style="padding:16px;">
+                        <button type="button" onClick="{{ r.copy }}" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid #0F1F3D;background:transparent;color:#0F1F3D;font-family:'Albert Sans',system-ui,sans-serif;font-size:14px;font-weight:700;cursor:pointer;" style-hover="background:#EBEFF5;">
+                          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Icon" name="copy" size="{{ 16 }}" color="currentColor" hint-size="16px,16px"></x-import>
+                          {{ r.copyLabel }}
+                        </button>
+                      </td>
+                      <td style="padding:16px 22px;text-align:right;">
+                        <button type="button" onClick="{{ r.archive }}" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:#B23A3A;font-family:'Albert Sans',system-ui,sans-serif;font-size:14px;font-weight:700;cursor:pointer;" style-hover="background:#FBECEC;">
+                          <x-import component-from-global-scope="CueDesignSystem_7dbac3.Icon" name="archive" size="{{ 16 }}" color="currentColor" hint-size="16px,16px"></x-import>
+                          {{ r.archiveLabel }}
+                        </button>
+                      </td>
+                    </tr>
+                  </sc-for>
+                </tbody>
+              </table>
+              </div>
+            </div>
+
+            <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;box-shadow:0 2px 6px rgba(15,31,61,.08);padding:24px;display:flex;flex-direction:column;gap:18px;">
+              <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                <h2 style="font-family:'Bitter',Georgia,serif;font-size:20px;margin:0;color:#0F1F3D;">Release details</h2>
+                <span style="{{ detailStatusStyle }}">{{ detailStatus }}</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;">
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <span style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Version</span>
+                  <span style="font-size:19px;font-weight:700;color:#0F1F3D;">{{ detailName }}</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <span style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Version code</span>
+                  <span style="font-size:19px;font-weight:700;color:#0F1F3D;font-variant-numeric:tabular-nums;">{{ detailCode }}</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <span style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Release date</span>
+                  <span style="font-size:19px;font-weight:700;color:#0F1F3D;">{{ detailDate }}</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <span style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#5A6B85;font-weight:700;">APK size</span>
+                  <span style="font-size:19px;font-weight:700;color:#0F1F3D;font-variant-numeric:tabular-nums;">{{ detailSize }}</span>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <span style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Release notes</span>
+                <p style="margin:0;font-size:17px;line-height:1.55;color:#1B2536;max-width:70ch;">{{ detailNotes }}</p>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <span style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Download link</span>
+                <code style="display:block;background:#F6F8FB;border:1px solid #DFE4EC;border-radius:12px;padding:14px 16px;font-size:15px;color:#0F1F3D;word-break:break-all;">{{ detailLink }}</code>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isUsers }}" hint-placeholder-val="{{ false }}">
+          <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;box-shadow:0 2px 6px rgba(15,31,61,.08);overflow:hidden;">
+            <div style="padding:20px 22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #EBEFF5;">
+              <div style="min-width:0;display:flex;flex-direction:column;gap:4px;">
+                <h2 style="font-family:'Bitter',Georgia,serif;font-size:20px;margin:0;color:#0F1F3D;">Registered users</h2>
+                <span style="font-size:14px;color:#5A6B85;">{{ userMatchLabel }}</span>
+              </div>
+              <div style="min-width:260px;">
+                <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" icon="search" placeholder="Search name or email" value="{{ userQuery }}" onChange="{{ onUserQuery }}" hint-size="100%,56px"></x-import>
+              </div>
+            </div>
+            <div style="overflow-x:auto;">
+            <table style="width:100%;min-width:800px;border-collapse:collapse;font-size:15px;">
+              <thead>
+                <tr style="background:#F6F8FB;color:#5A6B85;text-align:left;">
+                  <th style="padding:12px 22px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Name</th>
+                  <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Email</th>
+                  <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">App version</th>
+                  <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Joined</th>
+                  <th style="padding:12px 22px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Last active</th>
+                </tr>
+              </thead>
+              <tbody>
+                <sc-for list="{{ users }}" as="u" hint-placeholder-count="8">
+                  <tr style="border-top:1px solid #EBEFF5;">
+                    <td style="padding:16px 22px;">
+                      <span style="display:inline-flex;align-items:center;gap:12px;">
+                        <span style="{{ u.avatarStyle }}">{{ u.initials }}</span>
+                        <span style="font-weight:700;color:#0F1F3D;">{{ u.name }}</span>
+                      </span>
+                    </td>
+                    <td style="padding:16px;color:#3A4A63;">{{ u.email }}</td>
+                    <td style="padding:16px;"><span style="{{ u.versionStyle }}">{{ u.version }}</span></td>
+                    <td style="padding:16px;color:#3A4A63;white-space:nowrap;">{{ u.joined }}</td>
+                    <td style="padding:16px 22px;color:#3A4A63;white-space:nowrap;">{{ u.lastActive }}</td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+            </div>
+            <sc-if value="{{ noUsers }}" hint-placeholder-val="{{ false }}">
+              <p style="margin:0;padding:24px 22px;font-size:16px;color:#5A6B85;">No user matches that name or email.</p>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isAdmins }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px;">
+              <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+                <span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Super admins</span>
+                <span style="font-family:'Bitter',Georgia,serif;font-size:34px;font-weight:700;color:#0F1F3D;letter-spacing:-0.01em;">2</span>
+                <span style="font-size:14px;color:#5A6B85;">Can publish releases and manage admins</span>
+              </div>
+              <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+                <span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Admins</span>
+                <span style="font-family:'Bitter',Georgia,serif;font-size:34px;font-weight:700;color:#0F1F3D;letter-spacing:-0.01em;">3</span>
+                <span style="font-size:14px;color:#5A6B85;">Can publish releases only</span>
+              </div>
+              <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 6px rgba(15,31,61,.08);">
+                <span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5A6B85;font-weight:700;">Pending invites</span>
+                <span style="font-family:'Bitter',Georgia,serif;font-size:34px;font-weight:700;color:#0F1F3D;letter-spacing:-0.01em;">1</span>
+                <span style="font-size:14px;color:#5A6B85;">Invites expire after 7 days</span>
+              </div>
+            </div>
+
+            <div style="background:#fff;border:1px solid #DFE4EC;border-radius:16px;box-shadow:0 2px 6px rgba(15,31,61,.08);overflow:hidden;">
+              <div style="padding:20px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #EBEFF5;">
+                <h2 style="font-family:'Bitter',Georgia,serif;font-size:20px;margin:0;color:#0F1F3D;">Team access</h2>
+                <span style="font-size:14px;color:#5A6B85;">Only super admins can change roles</span>
+              </div>
+              <div style="overflow-x:auto;">
+              <table style="width:100%;min-width:800px;border-collapse:collapse;font-size:15px;">
+                <thead>
+                  <tr style="background:#F6F8FB;color:#5A6B85;text-align:left;">
+                    <th style="padding:12px 22px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Name</th>
+                    <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Email</th>
+                    <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Role</th>
+                    <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Last active</th>
+                    <th style="padding:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;">Status</th>
+                    <th style="padding:12px 22px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;text-align:right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <sc-for list="{{ admins }}" as="a" hint-placeholder-count="6">
+                    <tr style="border-top:1px solid #EBEFF5;">
+                      <td style="padding:16px 22px;">
+                        <span style="display:inline-flex;align-items:center;gap:12px;">
+                          <span style="{{ a.avatarStyle }}">{{ a.initials }}</span>
+                          <span style="font-weight:700;color:#0F1F3D;">{{ a.name }}</span>
+                        </span>
+                      </td>
+                      <td style="padding:16px;color:#3A4A63;">{{ a.email }}</td>
+                      <td style="padding:16px;"><span style="{{ a.roleStyle }}">{{ a.role }}</span></td>
+                      <td style="padding:16px;color:#3A4A63;white-space:nowrap;">{{ a.lastActive }}</td>
+                      <td style="padding:16px;"><span style="{{ a.statusStyle }}">{{ a.status }}</span></td>
+                      <td style="padding:16px 22px;text-align:right;">
+                        <button type="button" onClick="{{ a.toggle }}" style="{{ a.actionStyle }}">{{ a.actionLabel }}</button>
+                      </td>
+                    </tr>
+                  </sc-for>
+                </tbody>
+              </table>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+
+      </div>
+    </div>
+
+    <sc-if value="{{ adminFormOpen }}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;inset:0;background:rgba(15,31,61,.55);display:flex;align-items:flex-start;justify-content:center;padding:48px 24px;z-index:40;">
+        <div role="dialog" aria-label="Invite admin" style="width:100%;max-width:520px;background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(6,14,30,.4);overflow:hidden;">
+          <div style="padding:22px 24px;border-bottom:1px solid #EBEFF5;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+            <h2 style="font-family:'Bitter',Georgia,serif;font-size:22px;margin:0;color:#0F1F3D;">Invite an admin</h2>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.IconButton" icon="x" label="Close" tone="ghost" size="sm" onClick="{{ closeAdminForm }}" hint-size="44px,44px"></x-import>
+          </div>
+          <div style="padding:24px;display:flex;flex-direction:column;gap:20px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Full name" placeholder="Nadia Perera" hint-size="100%,88px"></x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Work email" type="email" placeholder="nadia@cue.app" hint-size="100%,88px"></x-import>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <span style="font-size:15px;font-weight:700;color:#0F1F3D;">Role</span>
+              <button type="button" onClick="{{ pickAdmin }}" style="{{ roleAdminStyle }}">
+                <span style="display:flex;flex-direction:column;gap:2px;text-align:left;">
+                  <span style="font-size:17px;font-weight:700;color:#0F1F3D;">Admin</span>
+                  <span style="font-size:14px;color:#5A6B85;">Upload and publish releases.</span>
+                </span>
+              </button>
+              <button type="button" onClick="{{ pickSuper }}" style="{{ roleSuperStyle }}">
+                <span style="display:flex;flex-direction:column;gap:2px;text-align:left;">
+                  <span style="font-size:17px;font-weight:700;color:#0F1F3D;">Super admin</span>
+                  <span style="font-size:14px;color:#5A6B85;">Publish releases, archive builds, and manage admins.</span>
+                </span>
+              </button>
+            </div>
+            <div style="border:1px solid #DFE4EC;border-radius:12px;padding:16px;">
+              <x-import component-from-global-scope="CueDesignSystem_7dbac3.Switch" label="Send invite email now" description="Otherwise the account is created and stays pending." checked="{{ sendInvite }}" onChange="{{ toggleSendInvite }}" hint-size="100%,56px"></x-import>
+            </div>
+          </div>
+          <div style="padding:18px 24px;border-top:1px solid #EBEFF5;background:#F6F8FB;display:flex;justify-content:flex-end;gap:12px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="sm" onClick="{{ closeAdminForm }}" hint-size="auto,44px">Cancel</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="sm" onClick="{{ closeAdminForm }}" hint-size="auto,44px">Send invite</x-import>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ formOpen }}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;inset:0;background:rgba(15,31,61,.55);display:flex;align-items:flex-start;justify-content:center;padding:48px 24px;z-index:40;">
+        <div role="dialog" aria-label="Add new release" style="width:100%;max-width:560px;background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(6,14,30,.4);overflow:hidden;">
+          <div style="padding:22px 24px;border-bottom:1px solid #EBEFF5;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+            <h2 style="font-family:'Bitter',Georgia,serif;font-size:22px;margin:0;color:#0F1F3D;">Add new release</h2>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.IconButton" icon="x" label="Close" tone="ghost" size="sm" onClick="{{ closeForm }}" hint-size="44px,44px"></x-import>
+          </div>
+          <div style="padding:24px;display:flex;flex-direction:column;gap:20px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;">
+              <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Version name" placeholder="2.5.0" hint-size="100%,88px"></x-import>
+              <x-import component-from-global-scope="CueDesignSystem_7dbac3.Input" label="Version code" placeholder="250" hint-size="100%,88px"></x-import>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <span style="font-size:15px;font-weight:700;color:#0F1F3D;">APK file</span>
+              <div style="border:2px dashed #C6D0DE;border-radius:12px;background:#F6F8FB;padding:26px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+                <x-import component-from-global-scope="CueDesignSystem_7dbac3.Icon" name="upload-cloud" size="{{ 28 }}" color="#0F5B67" hint-size="28px,28px"></x-import>
+                <span style="font-size:16px;color:#3A4A63;">Drop the signed APK here, or choose a file</span>
+                <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="outline" size="sm" hint-size="auto,44px">Choose file</x-import>
+                <span style="font-size:13px;color:#5A6B85;">.apk · up to 200 MB</span>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <label for="rel-notes" style="font-size:15px;font-weight:700;color:#0F1F3D;">Release notes</label>
+              <textarea id="rel-notes" rows="4" placeholder="What changed in this build?" style="font-family:'Albert Sans',system-ui,sans-serif;font-size:17px;color:#1B2536;border:2px solid #C6D0DE;border-radius:12px;padding:12px 14px;resize:vertical;background:#fff;"></textarea>
+            </div>
+            <div style="border:1px solid #DFE4EC;border-radius:12px;padding:16px;">
+              <x-import component-from-global-scope="CueDesignSystem_7dbac3.Switch" label="Mandatory update" description="Users must install this build before continuing." checked="{{ mandatory }}" onChange="{{ toggleMandatory }}" hint-size="100%,56px"></x-import>
+            </div>
+          </div>
+          <div style="padding:18px 24px;border-top:1px solid #EBEFF5;background:#F6F8FB;display:flex;justify-content:flex-end;gap:12px;">
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="ghost" size="sm" onClick="{{ closeForm }}" hint-size="auto,44px">Cancel</x-import>
+            <x-import component-from-global-scope="CueDesignSystem_7dbac3.Button" tone="primary" size="sm" onClick="{{ closeForm }}" hint-size="auto,44px">Publish release</x-import>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+  </div>
+  </sc-if>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;screen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Login&quot;,&quot;Forgot password&quot;,&quot;Dashboard&quot;,&quot;Recent releases&quot;,&quot;Release management&quot;,&quot;App users&quot;,&quot;Admins&quot;],&quot;default&quot;:&quot;Dashboard&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Preview&quot;},&quot;chartType&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Donut&quot;,&quot;Bar&quot;],&quot;default&quot;:&quot;Donut&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Version distribution&quot;}}">
+const VERSIONS = [
+  { name: '2.4.0', code: 240, users: '6,783', pctNum: 62, color: '#0F1F3D' },
+  { name: '2.3.1', code: 231, users: '2,407', pctNum: 22, color: '#1A7F8F' },
+  { name: '2.3.0', code: 230, users: '1,203', pctNum: 11, color: '#FFB703' },
+  { name: '2.2.0', code: 220, users: '547', pctNum: 5, color: '#C6D0DE' }
+];
+
+const RELEASES = [
+  { name: '2.4.0', code: 240, date: '12 Sep 2026', datetime: '12 Sep 2026, 14:20', size: '38.4 MB', downloads: '4,812', status: 'Live', notes: 'Faster obstacle detection and clearer voice alerts.' },
+  { name: '2.3.1', code: 231, date: '28 Aug 2026', datetime: '28 Aug 2026, 10:05', size: '37.9 MB', downloads: '5,140', status: 'Live', notes: 'Fixes repeated alerts when standing still.' },
+  { name: '2.3.0', code: 230, date: '09 Aug 2026', datetime: '09 Aug 2026, 16:42', size: '37.6 MB', downloads: '3,988', status: 'Superseded', notes: 'Adds currency recognition for 100 and 500 notes.' },
+  { name: '2.2.0', code: 220, date: '21 Jul 2026', datetime: '21 Jul 2026, 09:15', size: '36.2 MB', downloads: '2,604', status: 'Superseded', notes: 'Saved places and route history.' },
+  { name: '2.1.0', code: 210, date: '30 Jun 2026', datetime: '30 Jun 2026, 11:50', size: '35.8 MB', downloads: '1,462', status: 'Archived', notes: 'Battery use reduced during continuous guiding.' },
+  { name: '2.0.1', code: 201, date: '14 Jun 2026', datetime: '14 Jun 2026, 08:30', size: '35.1 MB', downloads: '400', status: 'Archived', notes: 'Crash fix on Android 12 devices.' }
+];
+
+const ACTIVE = { Daily: ['3,140', '+4.2% vs yesterday'], Weekly: ['8,902', '+6.8% vs last week'], Monthly: ['10,940', '+11.4% vs last month'] };
+
+const STATUS_TONE = {
+  Live: { bg: '#E4F2EC', fg: '#1E6B55' },
+  Superseded: { bg: '#EBEFF5', fg: '#3A4A63' },
+  Archived: { bg: '#F2E9D8', fg: '#7A5A10' }
+};
+
+const PAGES = {
+  dash: ['Dashboard', 'Adoption and release health at a glance. All values are sample data.'],
+  recent: ['Recent releases', 'The last builds pushed to Android users.'],
+  manage: ['Release management', 'Full history, download links and archiving.'],
+  admins: ['Admins', 'Who can sign in to this portal and what they can do.'],
+  users: ['App users', 'Everyone with a Cue account. All values are sample data.']
+};
+
+const USERS = [
+  { name: 'Tharindu Jayasuriya', email: 'tharindu.j@gmail.com', joined: '02 Sep 2026', lastActive: 'Today, 08:54', version: '2.4.0' },
+  { name: 'Ishara Weerasinghe', email: 'ishara.w@gmail.com', joined: '28 Aug 2026', lastActive: 'Today, 07:20', version: '2.4.0' },
+  { name: 'Menaka Gunawardena', email: 'menaka.g@outlook.com', joined: '21 Aug 2026', lastActive: 'Yesterday, 19:05', version: '2.4.0' },
+  { name: 'Sanjaya Herath', email: 'sanjaya.herath@gmail.com', joined: '14 Aug 2026', lastActive: 'Yesterday, 11:42', version: '2.3.1' },
+  { name: 'Nethmi Wickramasinghe', email: 'nethmi.w@gmail.com', joined: '09 Aug 2026', lastActive: '13 Sep 2026', version: '2.3.1' },
+  { name: 'Kasun Bandara', email: 'kasun.bandara@yahoo.com', joined: '31 Jul 2026', lastActive: '12 Sep 2026', version: '2.4.0' },
+  { name: 'Dulmini Rajapaksa', email: 'dulmini.r@gmail.com', joined: '23 Jul 2026', lastActive: '10 Sep 2026', version: '2.3.0' },
+  { name: 'Pasindu Alwis', email: 'pasindu.alwis@gmail.com', joined: '18 Jul 2026', lastActive: '04 Sep 2026', version: '2.2.0' }
+];
+
+const ADMINS = [
+  { name: 'Amara Dias', email: 'amara@cue.app', role: 'Super admin', lastActive: 'Today, 09:12', status: 'Active' },
+  { name: 'Ravin Fernando', email: 'ravin@cue.app', role: 'Super admin', lastActive: 'Yesterday, 17:40', status: 'Active' },
+  { name: 'Shani Peiris', email: 'shani@cue.app', role: 'Admin', lastActive: '12 Sep 2026', status: 'Active' },
+  { name: 'Dilan Rathnayake', email: 'dilan@cue.app', role: 'Admin', lastActive: '08 Sep 2026', status: 'Active' },
+  { name: 'Hasini Silva', email: 'hasini@cue.app', role: 'Admin', lastActive: '29 Aug 2026', status: 'Suspended' },
+  { name: 'Nadia Perera', email: 'nadia@cue.app', role: 'Admin', lastActive: '—', status: 'Invited' }
+];
+
+const ADMIN_STATUS = {
+  Active: { bg: '#E4F2EC', fg: '#1E6B55' },
+  Invited: { bg: '#F2E9D8', fg: '#7A5A10' },
+  Suspended: { bg: '#FBECEC', fg: '#8F2F2F' }
+};
+
+class Component extends DCLogic {
+  state = { page: null, span: 'Monthly', selected: 0, formOpen: false, mandatory: true, copied: -1, archived: [],
+            adminFormOpen: false, inviteRole: 'Admin', sendInvite: true, remember: true, resetSent: false, suspended: [], resent: -1,
+            userQuery: '', exported: false };
+
+  page() {
+    if (this.state.page) return this.state.page;
+    const s = this.props.screen;
+    return s === 'Recent releases' ? 'recent' : s === 'Release management' ? 'manage'
+      : s === 'Admins' ? 'admins' : s === 'App users' ? 'users'
+      : s === 'Login' ? 'login' : s === 'Forgot password' ? 'forgot' : 'dash';
+  }
+
+  navStyle(on) {
+    return {
+      display: 'flex', alignItems: 'center', gap: 12, minHeight: 52, padding: '0 14px', width: '100%',
+      borderRadius: 12, border: 0, cursor: 'pointer', textAlign: 'left',
+      fontFamily: "'Albert Sans',system-ui,sans-serif", fontSize: 16, fontWeight: 700,
+      background: on ? '#1A7F8F' : 'transparent', color: on ? '#fff' : '#C7D3E4'
+    };
+  }
+
+  spanStyle(on) {
+    return {
+      minHeight: 30, padding: '0 12px', borderRadius: 999, border: 0, cursor: 'pointer',
+      fontFamily: "'Albert Sans',system-ui,sans-serif", fontSize: 13, fontWeight: 700,
+      background: on ? '#0F1F3D' : 'transparent', color: on ? '#fff' : '#5A6B85'
+    };
+  }
+
+  roleStyle(on) {
+    return {
+      display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '14px 16px', cursor: 'pointer',
+      borderRadius: 12, border: `2px solid ${on ? '#0F1F3D' : '#DFE4EC'}`, background: on ? '#F1F6FA' : '#fff',
+      fontFamily: "'Albert Sans',system-ui,sans-serif", textAlign: 'left'
+    };
+  }
+
+  statusChip(s) {
+    const t = STATUS_TONE[s] || STATUS_TONE.Superseded;
+    return { display: 'inline-flex', alignItems: 'center', borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700, background: t.bg, color: t.fg };
+  }
+
+  renderVals() {
+    const page = this.page();
+    const chart = this.props.chartType ?? 'Donut';
+    const isAuth = page === 'login' || page === 'forgot';
+    const [title, sub] = PAGES[page] || PAGES.dash;
+    const [users, delta] = ACTIVE[this.state.span];
+
+    let acc = 0;
+    const stops = VERSIONS.map(v => { const from = acc; acc += v.pctNum; return `${v.color} ${from}% ${acc}%`; }).join(',');
+
+    const sel = RELEASES[this.state.selected] || RELEASES[0];
+
+    const uq = this.state.userQuery.trim();
+    const uqLower = uq.toLowerCase();
+    const shownUsers = uq
+      ? USERS.filter(u => u.name.toLowerCase().includes(uqLower) || u.email.toLowerCase().includes(uqLower))
+      : USERS;
+
+    return {
+      pageTitle: title, pageSub: sub,
+      isAuth, isApp: !isAuth, isLogin: page === 'login', isForgot: page === 'forgot',
+      isDash: page === 'dash', isRecent: page === 'recent', isManage: page === 'manage', isAdmins: page === 'admins',
+      isUsers: page === 'users',
+      goUsers: () => this.setState({ page: 'users' }),
+      navUsersStyle: this.navStyle(page === 'users'),
+      userQuery: this.state.userQuery,
+      onUserQuery: (e) => this.setState({ userQuery: e.target.value }),
+      userCount: USERS.length.toLocaleString(),
+      userMatchLabel: uq
+        ? shownUsers.length + ' of ' + USERS.length + ' users match "' + uq + '"'
+        : USERS.length + ' users with an account',
+      noUsers: shownUsers.length === 0,
+      users: shownUsers.map(u => ({
+        name: u.name, email: u.email, joined: u.joined, lastActive: u.lastActive, version: u.version,
+        initials: u.name.split(' ').map(w => w[0]).join('').slice(0, 2),
+        avatarStyle: { width: 36, height: 36, borderRadius: 999, flex: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, background: '#E8EDF6', color: '#0F1F3D' },
+        versionStyle: { display: 'inline-flex', alignItems: 'center', borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700, background: u.version === '2.4.0' ? '#E4F2EC' : '#EBEFF5', color: u.version === '2.4.0' ? '#1E6B55' : '#3A4A63' }
+      })),
+      goDash: () => this.setState({ page: 'dash' }),
+      goRecent: () => this.setState({ page: 'recent' }),
+      goManage: () => this.setState({ page: 'manage' }),
+      goAdmins: () => this.setState({ page: 'admins' }),
+      navDashStyle: this.navStyle(page === 'dash'),
+      navRecentStyle: this.navStyle(page === 'recent'),
+      navManageStyle: this.navStyle(page === 'manage'),
+      navAdminsStyle: this.navStyle(page === 'admins'),
+
+      signIn: () => this.setState({ page: 'dash' }),
+      signOut: () => this.setState({ page: 'login', resetSent: false }),
+      goForgot: () => this.setState({ page: 'forgot', resetSent: false }),
+      goLogin: () => this.setState({ page: 'login' }),
+      sendReset: () => this.setState({ resetSent: true }),
+      resetSent: this.state.resetSent,
+      remember: this.state.remember,
+      toggleRemember: () => this.setState(s => ({ remember: !s.remember })),
+
+      primaryLabel: page === 'admins' ? 'Invite admin' : page === 'users' ? (this.state.exported ? 'List exported' : 'Export user list') : 'Add new release',
+      primaryIcon: page === 'admins' ? 'user-plus' : page === 'users' ? 'download' : 'upload',
+      primaryAction: page === 'admins' ? () => this.setState({ adminFormOpen: true })
+        : page === 'users' ? () => { this.setState({ exported: true }); setTimeout(() => this.setState({ exported: false }), 1800); }
+        : () => this.setState({ formOpen: true }),
+
+      adminFormOpen: this.state.adminFormOpen,
+      closeAdminForm: () => this.setState({ adminFormOpen: false }),
+      sendInvite: this.state.sendInvite,
+      toggleSendInvite: () => this.setState(s => ({ sendInvite: !s.sendInvite })),
+      pickAdmin: () => this.setState({ inviteRole: 'Admin' }),
+      pickSuper: () => this.setState({ inviteRole: 'Super admin' }),
+      roleAdminStyle: this.roleStyle(this.state.inviteRole === 'Admin'),
+      roleSuperStyle: this.roleStyle(this.state.inviteRole === 'Super admin'),
+
+      admins: ADMINS.map((a, i) => {
+        const invited = a.status === 'Invited';
+        const flipped = this.state.suspended.includes(i);
+        const status = invited ? 'Invited' : (a.status === 'Suspended') !== flipped ? 'Suspended' : 'Active';
+        const st = ADMIN_STATUS[status];
+        const superAdmin = a.role === 'Super admin';
+        return {
+          name: a.name, email: a.email, role: a.role, lastActive: a.lastActive, status,
+          initials: a.name.split(' ').map(w => w[0]).join('').slice(0, 2),
+          avatarStyle: { width: 36, height: 36, borderRadius: 999, flex: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, background: superAdmin ? '#0F1F3D' : '#E0F0F2', color: superAdmin ? '#fff' : '#0F5B67' },
+          roleStyle: { display: 'inline-flex', alignItems: 'center', borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700, background: superAdmin ? '#0F1F3D' : '#EBEFF5', color: superAdmin ? '#fff' : '#3A4A63' },
+          statusStyle: { display: 'inline-flex', alignItems: 'center', borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700, background: st.bg, color: st.fg },
+          actionLabel: invited ? (this.state.resent === i ? 'Invite resent' : 'Resend invite') : status === 'Suspended' ? 'Restore access' : 'Suspend',
+          actionStyle: { display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', borderRadius: 999, border: 0, background: 'transparent', cursor: 'pointer', fontFamily: "'Albert Sans',system-ui,sans-serif", fontSize: 14, fontWeight: 700, color: status === 'Active' ? '#B23A3A' : '#0F5B67' },
+          toggle: invited
+            ? () => { this.setState({ resent: i }); setTimeout(() => this.setState({ resent: -1 }), 1600); }
+            : () => this.setState(s => ({ suspended: s.suspended.includes(i) ? s.suspended.filter(x => x !== i) : s.suspended.concat(i) }))
+        };
+      }),
+
+      activeUsers: users, activeDelta: delta,
+      setDaily: () => this.setState({ span: 'Daily' }),
+      setWeekly: () => this.setState({ span: 'Weekly' }),
+      setMonthly: () => this.setState({ span: 'Monthly' }),
+      dailyStyle: this.spanStyle(this.state.span === 'Daily'),
+      weeklyStyle: this.spanStyle(this.state.span === 'Weekly'),
+      monthlyStyle: this.spanStyle(this.state.span === 'Monthly'),
+
+      isDonut: chart === 'Donut', isBar: chart === 'Bar',
+      donutStyle: { position: 'relative', width: 180, height: 180, flex: 'none', borderRadius: 999, background: `conic-gradient(${stops})` },
+      versions: VERSIONS.map(v => ({
+        name: v.name, code: v.code, users: v.users, pct: v.pctNum + '%',
+        dot: { width: 12, height: 12, borderRadius: 999, background: v.color, flex: 'none', display: 'inline-block' },
+        bar: { width: v.pctNum + '%', height: '100%', borderRadius: 999, background: v.color }
+      })),
+
+      releases: RELEASES.map((r, i) => {
+        const archived = this.state.archived.includes(i);
+        const status = archived ? 'Archived' : r.status;
+        return {
+          name: r.name, code: r.code, date: r.date, datetime: r.datetime, size: r.size,
+          downloads: r.downloads, notes: r.notes, status,
+          statusStyle: this.statusChip(status),
+          rowStyle: {
+            borderTop: '1px solid #EBEFF5', cursor: 'pointer',
+            background: this.state.selected === i ? '#F1F6FA' : 'transparent',
+            boxShadow: this.state.selected === i ? 'inset 3px 0 0 #1A7F8F' : 'none'
+          },
+          select: () => this.setState({ selected: i }),
+          copy: (e) => { e.stopPropagation(); this.setState({ copied: i }); setTimeout(() => this.setState({ copied: -1 }), 1400); },
+          copyLabel: this.state.copied === i ? 'Copied' : 'Copy link',
+          archive: (e) => { e.stopPropagation(); this.setState(s => ({ archived: s.archived.includes(i) ? s.archived.filter(x => x !== i) : s.archived.concat(i) })); },
+          archiveLabel: archived ? 'Restore' : 'Archive'
+        };
+      }),
+
+      detailName: sel.name, detailCode: sel.code, detailDate: sel.date, detailSize: sel.size,
+      detailNotes: sel.notes, detailStatus: sel.status,
+      detailStatusStyle: this.statusChip(sel.status),
+      detailLink: `https://releases.cue.app/android/cue-${sel.name}-${sel.code}.apk`,
+
+      formOpen: this.state.formOpen,
+      openForm: () => this.setState({ formOpen: true }),
+      closeForm: () => this.setState({ formOpen: false }),
+      mandatory: this.state.mandatory,
+      toggleMandatory: () => this.setState(s => ({ mandatory: !s.mandatory }))
+    };
+  }
+}
+
+</script>
+</body>
+</html>
