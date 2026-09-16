@@ -1,0 +1,44 @@
+# Maestro E2E flow (Section 12 / Task 31) — sign up through setup to Home.
+# Not executed in this sandbox: no Android SDK/emulator/device is available
+# (see docs/decisions.md → "Sandbox limitation carried into Phase 2"). Run
+# for real with: maestro test maestro/onboarding.yaml
+appId: com.cue.app
+---
+- launchApp
+- tapOn: "Start setup"
+
+# Signup
+- tapOn: "What should Cue call you?"
+- inputText: "Asha Kumar"
+- tapOn: "you@example.com"
+- inputText: "asha.kumar@gmail.com"
+- tapOn: "At least 8 characters"
+- inputText: "Password1"
+- tapOn: "I accept the terms and privacy notice"
+- tapOn: "Create account and continue"
+
+# Permissions (Step 1 of 4) — grant all three, then continue
+- tapOn: "Camera"
+- tapOn: "Microphone"
+- tapOn: "Location"
+- tapOn: "Continue to pairing"
+
+# Pairing (Step 2 of 4) — connect the glasses found nearby
+- assertVisible: "Cue Glasses"
+- tapOn: "Cue Glasses"
+
+# Aim (Step 3 of 4)
+- tapOn: "Read what I see"
+- assertVisible: "Aim Looks Right"
+- tapOn: "Aim is good"
+
+# Practice (Step 4 of 4) — try each gesture, then finish
+- tapOn: "Tap once"
+- tapOn: "Swipe forward"
+- tapOn: "Hold two seconds"
+- assertVisible: "Finish setup"
+- tapOn: "Finish setup"
+
+# Home
+- assertVisible: "Read a note"
+- assertVisible: "Emergency call"

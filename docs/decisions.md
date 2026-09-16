@@ -478,6 +478,20 @@ additional, harder blockers specific to Android native development:
   virtualization flags, so even if the SDK could be installed, no Android emulator could boot
   here. There is also, obviously, no physical Android device attached to this container.
 
+An actual build was attempted in Phase 2 (Task 31) rather than assumed impossible from the above
+alone: `npx expo prebuild --platform android` succeeds (generates a real `android/` Gradle
+project — Expo's own tooling needs no SDK for this step), and `./gradlew assembleDebug` gets
+further than expected — the Gradle wrapper itself downloads fine (`services.gradle.org` isn't
+blocked) — before failing on its first real dependency:
+`Cannot find a Java installation ... matching {languageVersion=17 ...}. ... foojay: Unable to
+tunnel through proxy. Proxy returns "HTTP/1.1 403 Forbidden"`. This sandbox's JDK is 21
+(`/usr/lib/jvm/java-21-openjdk-amd64`); the Android Gradle plugin's own toolchain pins JDK 17 and
+tries to auto-provision it via the foojay API, which the same egress policy blocks. Even past
+that, `ANDROID_HOME` is unset and no SDK directory exists anywhere on the machine, so the next
+failure would be the missing SDK described above regardless. Both `android/` and the `.gradle`
+caches created by this attempt were deleted afterward — Expo-managed apps don't commit generated
+native projects (`apps/mobile/.gitignore` already excludes `android/`/`ios/`).
+
 Consequently, everything in Section 9 (real APK download/install verification), the "Build"
 subsection of Section 12, Maestro E2E execution, and the manual on-device accessibility
 checklist are **Not Tested** in this phase, with the exact reason and the exact commands to run

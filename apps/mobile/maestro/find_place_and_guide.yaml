@@ -1,0 +1,22 @@
+# Maestro E2E flow (Section 12 / Task 31) — search for a saved place, guide
+# to it, use the Guiding screen's Repeat/Stop controls. Assumes a signed-in
+# session with setup already complete (chain after onboarding.yaml, or seed
+# a session directly). Not executed in this sandbox — see onboarding.yaml's
+# header comment for why.
+appId: com.cue.app
+---
+- launchApp
+- tapOn: "Start guiding"
+- tapOn: "Say or type a place"
+- inputText: "Office"
+- assertVisible: "Office"
+- tapOn: "Office"
+
+# Guiding
+- assertVisible: "Listening"
+- extendedWaitUntil:
+    visible: "Path Clear"
+    timeout: 5000
+- tapOn: "Repeat"
+- tapOn: "Stop"
+- assertVisible: "Read a note"
