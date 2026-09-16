@@ -26,6 +26,9 @@ export interface DetectionEngine {
   startGuiding(onAlert: (alert: DetectedAlert) => void, onArrived: () => void): void;
   stopGuiding(): void;
   isGuiding(): boolean;
+  /** One-shot "what's ahead" query for the Guiding screen's swipe gesture
+   * (M3) — independent of the running alert interval/index. */
+  describeAhead(): DetectedAlert;
 }
 
 export interface CurrencyReadResult {

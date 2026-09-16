@@ -75,4 +75,20 @@ describe("SimulatedDetectionEngine", () => {
     jest.advanceTimersByTime(GUIDING_ALERT_INTERVAL_MS);
     expect(received).toEqual([DEMO_ALERTS[0]]);
   });
+
+  it("describeAhead returns a one-shot path-clear alert without touching the running index", () => {
+    const engine = new SimulatedDetectionEngine();
+    const received: DetectedAlert[] = [];
+    engine.startGuiding(
+      (alert) => received.push(alert),
+      () => {},
+    );
+    jest.advanceTimersByTime(GUIDING_ALERT_INTERVAL_MS);
+    expect(received).toEqual([DEMO_ALERTS[0]]);
+
+    expect(engine.describeAhead()).toEqual(DEMO_ALERTS[0]);
+
+    jest.advanceTimersByTime(GUIDING_ALERT_INTERVAL_MS);
+    expect(received).toEqual([DEMO_ALERTS[0], DEMO_ALERTS[1]]);
+  });
 });

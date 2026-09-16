@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { PanResponder, Text, View, type GestureResponderEvent } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
 import { Button } from "@/components/ds/Button.tsx";
@@ -11,14 +11,19 @@ import { services } from "@/services/container.ts";
 import { activityLog, nowClock } from "@/state/activityLog.ts";
 import { formatAlert, type FormattedAlert } from "@/speech/formatAlert.ts";
 import type { SavedPlaceRecord } from "@/services/contracts/backend.ts";
+import type { AlertDetail } from "@cue/shared";
 import { placeDetail } from "./places.tsx";
-import { mainCopy } from "@/copy/index.ts";
+import { mainCopy, setupCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 
 interface LiveAlert extends FormattedAlert {
   time: string;
 }
+
+const GESTURE_HOLD_MS = 2000;
+const GESTURE_SWIPE_THRESHOLD_PX = 40;
+const KEEP_AWAKE_TAG = "guiding";
 
 export default function GuidingScreen() {
   const speech = useSpeechController();
@@ -28,6 +33,7 @@ export default function GuidingScreen() {
   const [alerts, setAlerts] = useState<LiveAlert[]>([]);
   const [arrived, setArrived] = useState(false);
   const [glassesOn, setGlassesOn] = useState(services.glasses.getState() === "connected");
+  const alertDetailRef = useRef<AlertDetail>("normal");
 
   const chrome = useAppChrome("guiding", {
     onStopGuiding: () => services.detection.stopGuiding(),
@@ -43,6 +49,7 @@ export default function GuidingScreen() {
       setPlace(found);
 
       const { alertDetail, spatialTone } = await services.settings.getSettings();
+      alertDetailRef.current = alertDetail;
       services.detection.startGuiding(
         (detected) => {
           const formatted = formatAlert(detected, alertDetail);
@@ -58,9 +65,24 @@ export default function GuidingScreen() {
 
     void start();
     const unsubscribe = services.glasses.subscribe((state) => setGlassesOn(state === "connected"));
+
+    // M2: the prototype has no concept of backgrounding (it's a web demo) —
+    // on a real device, guiding only makes sense in the foreground, so
+    // losing focus stops it outright rather than letting it run unseen.
+    services.keepAwake.activate(KEEP_AWAKE_TAG);
+    const unsubscribeLifecycle = services.appLifecycle.addStateListener((state) => {
+      if (state !== "active" && services.detection.isGuiding()) {
+        services.detection.stopGuiding();
+        speech.speak(mainCopy.guidingBackgrounded, { priority: "danger" });
+        router.replace("/home");
+      }
+    });
+
     return () => {
       cancelled = true;
       unsubscribe();
+      unsubscribeLifecycle();
+      services.keepAwake.deactivate(KEEP_AWAKE_TAG);
       services.detection.stopGuiding();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,16 +98,97 @@ export default function GuidingScreen() {
     speech.speak(lastAlert ? mainCopy.repeating(lastAlert.title, lastAlert.sentence) : mainCopy.nothingToRepeat);
   }
 
+  function describeAhead() {
+    const formatted = formatAlert(services.detection.describeAhead(), alertDetailRef.current);
+    speech.speak(mainCopy.replaying(formatted.title, formatted.sentence));
+  }
+
+  function callEmergencyContact() {
+    router.push("/sos");
+  }
+
   function stopGuiding() {
     services.detection.stopGuiding();
     speech.speak(mainCopy.guidingStopped);
     router.replace("/home");
   }
 
+  // M3: tap/swipe/hold on the non-interactive part of the screen (below the
+  // gesture area is the alerts list and the visible Repeat/Stop buttons,
+  // which keep their own normal touch handling — PanResponder only claims a
+  // touch here when no nested Pressable already has). A hold routes to the
+  // existing SOS screen rather than duplicating its arm/countdown machine.
+  const gestureHandlers = useRef({ tap: repeatLast, swipe: describeAhead, hold: callEmergencyContact });
+  useEffect(() => {
+    gestureHandlers.current = { tap: repeatLast, swipe: describeAhead, hold: callEmergencyContact };
+  });
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gestureResolved = useRef(false);
+
+  // PanResponder.create's own documented pattern (reactnative.dev/docs/
+  // panresponder) is exactly this: build it once, its callbacks fire later
+  // from the native gesture system, never during render. The refs above are
+  // only ever touched from inside those callbacks, but react-hooks/refs
+  // can't verify that statically since the closures are formed here.
+  // eslint-disable-next-line react-hooks/refs
+  const [panResponder] = useState(() =>
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        gestureResolved.current = false;
+        holdTimer.current = setTimeout(() => {
+          gestureResolved.current = true;
+          gestureHandlers.current.hold();
+        }, GESTURE_HOLD_MS);
+      },
+      onPanResponderMove: (_evt: GestureResponderEvent, gs) => {
+        if (gestureResolved.current) return;
+        if (Math.abs(gs.dx) > GESTURE_SWIPE_THRESHOLD_PX && Math.abs(gs.dx) > Math.abs(gs.dy)) {
+          gestureResolved.current = true;
+          if (holdTimer.current) {
+            clearTimeout(holdTimer.current);
+            holdTimer.current = null;
+          }
+          gestureHandlers.current.swipe();
+        }
+      },
+      onPanResponderRelease: () => {
+        if (holdTimer.current) {
+          clearTimeout(holdTimer.current);
+          holdTimer.current = null;
+        }
+        if (!gestureResolved.current) gestureHandlers.current.tap();
+      },
+      onPanResponderTerminate: () => {
+        if (holdTimer.current) {
+          clearTimeout(holdTimer.current);
+          holdTimer.current = null;
+        }
+      },
+    }),
+  );
+
   return (
     <AppShell {...chrome} scroll={false}>
       <View style={{ flex: 1, gap: 16 }}>
-        <VoiceStatus state={voiceState} title={voiceTitle} detail={voiceDetail} />
+        <View
+          testID="guiding-gesture-area"
+          accessible
+          accessibilityLabel={`${voiceTitle}. ${voiceDetail}`}
+          accessibilityActions={[
+            { name: "repeat", label: setupCopy.gestureDefs.tap.detail },
+            { name: "describeAhead", label: setupCopy.gestureDefs.swipe.detail },
+            { name: "callEmergencyContact", label: setupCopy.gestureDefs.hold.detail },
+          ]}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === "repeat") repeatLast();
+            else if (event.nativeEvent.actionName === "describeAhead") describeAhead();
+            else if (event.nativeEvent.actionName === "callEmergencyContact") callEmergencyContact();
+          }}
+          {...panResponder.panHandlers}
+        >
+          <VoiceStatus state={voiceState} title={voiceTitle} detail={voiceDetail} />
+        </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Text

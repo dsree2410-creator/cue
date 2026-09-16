@@ -424,6 +424,45 @@ Android-SDK/KVM limitation below, and `docs/phase-2-report.md` → "Not Tested".
 
 ---
 
+## Guiding screen gesture layer and backgrounding (new ground, not covered by M1–M19)
+
+Two more gaps the web prototype couldn't have specified, surfaced during the Android platform
+behavior pass and resolved the same way as the navigation skeleton above — a sensible default,
+recorded here:
+
+- **M3's tap/swipe/hold, on the actual Guiding screen.** The prototype only ever demonstrates
+  these three gestures on the Practice screen (Section 4, step 4 of setup), as a button tap per
+  gesture — the real Guiding screen in the design has no gesture affordance at all, just VoiceStatus,
+  the live-alerts list, and Repeat/Stop. Phase 2 wires a `PanResponder` to the VoiceStatus row
+  (the screen's one non-interactive display element) so a plain tap repeats the last alert (mirroring
+  the visible Repeat button exactly), a horizontal swipe speaks a one-shot "what's ahead" description
+  (`DetectionEngine.describeAhead()`, a new simulated capability returning the same canned
+  path-clear alert `DEMO_ALERTS[0]` already used at the start of every demo route — Cue has no live
+  "look ahead" query to draw on instead), and a 2000ms hold (the same duration convention M6 already
+  established) navigates to the existing SOS screen rather than re-implementing SOS's own
+  arm/countdown state machine a second time inline. Deliberately scoped to that one element, not the
+  whole screen, so the Repeat/Stop buttons and each alert card's own replay-on-tap keep normal touch
+  handling — an actually full-screen responder would fight the buttons for the touch. The same three
+  actions are additionally exposed as named `accessibilityActions` on that same element (`repeat`,
+  `describeAhead`, `callEmergencyContact`) with the exact labels Practice already uses
+  (`setupCopy.gestureDefs`), since TalkBack's own exploration mode consumes raw swipe/hold touches
+  before this PanResponder ever sees them — matching M3's "TalkBack users are never gesture-blocked."
+- **Guiding while backgrounded.** The prototype is a web demo with no backgrounding concept at all.
+  M2 already decided guiding only runs in the foreground; Phase 2 makes that concrete with
+  `AppLifecycle.addStateListener` — any transition away from `"active"` while `DetectionEngine.isGuiding()`
+  stops guiding, speaks a new line ("Cue moved to the background. Guiding has stopped.", `danger`
+  priority so it preempts whatever alert is mid-speech) and returns to Home, matching how leaving the
+  glasses disconnected already behaves. `expo-keep-awake` is engaged for the lifetime of the screen
+  (M2) and released on stop/unmount either way.
+
+Both are pure-glue additions on top of already-existing pieces (`DetectionEngine`, `SpeechController`,
+`AppLifecycle`, `KeepAwake`, the SOS screen) — no new service contracts beyond the one
+`describeAhead()` method — and are unit/component-tested (`guiding.test.tsx`,
+`detectionEngine.test.ts`) with the device APIs' real availability unverifiable in this sandbox, same
+as the rest of Section 1 (see `docs/phase-2-report.md` → "Not Tested").
+
+---
+
 ## Sandbox limitation carried into Phase 2 (not a product decision, but affects verification)
 
 This build ran in the same kind of network-and-hardware-restricted sandbox as Phase 1, with two

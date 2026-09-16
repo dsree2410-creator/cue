@@ -32,4 +32,8 @@ export class SimulatedDetectionEngine implements DetectionEngine {
       this.timer = null;
     }
   }
+
+  describeAhead(): DetectedAlert {
+    return DEMO_ALERTS[0]!;
+  }
 }

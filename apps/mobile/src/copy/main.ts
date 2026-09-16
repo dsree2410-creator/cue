@@ -20,6 +20,9 @@ export const mainCopy = {
   nothingToRepeat: "Nothing to repeat yet.",
   replaying: (title: string, detail: string) => `Replaying: "${title}. ${detail}"`,
   guidingStopped: "Guiding stopped.",
+  // New in Phase 2 (M2) — the prototype is a web app with no concept of
+  // backgrounding; Android real device behavior requires this line.
+  guidingBackgrounded: "Cue moved to the background. Guiding has stopped.",
 
   noteReadResult: (amount: string, lowConfidence: boolean) => `"${amount}."${lowConfidence ? " Low confidence — check again." : ""}`,
 
