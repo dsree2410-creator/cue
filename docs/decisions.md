@@ -387,6 +387,43 @@ in `app.config.ts`; no dark-mode variant.
 
 ---
 
+## Navigation skeleton and hardware-back table (new ground, not covered by M1–M19)
+
+The design bundle is a web prototype with a single mouse-driven "back" affordance (the AppBar's
+own arrow, wired only for auth/setup screens — `goBack()` in Cue Prototype.dc.html). A browser has
+no hardware back key distinct from that arrow, so the design never had to define what Android's
+physical/gesture back does on the nine core-app screens. This is genuinely new product surface,
+built for Phase 2's navigation skeleton (`src/navigation/backBehavior.ts`) and recorded here for
+the same traceability the M1–M19 decisions get:
+
+- **Auth and setup screens**: hardware back reproduces `goBack()` exactly (signin/signup → welcome,
+  forgot → signin, sent → forgot, done → signin, reset → wherever it was opened from, permissions
+  through practice step back one at a time). Welcome has no back target — Android's own default
+  (exit) applies.
+- **Home**: back asks for confirmation via Android's standard "press back again to exit" pattern
+  (`useExitOnDoubleBack`), rather than exiting immediately or doing nothing.
+- **Places / Log / Settings**: back returns to Home, matching what tapping the Home tab already
+  does (`tabFor`).
+- **Guiding**: back stops the detection engine before returning to Home — leaving it running would
+  keep speaking alerts for a screen that's no longer shown, breaking the same guarantee `go()`
+  already gives every other transition away from `guiding`.
+- **Search / Currency / Profile**: back returns to the screen each was reached from (Places, Home,
+  Settings respectively).
+- **Add a place / Emergency contact** (M11 design-gap screens): back returns to Places/Settings.
+- **Optional update** (M8): back dismisses it, same as its own "Not now".
+- **Mandatory update** (M9): back is blocked entirely — only the screen's own Emergency-call button
+  is an escape hatch, never the back key.
+- **SOS**: back cancels an armed/counting hold and returns to Home, but is blocked outright while a
+  call is in progress — mirroring how Android's own in-call UI ignores the back key.
+
+All of the above is pure, unit-tested logic (`src/navigation/backBehavior.test.ts`,
+`src/navigation/routeMeta.test.ts`, `src/navigation/launchRoute.test.ts`); wiring it to Android's
+actual `BackHandler` and to `expo-router`'s navigation (`src/navigation/useAppChrome.ts`,
+`useHardwareBack.ts`) could not be exercised on a device or emulator in this sandbox — see the
+Android-SDK/KVM limitation below, and `docs/phase-2-report.md` → "Not Tested".
+
+---
+
 ## Sandbox limitation carried into Phase 2 (not a product decision, but affects verification)
 
 This build ran in the same kind of network-and-hardware-restricted sandbox as Phase 1, with two

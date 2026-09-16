@@ -12,7 +12,7 @@ export interface TabBarItem {
 }
 
 export interface TabBarProps {
-  items: TabBarItem[];
+  items: readonly TabBarItem[];
   value: string;
   onChange: (id: string) => void;
 }
