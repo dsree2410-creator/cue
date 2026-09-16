@@ -6,6 +6,8 @@ import { decideLaunchRoute } from "@/navigation/launchRoute.ts";
 import { persistMandatoryUpdateFlag, readMandatoryUpdateFlag } from "@/navigation/updateGate.ts";
 import type { RouteKey } from "@/navigation/routeMeta.ts";
 import { appVersionCode } from "@/lib/version.ts";
+import { useSpeechController } from "@/speech/SpeechProvider.tsx";
+import { updateCopy } from "@/copy/index.ts";
 import { colors } from "@/theme/colors.ts";
 
 /**
@@ -16,6 +18,7 @@ import { colors } from "@/theme/colors.ts";
  */
 export default function LaunchRouter() {
   const [target, setTarget] = useState<RouteKey | null>(null);
+  const speech = useSpeechController();
 
   useEffect(() => {
     let cancelled = false;
@@ -30,6 +33,13 @@ export default function LaunchRouter() {
         mandatoryUpdateRequired = status.update_required;
         optionalUpdateAvailable = status.update_available && !status.update_required;
         await persistMandatoryUpdateFlag(status.update_required);
+        // The previous launch was blocked on a mandatory update — tell the
+        // user whether the install that followed actually took, since
+        // Android reports nothing back to the app that triggered it
+        // (Section 9) and this is the first moment that can be known.
+        if (stickyMandatory) {
+          speech.speak(status.update_required ? updateCopy.install.installedCheckStillOld : updateCopy.install.installedCheckSuccess);
+        }
       } catch {
         // M10: a failed check never clears an already-sticky mandatory flag,
         // and never invents a new requirement either — `stickyMandatory`
@@ -45,6 +55,7 @@ export default function LaunchRouter() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!target) {

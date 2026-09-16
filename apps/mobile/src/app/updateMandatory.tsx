@@ -1,15 +1,70 @@
+import { useEffect, useState } from "react";
+import { Text, View } from "react-native";
+import { router } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
-import { ScreenPlaceholder } from "@/components/chrome/ScreenPlaceholder.tsx";
+import { Button } from "@/components/ds/Button.tsx";
+import { UpdateProgressCard } from "@/components/update/UpdateProgressCard.tsx";
+import { useApkUpdateFlow } from "@/components/update/useApkUpdateFlow.ts";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
+import { useSpeechController } from "@/speech/SpeechProvider.tsx";
+import { services } from "@/services/container.ts";
+import { appVersionCode } from "@/lib/version.ts";
+import type { UpdateStatus } from "@/services/contracts/backend.ts";
+import { updateCopy } from "@/copy/index.ts";
+import { typography } from "@/theme/typography.ts";
+import { colors } from "@/theme/colors.ts";
 
 /** M8/M9 design-gap screen — no counterpart in the design bundle. Renders
- * only Update now / Emergency call (Section 15); hardware back is already
+ * only Update now / Emergency call (Section 15) — hardware back is already
  * blocked here (resolveCoreBack's "updateMandatory" → blocked). */
 export default function UpdateMandatoryScreen() {
   const chrome = useAppChrome("updateMandatory");
+  const speech = useSpeechController();
+  const [status, setStatus] = useState<UpdateStatus | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    services.update.getUpdateStatus(appVersionCode).then((result) => {
+      if (cancelled) return;
+      setStatus(result);
+      speech.speak(updateCopy.mandatory.spoken);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const latest = status?.latest;
+  const flow = useApkUpdateFlow(latest ?? { version_name: "", version_code: 0, apk_size_bytes: 0 });
+
   return (
     <AppShell {...chrome}>
-      <ScreenPlaceholder routeName="updateMandatory" />
+      <Text style={{ fontFamily: typography.fontFamily.heading, fontSize: 26, lineHeight: 26 * 1.2, color: colors.text.heading }}>{updateCopy.mandatory.title}</Text>
+      <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.body, lineHeight: typography.fontSize.body * 1.55, color: colors.text.body }}>
+        {updateCopy.mandatory.body}
+      </Text>
+
+      {latest ? <UpdateProgressCard phase={flow.phase} /> : null}
+
+      <View style={{ marginTop: "auto", gap: 12 }}>
+        {flow.phase.kind === "failed" ? (
+          <Button tone="primary" size="lg" fullWidth onPress={flow.start} disabled={!latest}>
+            {updateCopy.download.retry}
+          </Button>
+        ) : flow.phase.kind === "downloading" ? (
+          <Button tone="ghost" size="md" fullWidth onPress={flow.cancel}>
+            {updateCopy.download.cancel}
+          </Button>
+        ) : (
+          <Button tone="primary" size="lg" fullWidth onPress={flow.start} disabled={!latest || flow.phase.kind === "installing"}>
+            {updateCopy.mandatory.updateNow}
+          </Button>
+        )}
+        <Button tone="danger" size="lg" fullWidth icon="phone" onPress={() => router.push("/sos")}>
+          {updateCopy.mandatory.emergencyCall}
+        </Button>
+      </View>
     </AppShell>
   );
 }
