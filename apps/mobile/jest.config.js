@@ -2,6 +2,11 @@
 module.exports = {
   preset: "jest-expo",
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
+  // jest-expo's preset defaults to "ios" (haste.defaultPlatform) since it
+  // has to pick something platform-agnostic; Cue is Android-only (M19), so
+  // every `Platform.OS === "android"` branch in real device code would
+  // silently take its non-Android path under tests otherwise.
+  haste: { defaultPlatform: "android", platforms: ["android", "ios", "native"] },
   moduleNameMapper: {
     "^@cue/shared$": "<rootDir>/../../packages/shared/src/index.ts",
     "^@cue/shared/(.*)$": "<rootDir>/../../packages/shared/src/$1",
