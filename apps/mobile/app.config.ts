@@ -1,0 +1,94 @@
+import type { ConfigContext, ExpoConfig } from "expo/config";
+
+// Single source of truth for version identity (M18). versionCode must always
+// increase and is never reused (enforced by Phase 1's DB constraint/trigger
+// on `releases.version_code`), so it is derived here from semver rather than
+// hand-incremented, and read from exactly one place by both this config and
+// the update-flow code (see src/lib/version.ts, which reads the same
+// app.config values back out via expo-constants at runtime).
+const MAJOR = 1;
+const MINOR = 0;
+const PATCH = 0;
+export const APP_VERSION_NAME = `${MAJOR}.${MINOR}.${PATCH}`;
+export const APP_VERSION_CODE = MAJOR * 10000 + MINOR * 100 + PATCH;
+
+// D14: confirmed Android package name. Every release must be signed with the
+// same keystore — see docs/decisions.md and docs/environment.md.
+const ANDROID_PACKAGE = "com.cue.app";
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: "Cue",
+  slug: "cue",
+  scheme: "cue",
+  version: APP_VERSION_NAME,
+  // M19: the design is portrait-only and light-only (navy is a surface
+  // color, not a dark theme) — locked here rather than left to the OS.
+  orientation: "portrait",
+  userInterfaceStyle: "light",
+  icon: "./assets/images/cue-mark.png",
+  assetBundlePatterns: ["**/*"],
+  // New Architecture is on by default starting this SDK version — no flag
+  // needed (and none exists in this version's config type).
+  android: {
+    package: ANDROID_PACKAGE,
+    versionCode: APP_VERSION_CODE,
+    adaptiveIcon: {
+      foregroundImage: "./assets/images/cue-mark.png",
+      backgroundColor: "#0F1F3D",
+    },
+    // Manifest hygiene (Section 10): every permission Cue actually uses is
+    // listed explicitly; blockedPermissions strips anything a dependency
+    // adds that Cue doesn't need (e.g. Bluetooth/NFC that some Expo modules
+    // request by default but M1 explicitly says Phase 2 does not use).
+    permissions: [
+      "android.permission.CAMERA",
+      "android.permission.RECORD_AUDIO",
+      "android.permission.ACCESS_FINE_LOCATION",
+      "android.permission.ACCESS_COARSE_LOCATION",
+      "android.permission.REQUEST_INSTALL_PACKAGES",
+      "android.permission.INTERNET",
+      "android.permission.ACCESS_NETWORK_STATE",
+    ],
+    blockedPermissions: [
+      "android.permission.BLUETOOTH",
+      "android.permission.BLUETOOTH_ADMIN",
+      "android.permission.BLUETOOTH_CONNECT",
+      "android.permission.BLUETOOTH_SCAN",
+      "android.permission.NFC",
+      "android.permission.RECORD_VIDEO",
+      "android.permission.VIBRATE",
+      "android.permission.SYSTEM_ALERT_WINDOW",
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+    ],
+  },
+  plugins: [
+    "expo-router",
+    "expo-font",
+    "expo-secure-store",
+    [
+      "expo-location",
+      {
+        locationAlwaysAndWhenInUsePermission:
+          "Cue uses your location to guide your route and to include it in an emergency call.",
+      },
+    ],
+    [
+      "expo-splash-screen",
+      {
+        image: "./assets/images/cue-mark.png",
+        backgroundColor: "#0F1F3D",
+      },
+    ],
+  ],
+  extra: {
+    router: {},
+    // EXPO_PUBLIC_* vars are the only backend config ever compiled into the
+    // app (Section 11) — client-safe by definition, and unused entirely
+    // while mock services are selected.
+  },
+  experiments: {
+    typedRoutes: true,
+  },
+});

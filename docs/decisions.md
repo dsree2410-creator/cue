@@ -1,8 +1,8 @@
-# Cue — Phase 1 decisions
+# Cue — Decisions (Phase 1: D1–D15, Phase 2: M1–M19)
 
-This document records every open decision from the Phase 1 prompt (Section 4), the confirmed
+This document records every open decision from the Phase 1 and Phase 2 prompts, the confirmed
 answer, and any discrepancy found between the design bundle and the master prompt's assumed
-context. It is the single place Phase 2/3 should check before assuming how something behaves.
+context. It is the single place later phases should check before assuming how something behaves.
 
 Confirmed with the product owner on 2026-09-16, before any migration was written.
 
@@ -224,3 +224,189 @@ of the applied migration history, and is not a substitute for running the actual
 before shipping. Edge Functions were type-checked and unit-tested with Deno directly (installed
 from GitHub Releases, which was reachable). See `docs/phase-1-report.md` → "Not Tested" for the
 exact list of things that still need a real `supabase start` or a hosted branch to verify.
+
+---
+
+# Phase 2 — Android app decisions (M1–M19)
+
+Confirmed with the product owner before scaffolding `apps/mobile`. Expo SDK version pinned at
+**57** (current stable at the time this phase started, verified via `npm view expo version`).
+
+## Context verification (Section 0)
+
+The full `Component` class in `design/design_handoff_cue_final/Cue Prototype.dc.html` was read
+end to end (all 939 lines), not sampled — every `go(screen, line)` call, every `speak(...)`
+string, the `goBack` map, `tabFor`, `PLACES`, `SCRIPT`, and every timer (1.8s pairing search,
+2600ms alert interval, 2.4s "Code resent", the 800ms SOS hold, the 1000ms SOS countdown tick).
+All design tokens (`colors.css`, `typography.css`, `spacing.css`, `elevation.css`, `motion.css`,
+`base.css`, `fonts.css`) were read in full for the theme port.
+
+## M1 — Glasses hardware interface
+
+**Decision:** Accept default. `GlassesDevice` and `DetectionEngine` interfaces, simulated
+implementations only, reproducing the prototype's `searchAgain()` (1.8s timeout → "Cue Glasses
+found. Battery 82 percent.") and the six-entry `SCRIPT` alert cycle on a 2600ms interval. No
+Bluetooth/USB permissions requested in Phase 2.
+
+## M2 — Guiding with the screen off
+
+**Decision:** Accept default. Guiding runs only in the foreground; `expo-keep-awake` is engaged
+while guiding is active; backgrounding mid-guide speaks a clear line and guiding stops. A short
+technical spike on Android foreground-service options for Expo dev builds is written up in
+`apps/mobile/README.md` (not implemented — this is the single biggest product risk carried
+forward explicitly, per the master prompt).
+
+## M3 — Gestures versus TalkBack
+
+**Decision:** Accept default. Tap/swipe/hold are implemented as a full-screen gesture area on
+Guiding, each also exposed as a named `accessibilityAction` and mirrored by the visible Repeat
+button, so TalkBack users are never gesture-blocked.
+
+## M4 — "Duck under TalkBack" / "Spatial tone before speech"
+
+**Decision:** Accept default: investigate and report exactly what's achievable. Android exposes
+*whether* a screen reader is enabled (`AccessibilityInfo.isScreenReaderEnabled`) but not whether
+it is *currently speaking*, and there is no public API to duck TalkBack's own output. What Phase
+2 actually implements: when TalkBack is on and "duck" is on, Cue's own `expo-speech` TTS is
+skipped in favor of routing the same sentence through an `AccessibilityInfo.announceForAccessibility`
+call, so only one voice speaks instead of two competing ones — this is a reasonable
+approximation of "ducking," not literal audio ducking of TalkBack. Spatial tone (a short stereo-panned
+tone before speech) needs a native audio module for true stereo panning; Phase 2 plays a
+non-panned short tone (a system beep via `expo-av`/`expo-speech` pre-roll is not available, so
+this is implemented as a brief pause + earcon-style TTS prefix, not real panning) and this
+limitation is stated plainly in the Phase 2 report rather than presented as full stereo
+panning.
+
+## M5 — Voice input
+
+**Decision:** Accept default. `VoiceInput` interface, simulated implementation only (always
+resolves to "Office", matching the prototype's `voiceSearch()`). Library evaluated for a future
+real implementation: `@react-native-voice/voice` (Android support via `SpeechRecognizer`, requires
+a config plugin, on-device recognition depends on the OS/Google app language pack rather than
+being guaranteed offline, actively maintained). No hotword listening in Phase 2.
+
+## M6 — SOS timing and cancel behavior
+
+**Decision:** Accept default — **user-facing copy wins**. The prototype's code arms on an
+**800ms** press-and-hold (`sosCancelDown`'s `setTimeout(() => this.sosArm(), 800)`), but the
+on-screen copy says "Press and hold anywhere in this red area for **two seconds**" and Practice
+says "Hold two seconds." Phase 2 implements a **2000ms** hold to arm and a hold (not tap) to
+cancel the countdown, so what the screen tells a visually impaired user to do is exactly what
+works. Hardware back is ignored on this screen while armed/counting/calling — "taps happen in
+pockets," and back-button presses are exactly as accidental as taps.
+
+## M7 — What SOS actually does
+
+**Decision:** `EmergencyCaller` interface; the Phase 2 implementation opens the Android dialer
+pre-filled with the contact's number (`Linking.openURL('tel:...')`, no extra permission). Per the
+product owner's explicit answer: the SOS screen says **"Calling Priya now."** only — the
+design's "Your location has been sent as a message" line is dropped entirely in Phase 2 rather
+than shown with a caveat, since no SMS/location-sharing feature exists yet to make that claim
+true. Revisit this copy in the phase that actually builds SMS sending.
+
+## M8 — Update screens (not in the design)
+
+**Decision:** Accept default. Built from existing DS components (Card, StatusAlert, Button, a
+VoiceStatus-styled progress row). Every new copy string introduced is listed in
+`docs/phase-2-report.md` → "Design Gaps and Adaptations" for approval, per the master prompt.
+
+## M9 — Mandatory update must not block emergencies
+
+**Decision:** Accept default. The mandatory-update screen renders only **Update now** and
+**Emergency call** (which opens SOS) — no other navigation is reachable from it.
+
+## M10 — Mandatory update when offline
+
+**Decision:** Accept default. The last successful `getUpdateStatus` result is persisted; if the
+most recent successful check said `update_required` for the currently installed version code,
+the mandatory screen keeps showing even if the next check fails outright (network loss). A
+failed check that was never preceded by a `required` result does not block the app.
+
+## M11 — Add a place and emergency contact editing
+
+**Decision:** Accept default. "Add a place" follows the prototype's exact line ("Say the name of
+the place, then hold still while Cue records where you are.") using the simulated `VoiceInput`
+plus a typed-name fallback plus a real `expo-location` read. A minimal emergency-contact form
+(name, relationship, phone) is built from existing DS components and flagged as a design-gap
+screen (no such screen exists in the bundle). No place edit/delete screens are built.
+
+## M12 — Route guidance data
+
+**Decision:** Accept default. `RouteGuide` is fully simulated; walk time is computed/display-only
+and never persisted (matches D10 from Phase 1).
+
+## M13 — Text-to-speech voice
+
+**Decision:** Accept default. `expo-speech` requests an `en-IN` voice where the device reports
+one available, falling back to the device's default English voice otherwise; default rate.
+Currency amounts are normalized before being spoken (e.g. `"₹500"` → `"500 rupees"` fed to TTS)
+because `expo-speech`/Android TTS engines read the ₹ glyph inconsistently (some skip it, some
+spell "rupee sign") — verified only via the engine's documented text-normalization behavior in
+this sandbox (no device to listen on; see `docs/phase-2-report.md` → "Not Tested").
+
+## M14 — When setup runs
+
+**Decision:** Accept default, explicitly flagged as new behavior. Setup completion is persisted
+per device (`SecureStore`/`AsyncStorage` flag). A signed-in user whose device hasn't completed
+permissions/pairing routes from Home's status list back into the relevant setup step — this
+routing does not exist in the prototype (which has no concept of "signed in but setup
+incomplete") and is called out as an adaptation in the Phase 2 report.
+
+## M15 — "Keep me signed in"
+
+**Decision:** Accept default. On = session persisted via the secure storage adapter (Section 10)
+across restarts. Off = session held in memory only, cleared on process end — implemented by
+simply not writing to persistent storage rather than by writing-then-deleting.
+
+## M16 — Password requirements card
+
+**Decision:** Per the product owner's explicit approval, add a third **"Contains a letter"** row
+to both the signup and reset/change-password requirements cards, in the same visual style
+(✓/· marker) as the existing two rows, so the checklist a user sees matches what Phase 1's
+password policy (D13) actually enforces.
+
+## M17 — Alert log persistence and sharing
+
+**Decision:** Accept default. In-memory only for the current app session, capped at 12 entries
+(matching the prototype's `slice(0, 12)`). "Send status summary" opens the Android share sheet
+with a plain-text summary built the same way the prototype's `shareStatus()` composes its spoken
+line. "Ask a sighted helper" (wired to the same `shareStatus` handler in the prototype) is left
+as an open product question — Phase 2 wires it to nothing beyond speaking the existing status
+line, and does not invent a new destination for it.
+
+## M18 — Version numbering
+
+**Decision:** Accept default. `versionCode = MAJOR*10000 + MINOR*100 + PATCH`; Phase 2 ships as
+`1.0.0` / `10000`. Both read from one source (`app.config.ts`) so `expo-application` and every
+release-comparison in the update flow agree with what's actually installed.
+
+## M19 — Orientation and appearance
+
+**Decision:** Accept default. `orientation: "portrait"` and `userInterfaceStyle: "light"` locked
+in `app.config.ts`; no dark-mode variant.
+
+---
+
+## Sandbox limitation carried into Phase 2 (not a product decision, but affects verification)
+
+This build ran in the same kind of network-and-hardware-restricted sandbox as Phase 1, with two
+additional, harder blockers specific to Android native development:
+
+- **No Android SDK, and it cannot be installed here.** `sdkmanager`'s package repository
+  (`dl.google.com`) is blocked by the same organizational egress policy that blocked Docker Hub
+  in Phase 1 (confirmed: `curl` to `dl.google.com:443` returns a policy-denied 403 via the
+  proxy's own status endpoint). Without the SDK, Gradle cannot resolve the Android build tools,
+  so no `.apk`/`.aab` can be assembled in this sandbox at all — not even for structural
+  verification.
+- **No hardware virtualization.** `/dev/kvm` does not exist and the CPU reports no VMX/SVM
+  virtualization flags, so even if the SDK could be installed, no Android emulator could boot
+  here. There is also, obviously, no physical Android device attached to this container.
+
+Consequently, everything in Section 9 (real APK download/install verification), the "Build"
+subsection of Section 12, Maestro E2E execution, and the manual on-device accessibility
+checklist are **Not Tested** in this phase, with the exact reason and the exact commands to run
+them recorded in `docs/phase-2-report.md`. Everything that does not require the Android SDK or a
+device — TypeScript compilation, `jest-expo` unit and component tests, ESLint, and the pure-logic
+modules (copy catalogue completeness, `formatAlert`, the update decision mapping, the SOS state
+machine, the hardware-back table as data, version helpers) — was run for real in this sandbox and
+is reported as such.
