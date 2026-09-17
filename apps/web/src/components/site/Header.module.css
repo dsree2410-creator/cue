@@ -1,0 +1,116 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--cue-navy);
+  color: #fff;
+  padding: 14px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand img {
+  height: 36px;
+  width: auto;
+  display: block;
+}
+
+.brandName {
+  font-family: var(--font-primary);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.menuButton {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.menuButton:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.navLink {
+  color: #e7ecf4;
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 12px 14px;
+  border-radius: 999px;
+}
+.navLink:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.downloadPill {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--cue-amber);
+  color: var(--cue-navy);
+  font-weight: 700;
+  font-size: 16px;
+}
+.downloadPill:hover {
+  background: #e0a100;
+  color: var(--cue-navy);
+}
+
+/* Below this width, the 4 nav links + the pill no longer fit next to the
+   logo on one row (measured against their rendered widths — see
+   apps/web/README.md) — switch to the hamburger instead of letting the
+   row wrap awkwardly. */
+@media (max-width: 1023px) {
+  .menuButton {
+    display: inline-flex;
+  }
+  .nav {
+    display: none;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .navOpen {
+    display: flex;
+  }
+  .navLink,
+  .downloadPill {
+    width: 100%;
+    justify-content: center;
+  }
+}

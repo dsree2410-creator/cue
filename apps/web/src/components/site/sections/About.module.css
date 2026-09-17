@@ -1,0 +1,37 @@
+.about {
+  padding: 72px 24px;
+  background: var(--surface-page);
+}
+
+.inner {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.overline {
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--teal-800);
+  font-weight: 700;
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: clamp(30px, 4vw, 42px);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: var(--cue-navy);
+}
+
+.body {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.6;
+  color: #2b3a51;
+  text-wrap: pretty;
+}

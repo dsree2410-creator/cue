@@ -1,0 +1,207 @@
+.hero {
+  background: linear-gradient(135deg, var(--cue-navy) 0%, var(--cue-teal) 100%);
+  color: #fff;
+  padding: 64px 24px 72px;
+}
+
+.grid {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 48px;
+  align-items: center;
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.overline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: clamp(40px, 6vw, 64px);
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: #fff;
+  text-wrap: balance;
+}
+
+.subline {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.5;
+  max-width: 30ch;
+  color: #eaf1f4;
+  text-wrap: pretty;
+}
+
+.cta {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 32px;
+  border-radius: 999px;
+  background: var(--cue-amber);
+  color: var(--cue-navy);
+  font-weight: 700;
+  font-size: 19px;
+}
+.cta:hover {
+  background: #e0a100;
+  color: var(--cue-navy);
+}
+
+.finePrint {
+  margin: 0;
+  font-size: 15px;
+  color: #d6e3e8;
+}
+
+.visual {
+  display: grid;
+  gap: 16px;
+  align-items: stretch;
+  min-height: 340px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .visual {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+
+.imageSlot {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  /* W4: no placeholder image or "drop a photo" text ships — see
+     Hero.tsx's own comment. This is a neutral decorative surface until a
+     real product photo is supplied. */
+  min-height: 220px;
+}
+
+.phoneMock {
+  border-radius: 28px;
+  background: var(--cue-navy);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 18px 40px rgba(6, 14, 30, 0.45);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.phoneStatusBar {
+  height: 26px;
+  background: #0b1730;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.phoneBrand {
+  background: var(--cue-navy);
+  padding: 10px 12px;
+  text-align: center;
+  font-family: var(--font-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.phoneBody {
+  flex: 1;
+  background: var(--surface-page);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.phoneListening {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--cue-teal);
+  color: #fff;
+  border-radius: 16px;
+  padding: 12px;
+}
+
+.phoneListeningDot {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  flex: none;
+}
+
+.phoneListeningLabel {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.phoneAlert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 12px;
+}
+
+.phoneAlertDot {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  flex: none;
+}
+.phoneAlertDot.danger {
+  background: var(--danger-500);
+  box-shadow: 0 0 0 6px rgba(214, 69, 69, 0.18);
+}
+.phoneAlertDot.safe {
+  background: var(--safe-500);
+  box-shadow: 0 0 0 6px rgba(46, 139, 112, 0.18);
+}
+
+.phoneAlertText {
+  min-width: 0;
+}
+
+.phoneAlertTitle {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cue-navy);
+}
+
+.phoneAlertDetail {
+  display: block;
+  font-size: 12px;
+  color: #4a5568;
+}

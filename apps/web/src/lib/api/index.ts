@@ -3,6 +3,7 @@ import { MockAdminBackend } from "./mock/backend";
 
 export type { AdminApi } from "./adminApi";
 export type { AuthApi, AuthIdentity } from "./authApi";
+export type { PublicApi, PublicRelease } from "./publicApi";
 export * from "./contracts";
 
 // W1: no real backend credentials in this phase — this is the one line
@@ -13,6 +14,7 @@ const backend = new MockAdminBackend();
 
 export const adminApi = backend;
 export const authApi = backend;
+export const publicApi = backend;
 
 /** Test-only escape hatch — see MockAdminBackend's own __-prefixed methods.
  * Not exported from a path any screen imports. */

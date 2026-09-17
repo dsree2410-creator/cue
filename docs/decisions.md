@@ -585,8 +585,12 @@ outside a single phase's scope.
 
 ## W8 — Prototype bugs
 
-**Decision:** Accept default. The duplicate desktop "FAQ" nav link is removed. FAQ rows start
-fully closed on load, one open at a time (`faqSingleOpen: true`).
+**Decision:** Corrected while building the website (Task 37) against the actual template source
+rather than the proposed default above, per "the design bundle wins every UI and copy conflict":
+`Cue Website.dc.html`'s desktop nav has exactly one FAQ link — no duplicate to remove, so nothing
+changes there. FAQ behavior is `faqSingleOpen: true` (one row open at a time), but the template's
+own `state = { open: 0, ... }` means **the first row (`What is CUE?`) starts open on load**, not
+all rows closed as originally proposed — built that way instead.
 
 ## W9 — Sample-data markers
 

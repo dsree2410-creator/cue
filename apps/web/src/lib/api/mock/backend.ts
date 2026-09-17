@@ -10,6 +10,7 @@ import "server-only";
 import { apkFileNameFor, apkObjectKeyFor } from "@cue/shared";
 import type { AdminApi } from "../adminApi";
 import type { AuthApi, AuthIdentity } from "../authApi";
+import type { PublicApi, PublicRelease } from "../publicApi";
 import {
   ApiError,
   type AdminRole,
@@ -74,7 +75,7 @@ function fakeSha256(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export class MockAdminBackend implements AdminApi, AuthApi {
+export class MockAdminBackend implements AdminApi, AuthApi, PublicApi {
   private admins: MockAdminRecord[] = [];
   private invites: MockInviteRecord[] = [];
   private releases: MockReleaseRecord[] = [];
@@ -180,6 +181,20 @@ export class MockAdminBackend implements AdminApi, AuthApi {
       createdAt: new Date().toISOString(),
     });
     invite.acceptedAt = new Date().toISOString();
+  }
+
+  // ── get_latest_release_public (anon + authenticated — website) ────────
+
+  async getLatestRelease(): Promise<PublicRelease | null> {
+    const current = this.currentRelease();
+    if (!current) return null;
+    return {
+      version_name: current.versionName,
+      version_code: current.versionCode,
+      release_notes: current.releaseNotes,
+      apk_size_bytes: current.apkSizeBytes!,
+      published_at: current.publishedAt!,
+    };
   }
 
   // ── admin_me() (mock-first — see AdminApi.adminMe()'s own comment) ────

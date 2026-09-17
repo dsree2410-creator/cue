@@ -1,0 +1,189 @@
+.features {
+  padding: 8px 24px 72px;
+  background: var(--surface-page);
+}
+
+.inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: clamp(28px, 3.6vw, 38px);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: var(--cue-navy);
+}
+
+.grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.card {
+  background: #fff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.iconDisc {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cardTitle {
+  font-family: var(--font-primary);
+  font-size: 23px;
+  margin: 0;
+  color: var(--cue-navy);
+  letter-spacing: -0.01em;
+}
+
+.cardBody {
+  margin: 0;
+  font-size: 17px;
+  color: #3a4a63;
+}
+
+.visual {
+  margin-top: auto;
+  border-radius: var(--radius-md);
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Obstacle detection card */
+.obstacleVisual {
+  background: var(--cue-navy);
+  justify-content: space-between;
+}
+.obstacleBars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.obstacleBar {
+  height: 8px;
+  border-radius: 999px;
+}
+.obstacleChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  /* --danger-700, not the lighter --danger-500 used elsewhere in the
+     design (e.g. Hero's alert dot, which has no text on it) — white text
+     directly on --danger-500 fails WCAG AA contrast (4.37:1 vs 4.5:1
+     required), caught by an axe-core scan of this page. */
+  background: var(--danger-700);
+  color: #fff;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Voice alerts card */
+.voiceVisual {
+  background: var(--cue-teal);
+}
+.waveform {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.waveformBar {
+  width: 4px;
+  border-radius: 999px;
+}
+.voiceQuote {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Location awareness card */
+.locationVisual {
+  background: var(--surface-page);
+  border: 1px solid var(--border-subtle);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.locationHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cue-navy);
+}
+.locationList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: #3a4a63;
+}
+.locationRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.locationDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex: none;
+}
+
+/* Currency recognition card */
+.currencyVisual {
+  background: var(--cue-navy);
+}
+.currencySwatch {
+  width: 76px;
+  height: 44px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px dashed rgba(255, 255, 255, 0.45);
+  flex: none;
+}
+.currencyText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.currencyAmount {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--cue-amber);
+  font-family: var(--font-primary);
+}
+.currencyQuote {
+  font-size: 14px;
+  color: #d6e3e8;
+}
