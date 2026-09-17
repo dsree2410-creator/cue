@@ -500,3 +500,174 @@ device — TypeScript compilation, `jest-expo` unit and component tests, ESLint,
 modules (copy catalogue completeness, `formatAlert`, the update decision mapping, the SOS state
 machine, the hardware-back table as data, version helpers) — was run for real in this sandbox and
 is reported as such.
+
+---
+
+# Phase 3 — Public website + Super Admin portal decisions (W1–W20)
+
+## Context verification (Section 0)
+
+Read before proposing defaults: `design/design_handoff_cue_final/CLAUDE_CODE_HANDOFF.md`,
+`Cue Website.dc.html`, `Cue Admin Portal.dc.html`, the `_ds` bundle, D1–D15, M1–M19,
+`docs/phase-1-report.md`, `docs/phase-2-report.md`, `docs/security-and-rls.md`,
+`docs/release-and-update-flow.md`, `docs/analytics-metrics.md`, `docs/environment.md`, the Phase 1
+migrations/RPCs/Edge Function source, and `packages/shared/src/*`. Three findings from that
+reading changed what would otherwise have been open questions, recorded here rather than as W-items
+since they're facts, not decisions:
+
+- `release-download` (`supabase/functions/release-download/index.ts`) is **already GET-only**,
+  keyed by `?version=<code|latest>&source=...`. The master prompt's contingency ("check whether
+  Phase 2 already fixed this... if still POST-only, fix it") does not apply — no function change
+  needed for W18.
+- `admin-invite`'s `acceptUrlFor()` builds `${ADMIN_PORTAL_URL}/accept-invite?token=...` — it
+  expects to own the root of whatever `ADMIN_PORTAL_URL` points at. Setting
+  `ADMIN_PORTAL_URL=<origin>/super-admin` makes this land exactly on W20's
+  `/super-admin/accept-invite` with zero function changes.
+- No `admin_me()`-equivalent RPC exists. `private.require_active_admin()` /
+  `require_active_super_admin()` are `security definer` functions in the `private` schema, revoked
+  from `anon`/`public`, granted only to `authenticated` for use *inside* other functions — they are
+  not PostgREST-callable and return `void`, not an identity. A small new RPC is a genuine backend
+  follow-up (§7.1).
+- No first-Super-Admin bootstrap script exists — `docs/environment.md` explicitly deferred it in
+  Phase 1 ("not built as part of this phase's deliverables"). Phase 3 has no way to sign in to a
+  real portal without one.
+
+## W1 — Real backend in this phase
+
+**Decision:** No credentials available. Phase 3 is built behind a typed data layer
+(`src/lib/api/`) whose shape mirrors the Phase 1 RPC/Edge Function contracts exactly, with a mock
+adapter behind it (mirroring Phase 2's `services/container.ts` pattern) — never a real Supabase/R2
+call in this phase. GoTrue behavior, the Send Email Hook, presigned R2 upload/publish
+verification, R2 CORS, and the Supabase advisors remain **Not verified**, same posture Phase
+1/Phase 2 already carry for their own sandbox-blocked items. The mock adapter models real session/
+role state (active admin, suspended admin, app user, invite tokens) so the authorization gate and
+role-aware UI are still genuinely exercised, not stubbed to always-allow.
+
+## W2 — Hosting target
+
+**Decision:** Netlify. Built host-agnostic regardless (no host-specific APIs, no long-running-
+server assumption) per the master prompt's own instruction; Netlify specifics (its Next.js
+runtime/plugin) are deployment configuration only, added but not exercised — no deploy without
+separate approval.
+
+## W3 — Website breakpoints
+
+**Decision:** Accept default. Section grids split at 768px; the header's hamburger breakpoint is
+measured (the exact width where the 4-link nav plus the amber pill stops fitting on one row), not
+guessed. Tested at 360/414/768/1024/1280/1440px.
+
+## W4 — Hero product photo
+
+**Decision:** Accept default. No placeholder image or "drop a photo here" text ships. The hero
+panel renders as a neutral decorative surface until a real photo is supplied via `next/image`.
+**Launch blocker.**
+
+## W5 — Privacy Policy and Terms
+
+**Decision:** Accept default. `/privacy` and `/terms` render client-supplied Markdown in the
+site's typography. No legal text is written by this phase. Until content arrives, both pages state
+the document is being prepared and give a contact email. **Launch blocker** until real copy
+arrives. Footer links point at these routes now (see Phase 3 report → "What Phase 4 Needs From
+This Phase" for the URLs the Android app should link to).
+
+## W6 — Which button downloads
+
+**Decision:** Accept default. Every CTA outside the `#download` section scrolls to it; the button
+inside that section starts the real download of the current release. No version/size text is
+added (optional adaptation, off). When no release is published, the button is replaced by a short
+status line (new copy, listed in the Phase 3 report's "Design Gaps and Adaptations").
+
+## W7 — "No account needed to try"
+
+**Decision:** Accept default. D11 is still open, flagged only, no backend impact — kept exactly as
+the design's copy and re-flagged here rather than resolved, since it's a marketing/product call
+outside a single phase's scope.
+
+## W8 — Prototype bugs
+
+**Decision:** Accept default. The duplicate desktop "FAQ" nav link is removed. FAQ rows start
+fully closed on load, one open at a time (`faqSingleOpen: true`).
+
+## W9 — Sample-data markers
+
+**Decision:** Accept default. The portal header's "Sample data" chip and the "All values are
+sample data." sentences on Dashboard/App users subtitles are removed — the data is real (or, in
+this phase, a mock adapter standing in for real), not sample.
+
+## W10 — Role-aware UI
+
+**Decision:** Accept default (confirms D4). Actions a role cannot perform are not rendered:
+Archive/Restore, "Invite admin", admin row actions, "Export user list" for Admins. Existing design
+copy explaining a restriction is kept. The sidebar user chip shows real name/initials/role. The
+server enforces every rule regardless of what's rendered — proven by crafted-request tests against
+the mock adapter's authorization logic (§8/§9 of the master prompt).
+
+## W11 — States the design doesn't show
+
+**Decision:** Accept default. Loading, empty (no releases/users/activity/search-matches), error
+banners, session-expired, signed-in-not-admin, suspended-admin, invalid/expired invite, table
+pagination, form validation, upload progress/cancel/failure, unfinished drafts, and the Mandatory
+flag in Release management's details panel are all built from existing design-system patterns.
+Every new string is listed in the Phase 3 report's "Design Gaps and Adaptations" for approval.
+
+## W12 — Archiving the Live release
+
+**Decision:** Accept default. Archiving the current Live release requires confirmation naming
+which release becomes Live and stating that already-installed users stay on the archived version
+(Android/D2 cannot roll them back). Archiving a Superseded release, and restoring, need no
+confirmation.
+
+## W13 — Suspending an admin
+
+**Decision:** Accept default. Suspending an admin requires a confirmation dialog naming the
+person, since it signs them out immediately. Restore and resend need no confirmation.
+
+## W14 — "Keep me signed in" on the web
+
+**Decision:** Accept default. On = persistent auth cookies surviving browser restarts; off =
+session cookies cleared when the browser closes, implemented via `@supabase/ssr`'s cookie options
+(mocked in this phase — see W1). Genuinely verifying this against real GoTrue cookies is one of
+the items carried as Not Verified per W1 until real credentials exist.
+
+## W15 — Version distribution chart
+
+**Decision:** Accept default. A CSS-built donut, no charting library — the "Users by version"
+table already gives screen readers the same data.
+
+## W16 — User export format
+
+**Decision:** Accept default. Server-side CSV, Super-admin-only, columns Name/Email/App
+version/Joined/Last active, filename `cue-app-users-YYYY-MM-DD.csv`, cells starting with `=`, `+`,
+`-`, `@`, tab, or carriage return are prefixed to prevent spreadsheet formula injection. Audited
+(mocked audit call in this phase per W1).
+
+## W17 — Dates and numbers
+
+**Decision:** Accept default. `Asia/Kolkata` (D12). Formats follow the sample data exactly ("12
+Sep 2026", "12 Sep 2026, 14:20", "Today, 09:12", "Yesterday, 17:40", "18,406", "38.4 MB", "—" for
+never-active). Shared formatting helpers extended in `packages/shared` where they already exist
+for the mobile app, re-used rather than duplicated.
+
+## W18 — Download link routes
+
+**Decision:** Accept default, refined by the Section-0 finding above: `/android/cue-<name>-
+<code>.apk` and `/android/latest.apk` route handlers validate the filename strictly against
+`^cue-(\d+\.\d+\.\d+)-(\d+)\.apk$` or `latest.apk`, resolve the release, verify a parsed name/code
+pair actually matches that release's real version name (rejecting a URL that names one release but
+resolves another), and 302 to the presigned URL the (already-GET) `release-download` contract
+returns. `Cache-Control: no-store`. No function-level fix needed.
+
+## W19 — Portal on small screens
+
+**Decision:** Accept default. No redesign. The portal layout holds down to 1024px; below that the
+page scrolls horizontally rather than reflowing, and data tables scroll within their own wrappers
+as the design already specifies.
+
+## W20 — Auth landing routes
+
+**Decision:** Accept default, refined by the Section-0 finding above: `/super-admin/login`,
+`/super-admin/forgot-password`, `/super-admin/reset-password`, `/super-admin/accept-invite?token=…`.
+`ADMIN_PORTAL_URL` is set to `<origin>/super-admin` so the existing `admin-invite` function's
+`acceptUrlFor()` needs no code change. The two landing pages with no design counterpart
+(forgot-password confirmation, reset-password form) are built in the login-card style; their copy
+is listed in the Phase 3 report's "Design Gaps and Adaptations".
