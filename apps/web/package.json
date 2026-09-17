@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@cue/shared": "workspace:*",
+    "lucide-react": "0.428.0",
     "next": "16.3.5",
     "react": "19.2.8",
     "react-dom": "19.2.8"
@@ -23,6 +24,7 @@
     "@playwright/test": "^1.51.1",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^14.5.2",
     "@types/node": "^20",
     "@vitejs/plugin-react": "^4.3.4",
     "@types/react": "^19",
