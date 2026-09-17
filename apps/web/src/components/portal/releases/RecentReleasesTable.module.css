@@ -1,0 +1,93 @@
+.card {
+  background: #fff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.head {
+  padding: 20px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--surface-page);
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: 20px;
+  margin: 0;
+  color: var(--cue-navy);
+}
+
+.subtitle {
+  font-size: 14px;
+  color: #5a6b85;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.table thead tr {
+  background: var(--surface-page);
+  color: #5a6b85;
+  text-align: left;
+}
+
+.table th {
+  padding: 12px 22px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.table th:not(:first-child) {
+  padding: 12px;
+}
+.table th:last-child {
+  padding-right: 22px;
+}
+.table th.numeric {
+  text-align: right;
+}
+
+.table td {
+  padding: 16px 22px;
+  color: #3a4a63;
+  font-variant-numeric: tabular-nums;
+}
+.table td:not(:first-child) {
+  padding: 16px;
+}
+.table td:last-child {
+  padding-right: 22px;
+}
+.table td.numeric {
+  text-align: right;
+}
+
+.table tr {
+  border-top: 1px solid var(--surface-page);
+}
+
+.versionName {
+  font-weight: 700;
+  color: var(--cue-navy);
+}
+
+.empty {
+  margin: 0;
+  padding: 24px 22px;
+  font-size: 16px;
+  color: #5a6b85;
+}

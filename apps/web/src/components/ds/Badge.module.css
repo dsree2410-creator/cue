@@ -20,11 +20,16 @@
   color: var(--cue-navy);
 }
 .tone-danger {
-  background: var(--danger-500);
+  /* --danger-700, not --danger-500 — white text on --danger-500 at this
+     weight/size fails WCAG AA contrast (4.38:1 vs 4.5:1 required),
+     caught by an axe-core scan of the portal's release status badges
+     (Task 42). */
+  background: var(--danger-700);
   color: #fff;
 }
 .tone-safe {
-  background: var(--safe-500);
+  /* Same fix, same reason: --safe-500 gives 4.16:1, --safe-700 gives 6.56:1. */
+  background: var(--safe-700);
   color: #fff;
 }
 .tone-navy {
