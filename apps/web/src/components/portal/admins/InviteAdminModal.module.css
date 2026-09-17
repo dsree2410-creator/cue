@@ -1,0 +1,105 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 31, 61, 0.55);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 24px;
+  z-index: 40;
+  overflow-y: auto;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 520px;
+  background: #fff;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px rgba(6, 14, 30, 0.4);
+  overflow: hidden;
+}
+
+.head {
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--surface-page);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: 22px;
+  margin: 0;
+  color: var(--cue-navy);
+}
+
+.body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.roleField {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.roleLabel {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cue-navy);
+}
+
+.roleCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-subtle);
+  background: #fff;
+  text-align: left;
+  font-family: var(--font-ui);
+}
+.roleCardActive {
+  border-color: var(--cue-navy);
+  background: #f1f6fa;
+}
+
+.roleCardText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.roleCardTitle {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--cue-navy);
+}
+
+.roleCardDescription {
+  font-size: 14px;
+  color: #5a6b85;
+}
+
+.switchWrap {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+.footer {
+  padding: 18px 24px;
+  border-top: 1px solid var(--surface-page);
+  background: var(--surface-page);
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
