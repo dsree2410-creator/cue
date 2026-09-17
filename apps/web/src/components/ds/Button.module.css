@@ -66,7 +66,14 @@
   --btn-active: var(--amber-700);
 }
 .tone-danger {
-  --btn-bg: var(--danger-500);
+  /* --danger-700, not --danger-500 — white text on --danger-500 fails
+     WCAG AA contrast (4.38:1 vs 4.5:1 required), the same issue already
+     fixed in Badge.module.css's tone-danger/tone-safe (caught there by an
+     axe-core scan of the release-management page; this one surfaced from
+     its own confirm dialog's danger-toned button). Hover/active reuse the
+     same shade — no lighter danger token exists to shift to on hover
+     without reintroducing the failure. */
+  --btn-bg: var(--danger-700);
   --btn-fg: #fff;
   --btn-hover: var(--danger-700);
   --btn-active: var(--danger-700);
