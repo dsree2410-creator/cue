@@ -354,3 +354,32 @@ describe("touch", () => {
     expect(after).not.toBe(before);
   });
 });
+
+describe("getDownloadUrl (release-download, W18)", () => {
+  it("resolves 'latest' to the highest published version_code", async () => {
+    const resolution = await backend.getDownloadUrl("latest", "website");
+    expect(resolution).toMatchObject({ version_name: "2.4.0", version_code: 240, apk_file_name: "cue-2.4.0-240.apk" });
+    expect(resolution!.url).not.toMatch(/^mock:\/\/|apk_object_key|releases\//);
+  });
+
+  it("resolves a specific published version_code that isn't the latest", async () => {
+    const resolution = await backend.getDownloadUrl(230, "website");
+    expect(resolution).toMatchObject({ version_name: "2.3.0", version_code: 230 });
+  });
+
+  it("returns null for an archived release (release-download only queries state = published)", async () => {
+    await expect(backend.getDownloadUrl(210, "website")).resolves.toBeNull();
+  });
+
+  it("returns null for a version_code that was never a real release", async () => {
+    await expect(backend.getDownloadUrl(999_999, "website")).resolves.toBeNull();
+  });
+
+  it("records a download against the resolved release, visible in dashboard metrics", async () => {
+    await signIn("amara@cue.app");
+    const before = await backend.dashboardMetrics();
+    await backend.getDownloadUrl("latest", "in_app");
+    const after = await backend.dashboardMetrics();
+    expect(after.downloads.total).toBe(before.downloads.total + 1);
+  });
+});

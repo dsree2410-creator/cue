@@ -3,7 +3,7 @@ import { MockAdminBackend } from "./mock/backend";
 
 export type { AdminApi } from "./adminApi";
 export type { AuthApi, AuthIdentity } from "./authApi";
-export type { PublicApi, PublicRelease } from "./publicApi";
+export type { DownloadResolution, PublicApi, PublicRelease } from "./publicApi";
 export * from "./contracts";
 
 // W1: no real backend credentials in this phase — this is the one line

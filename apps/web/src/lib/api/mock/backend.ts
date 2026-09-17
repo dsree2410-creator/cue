@@ -10,7 +10,7 @@ import "server-only";
 import { apkFileNameFor, apkObjectKeyFor } from "@cue/shared";
 import type { AdminApi } from "../adminApi";
 import type { AuthApi, AuthIdentity } from "../authApi";
-import type { PublicApi, PublicRelease } from "../publicApi";
+import type { DownloadResolution, PublicApi, PublicRelease } from "../publicApi";
 import {
   ApiError,
   type AdminRole,
@@ -19,6 +19,7 @@ import {
   type CreateReleaseInput,
   type CreateReleaseResult,
   type DashboardMetrics,
+  type DownloadSource,
   type InviteInput,
   type InviteRecord,
   type MemberUpdateAction,
@@ -194,6 +195,30 @@ export class MockAdminBackend implements AdminApi, AuthApi, PublicApi {
       release_notes: current.releaseNotes,
       apk_size_bytes: current.apkSizeBytes!,
       published_at: current.publishedAt!,
+    };
+  }
+
+  // ── release-download (Section 7.3 #4 — public, W18) ────────────────────
+
+  async getDownloadUrl(version: "latest" | number, source: DownloadSource): Promise<DownloadResolution | null> {
+    const published = this.releases.filter((r) => r.state === "published");
+    const release =
+      version === "latest"
+        ? [...published].sort((a, b) => b.versionCode - a.versionCode)[0]
+        : published.find((r) => r.versionCode === version);
+    if (!release || !release.apkObjectKey || !release.apkFileName) return null;
+
+    this.downloads.push({ releaseId: release.id, source, createdAt: new Date().toISOString() });
+
+    return {
+      version_name: release.versionName,
+      version_code: release.versionCode,
+      apk_file_name: release.apkFileName,
+      // Real backend: a short-lived presigned R2 GET (release-download's
+      // presignDownload) — never exercised here (W1: no R2 credentials).
+      // This points at this app's own mock asset route instead, so the
+      // full redirect chain is still genuinely exercisable end to end.
+      url: `/android/mock-asset/${release.apkFileName}`,
     };
   }
 
