@@ -1,3 +1,9 @@
 packages:
   - "packages/*"
   - "apps/*"
+
+# next.js (apps/web) build-time native deps that pnpm would otherwise
+# refuse to run install scripts for without approval.
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver
