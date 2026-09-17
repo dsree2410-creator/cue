@@ -44,6 +44,29 @@ describe("auth", () => {
   });
 });
 
+describe("restoreSession (server-verified session cookie restore)", () => {
+  it("restores a session for a userId that still names a real admin", async () => {
+    const identity = await signIn("amara@cue.app");
+    await backend.signOut();
+    expect(await backend.getUser()).toBeNull();
+
+    const restored = await backend.restoreSession(identity.userId);
+    expect(restored).toEqual(identity);
+    expect(await backend.getUser()).toEqual(identity);
+  });
+
+  it("restores a session for an app user too", async () => {
+    const identity = await signIn("tharindu.j@gmail.com");
+    const restored = await backend.restoreSession(identity.userId);
+    expect(restored).toEqual(identity);
+  });
+
+  it("returns null for a userId that names no real account", async () => {
+    expect(await backend.restoreSession("not-a-real-user-id")).toBeNull();
+    expect(await backend.getUser()).toBeNull();
+  });
+});
+
 describe("adminMe", () => {
   it("is null when signed out", async () => {
     expect(await backend.adminMe()).toBeNull();

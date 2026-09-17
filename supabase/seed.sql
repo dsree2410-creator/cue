@@ -56,8 +56,13 @@ begin
   -- Nadia Perera: open invite only, per the design's "Invited" row —
   -- deliberately no admin_members row (matches D5: invited users cannot be
   -- suspended because they aren't members yet).
+  -- The raw token is >=32 chars — admin_accept_invite's own input schema
+  -- (packages/shared/src/schemas.ts) requires that of a real token, and a
+  -- seed value shorter than that couldn't be used through the real
+  -- accept-invite flow at all (caught building Phase 3's accept-invite
+  -- screen against this exact seed row).
   insert into public.admin_invites (email, full_name, role, token_hash, expires_at, invited_by, last_sent_at)
-  values ('nadia@cue.app', 'Nadia Perera', 'admin', encode(digest('seed-invite-not-a-real-token', 'sha256'), 'hex'), now() + interval '7 days', v_amara, now() - interval '1 day');
+  values ('nadia@cue.app', 'Nadia Perera', 'admin', encode(digest('seed-invite-not-a-real-token-do-not-use', 'sha256'), 'hex'), now() + interval '7 days', v_amara, now() - interval '1 day');
 
   -- ── Releases (design's RELEASES constant) ────────────────────────────────
   -- version_code must increase in creation order — this is also historical

@@ -21,4 +21,13 @@ export interface AuthApi {
   resetPasswordForEmail(email: string): Promise<void>;
   updatePasswordWithRecoveryToken(recoveryToken: string, newPassword: string): Promise<void>;
   acceptInvite(token: string, password: string): Promise<void>;
+  /** Re-establishes the session for a userId this request's own
+   * server-verified session cookie named (src/lib/session.ts) — analogous
+   * to what a real @supabase/ssr server client does when it verifies a
+   * request's JWT and returns the identity it names. Never a password
+   * bypass: the caller only ever passes a userId that cookie's own HMAC
+   * signature already proved came from a prior real signInWithPassword /
+   * acceptInvite / updatePasswordWithRecoveryToken call. Null if that
+   * userId no longer names a real account. */
+  restoreSession(userId: string): Promise<AuthIdentity | null>;
 }

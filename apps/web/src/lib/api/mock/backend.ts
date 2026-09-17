@@ -141,6 +141,15 @@ export class MockAdminBackend implements AdminApi, AuthApi, PublicApi {
     this.currentAuthUserId = null;
   }
 
+  async restoreSession(userId: string): Promise<AuthIdentity | null> {
+    const admin = this.admins.find((a) => a.userId === userId);
+    const appUser = this.appUsers.find((u) => u.userId === userId);
+    const account = admin ?? appUser;
+    if (!account) return null;
+    this.currentAuthUserId = account.userId;
+    return { userId: account.userId, email: account.email };
+  }
+
   async getUser(): Promise<AuthIdentity | null> {
     if (!this.currentAuthUserId) return null;
     const admin = this.admins.find((a) => a.userId === this.currentAuthUserId);

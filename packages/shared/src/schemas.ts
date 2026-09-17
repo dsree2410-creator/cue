@@ -13,9 +13,11 @@ export const passwordSchema = z
   .min(8, "Password must be at least 8 characters long.")
   .regex(/[0-9]/, "Password must contain at least one number.");
 
+export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address.");
+
 export const signUpInputSchema = z.object({
   fullName: z.string().trim().min(1, "A name is required.").max(120),
-  email: z.string().trim().toLowerCase().email("Enter a valid email address."),
+  email: emailSchema,
   password: passwordSchema,
   termsAccepted: z.literal(true, {
     errorMap: () => ({ message: "You must accept the terms and privacy notice." }),
@@ -82,7 +84,7 @@ export type AdminRole = z.infer<typeof adminRoleSchema>;
 
 export const adminInviteInputSchema = z.object({
   fullName: z.string().trim().min(1, "A name is required.").max(120),
-  email: z.string().trim().toLowerCase().email("Enter a valid email address."),
+  email: emailSchema,
   role: adminRoleSchema,
   sendInviteNow: z.boolean().default(true),
 });
@@ -93,3 +95,28 @@ export const adminAcceptInviteInputSchema = z.object({
   password: passwordSchema,
 });
 export type AdminAcceptInviteInput = z.infer<typeof adminAcceptInviteInputSchema>;
+
+// ── Portal auth forms (Phase 3, W20 — no Edge Function contract of their
+// own; these validate client-side before signInWithPassword /
+// resetPasswordForEmail / updatePasswordWithRecoveryToken, Supabase Auth's
+// own calls) ──────────────────────────────────────────────────────────────
+
+export const adminSignInInputSchema = z.object({
+  email: emailSchema,
+  // Deliberately not passwordSchema's strength rule — that governs setting
+  // a NEW password (signup, accept-invite, reset), not checking an
+  // existing one, which a stricter regex would let this form silently
+  // block on a password created before D13's Supabase policy existed.
+  password: z.string().min(1, "Enter your password."),
+});
+export type AdminSignInInput = z.infer<typeof adminSignInInputSchema>;
+
+export const adminForgotPasswordInputSchema = z.object({
+  email: emailSchema,
+});
+export type AdminForgotPasswordInput = z.infer<typeof adminForgotPasswordInputSchema>;
+
+export const adminResetPasswordInputSchema = z.object({
+  password: passwordSchema,
+});
+export type AdminResetPasswordInput = z.infer<typeof adminResetPasswordInputSchema>;

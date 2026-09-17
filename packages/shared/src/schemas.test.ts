@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminForgotPasswordInputSchema,
   adminInviteInputSchema,
+  adminResetPasswordInputSchema,
+  adminSignInInputSchema,
   emergencyContactInputSchema,
   passwordSchema,
   releaseCreateInputSchema,
@@ -128,5 +131,35 @@ describe("adminInviteInputSchema", () => {
       role: "admin",
     });
     expect(result.sendInviteNow).toBe(true);
+  });
+});
+
+describe("adminSignInInputSchema", () => {
+  it("accepts any non-empty password, not just ones meeting the strength rule", () => {
+    const result = adminSignInInputSchema.safeParse({ email: "Amara@Cue.App", password: "short" });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.email).toBe("amara@cue.app");
+  });
+
+  it("rejects an empty password", () => {
+    expect(adminSignInInputSchema.safeParse({ email: "amara@cue.app", password: "" }).success).toBe(false);
+  });
+
+  it("rejects an invalid email", () => {
+    expect(adminSignInInputSchema.safeParse({ email: "not-an-email", password: "x" }).success).toBe(false);
+  });
+});
+
+describe("adminForgotPasswordInputSchema", () => {
+  it("normalizes email casing", () => {
+    const result = adminForgotPasswordInputSchema.parse({ email: "Amara@Cue.App" });
+    expect(result.email).toBe("amara@cue.app");
+  });
+});
+
+describe("adminResetPasswordInputSchema", () => {
+  it("applies the same strength rule as signup", () => {
+    expect(adminResetPasswordInputSchema.safeParse({ password: "short" }).success).toBe(false);
+    expect(adminResetPasswordInputSchema.safeParse({ password: "password1" }).success).toBe(true);
   });
 });

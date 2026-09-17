@@ -135,7 +135,10 @@ export function buildInvites(): MockInviteRecord[] {
       email: "nadia@cue.app",
       fullName: "Nadia Perera",
       role: "admin",
-      token: "seed-invite-not-a-real-token",
+      // >=32 chars to match supabase/seed.sql (adminAcceptInviteInputSchema
+      // requires that of a real token — a shorter seed value couldn't be
+      // used through the real accept-invite flow at all).
+      token: "seed-invite-not-a-real-token-do-not-use",
       expiresAt: minutesFromNow(7 * 24 * 60),
       lastSentAt: daysAgo(1),
       invitedBy: AMARA,
