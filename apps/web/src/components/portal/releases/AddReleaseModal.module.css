@@ -1,0 +1,146 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 31, 61, 0.55);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 24px;
+  z-index: 40;
+  overflow-y: auto;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 560px;
+  background: #fff;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px rgba(6, 14, 30, 0.4);
+  overflow: hidden;
+}
+
+.head {
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--surface-page);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: 22px;
+  margin: 0;
+  color: var(--cue-navy);
+}
+
+.body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.fileSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fileLabel {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cue-navy);
+}
+
+.dropzone {
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-page);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.dropzoneActive {
+  border-color: var(--cue-teal);
+  background: #eef7f8;
+}
+
+.dropzoneText {
+  margin: 0;
+  font-size: 16px;
+  color: #3a4a63;
+}
+
+.dropzoneFile {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cue-navy);
+}
+
+.dropzoneHint {
+  margin: 0;
+  font-size: 13px;
+  color: #5a6b85;
+}
+
+.hiddenInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.textareaField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.textareaLabel {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cue-navy);
+}
+
+.textarea {
+  font-family: var(--font-ui);
+  font-size: 17px;
+  color: #1b2536;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  resize: vertical;
+  background: #fff;
+}
+
+.switchWrap {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+.footer {
+  padding: 18px 24px;
+  border-top: 1px solid var(--surface-page);
+  background: var(--surface-page);
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}

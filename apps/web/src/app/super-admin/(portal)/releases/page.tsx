@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { adminApi } from "@/lib/api";
 import { PortalHeader } from "@/components/portal/shell/PortalHeader";
 import { ReleaseManagement } from "@/components/portal/releases/ReleaseManagement";
+import { AddReleaseButton } from "@/components/portal/releases/AddReleaseButton";
 
 export const metadata: Metadata = {
   title: "Release management — Cue Super Admin",
@@ -14,7 +15,9 @@ export default async function ReleaseManagementPage() {
 
   return (
     <>
-      <PortalHeader title="Release management" subtitle="Full history, download links and archiving." />
+      {/* D4: both Admin and Super admin can create/upload/publish releases —
+          only archive/restore is Super admin only. */}
+      <PortalHeader title="Release management" subtitle="Full history, download links and archiving." action={<AddReleaseButton />} />
       <ReleaseManagement rows={rows} canArchive={admin?.role === "super_admin"} />
     </>
   );

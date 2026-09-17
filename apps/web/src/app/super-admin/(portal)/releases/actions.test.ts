@@ -8,7 +8,18 @@ vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => revalidatePathSpy(path),
 }));
 
-const { setReleaseArchivedAction } = await import("./actions");
+const { setReleaseArchivedAction, createAndPublishReleaseAction } = await import("./actions");
+
+function releaseFormData(fields: Record<string, string>, file?: File): FormData {
+  const fd = new FormData();
+  for (const [key, value] of Object.entries(fields)) fd.set(key, value);
+  if (file) fd.set("apk", file);
+  return fd;
+}
+
+function fakeApk(name = "cue-2.5.0-250.apk", size = 1000): File {
+  return new File([new Uint8Array(size)], name, { type: "application/vnd.android.package-archive" });
+}
 
 beforeEach(async () => {
   __mockBackend.__reset();
@@ -57,5 +68,51 @@ describe("setReleaseArchivedAction", () => {
     const result = await setReleaseArchivedAction(live.id, true);
 
     expect(result.error).toMatch(/super admin/i);
+  });
+});
+
+describe("createAndPublishReleaseAction", () => {
+  it("errors when no file was chosen", async () => {
+    const result = await createAndPublishReleaseAction(
+      {},
+      releaseFormData({ versionName: "2.5.0", versionCode: "250", releaseNotes: "Notes.", isMandatory: "on" }),
+    );
+    expect(result.error).toBeTruthy();
+    expect(result.success).toBeUndefined();
+  });
+
+  it("errors for a version name that isn't semver-shaped, before ever calling the backend", async () => {
+    const result = await createAndPublishReleaseAction(
+      {},
+      releaseFormData({ versionName: "v2", versionCode: "250", releaseNotes: "Notes.", isMandatory: "on" }, fakeApk()),
+    );
+    expect(result.error).toBeTruthy();
+
+    const { rows } = await __mockBackend.listReleases(50, 0);
+    expect(rows.some((r) => r.version_code === 250)).toBe(false);
+  });
+
+  it("creates, uploads, and publishes a release in one call, then revalidates", async () => {
+    const result = await createAndPublishReleaseAction(
+      {},
+      releaseFormData({ versionName: "2.5.0", versionCode: "250", releaseNotes: "Notes.", isMandatory: "on" }, fakeApk()),
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(revalidatePathSpy).toHaveBeenCalledWith("/super-admin/releases");
+    expect(revalidatePathSpy).toHaveBeenCalledWith("/"); // revalidateReleaseDownload
+
+    const { rows } = await __mockBackend.listReleases(50, 0);
+    const created = rows.find((r) => r.version_code === 250)!;
+    expect(created).toMatchObject({ version_name: "2.5.0", display_status: "live", is_mandatory: true });
+    expect(created.state).toBe("published");
+  });
+
+  it("returns the backend's error for a version_code that already exists", async () => {
+    const result = await createAndPublishReleaseAction(
+      {},
+      releaseFormData({ versionName: "9.0.0", versionCode: "240", releaseNotes: "Notes.", isMandatory: "on" }, fakeApk()),
+    );
+    expect(result.error).toBeTruthy();
   });
 });
