@@ -6,16 +6,18 @@ on-device detection and speaks alerts through earphones. Detection, currency rec
 reading and the guiding alert pipeline all run on-device — no camera frames, audio or detection
 output are ever sent to or stored in the backend.
 
-This repository currently contains **Phase 1: the Supabase backend + Cloudflare R2 + data/security
-foundation** shared by three surfaces: the Android app, the public marketing website, and the
-invite-only Super Admin portal. The Android app, website and admin portal UIs are built in later
-phases and are not part of this repository yet.
+This repository contains **Phase 1: the Supabase backend + Cloudflare R2 + data/security
+foundation**, and **Phase 2: the Android app** (`apps/mobile`) that consumes it — a mock backend
+in this phase, never the real thing (see `apps/mobile/README.md` and `docs/phase-2-report.md`).
+The public marketing website and the invite-only Super Admin portal are built in later phases and
+are not part of this repository yet.
 
 ## Repository layout
 
 ```
 cue/
 ├── design/design_handoff_cue_final/   ← design bundle (read-only reference, source of truth for UX)
+├── apps/mobile/                       ← Phase 2: the Android app (Expo Router + TypeScript)
 ├── supabase/
 │   ├── config.toml                    ← local Supabase stack configuration
 │   ├── migrations/                    ← every database change, in order
@@ -50,5 +52,5 @@ pnpm test:functions    # runs Edge Function Deno tests
 > `supabase start` stack.
 
 See `docs/architecture.md` for how the pieces fit together, `docs/decisions.md` for the product/
-engineering decisions this phase made and why, and `docs/phase-1-report.md` for the full Phase 1
-completion report.
+engineering decisions both phases made and why, `docs/phase-1-report.md` for the full Phase 1
+completion report, and `apps/mobile/README.md` plus `docs/phase-2-report.md` for the Android app.
