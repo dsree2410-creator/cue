@@ -1,0 +1,25 @@
+.shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 248px) minmax(0, 1fr);
+  /* W19: no mobile redesign — below this width the page scrolls
+     horizontally rather than reflowing (data tables scroll within their
+     own wrappers per-page, per the design). */
+  min-width: 1024px;
+  background: var(--surface-page);
+}
+
+.content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
