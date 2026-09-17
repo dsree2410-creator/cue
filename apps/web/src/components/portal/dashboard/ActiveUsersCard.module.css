@@ -1,0 +1,72 @@
+.card {
+  background: #fff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.label {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #5a6b85;
+}
+
+.spanSwitch {
+  display: flex;
+  gap: 2px;
+  background: var(--surface-page);
+  border-radius: 999px;
+  padding: 3px;
+}
+
+.spanButton {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0;
+  cursor: pointer;
+  background: transparent;
+  color: #5a6b85;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+}
+.spanButtonActive {
+  background: var(--cue-navy);
+  color: #fff;
+}
+
+.value {
+  font-family: var(--font-primary);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--cue-navy);
+}
+
+.delta {
+  font-size: 14px;
+  font-weight: 600;
+}
+.deltaUp {
+  color: #2e8b70;
+}
+.deltaDown {
+  color: #b23a3a;
+}
+.deltaFlat {
+  color: #5a6b85;
+}
