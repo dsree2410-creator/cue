@@ -17,20 +17,21 @@ vi.mock("@/lib/api", async () => {
   return { adminApi: backend, authApi: backend, publicApi: backend, __mockBackend: backend, ...contracts };
 });
 
-const { setReleaseArchivedAction, createAndPublishReleaseAction } = await import("./actions");
+const { setReleaseArchivedAction, createReleaseDraftAction, publishReleaseAction, reissueUploadUrlAction, discardDraftAction } = await import("./actions");
 const { __mockBackend } = (await import("@/lib/api")) as unknown as {
   __mockBackend: import("@/lib/api/mock/backend").MockAdminBackend;
 };
 
-function releaseFormData(fields: Record<string, string>, file?: File): FormData {
-  const fd = new FormData();
-  for (const [key, value] of Object.entries(fields)) fd.set(key, value);
-  if (file) fd.set("apk", file);
-  return fd;
-}
-
-function fakeApk(name = "cue-2.5.0-250.apk", size = 1000): File {
-  return new File([new Uint8Array(size)], name, { type: "application/vnd.android.package-archive" });
+function draftInput(overrides: Partial<Parameters<typeof createReleaseDraftAction>[0]> = {}) {
+  return {
+    versionName: "2.5.0",
+    versionCode: 250,
+    releaseNotes: "Notes.",
+    isMandatory: true,
+    apkFileName: "cue-2.5.0-250.apk",
+    apkSizeBytes: 1000,
+    ...overrides,
+  };
 }
 
 beforeEach(async () => {
@@ -83,48 +84,73 @@ describe("setReleaseArchivedAction", () => {
   });
 });
 
-describe("createAndPublishReleaseAction", () => {
-  it("errors when no file was chosen", async () => {
-    const result = await createAndPublishReleaseAction(
-      {},
-      releaseFormData({ versionName: "2.5.0", versionCode: "250", releaseNotes: "Notes.", isMandatory: "on" }),
-    );
-    expect(result.error).toBeTruthy();
-    expect(result.success).toBeUndefined();
-  });
-
+describe("createReleaseDraftAction (Phase 4, A4 step 1/3)", () => {
   it("errors for a version name that isn't semver-shaped, before ever calling the backend", async () => {
-    const result = await createAndPublishReleaseAction(
-      {},
-      releaseFormData({ versionName: "v2", versionCode: "250", releaseNotes: "Notes.", isMandatory: "on" }, fakeApk()),
-    );
+    const result = await createReleaseDraftAction(draftInput({ versionName: "v2" }));
     expect(result.error).toBeTruthy();
+    expect(result.release).toBeUndefined();
 
     const { rows } = await __mockBackend.listReleases(50, 0);
     expect(rows.some((r) => r.version_code === 250)).toBe(false);
   });
 
-  it("creates, uploads, and publishes a release in one call, then revalidates", async () => {
-    const result = await createAndPublishReleaseAction(
-      {},
-      releaseFormData({ versionName: "2.5.0", versionCode: "250", releaseNotes: "Notes.", isMandatory: "on" }, fakeApk()),
-    );
+  it("creates a draft and returns an upload URL, without publishing it", async () => {
+    const result = await createReleaseDraftAction(draftInput());
+
+    expect(result.error).toBeUndefined();
+    expect(result.release).toMatchObject({ version_name: "2.5.0", version_code: 250 });
+    expect(result.uploadUrl).toBeTruthy();
+
+    const { rows } = await __mockBackend.listReleases(50, 0);
+    const created = rows.find((r) => r.version_code === 250)!;
+    expect(created.state).toBe("draft");
+  });
+
+  it("returns the backend's error for a version_code that already exists", async () => {
+    const result = await createReleaseDraftAction(draftInput({ versionName: "9.0.0", versionCode: 240 }));
+    expect(result.error).toBeTruthy();
+  });
+});
+
+describe("publishReleaseAction (Phase 4, A4 step 3/3)", () => {
+  it("publishes once the browser's direct upload has completed, then revalidates", async () => {
+    const draft = await createReleaseDraftAction(draftInput());
+    // Simulates what uploadApkDirectly() does from the browser — this
+    // Server Action test has no real browser/XHR to exercise that with.
+    await __mockBackend.uploadReleaseApk(draft.uploadUrl!, new Blob([new Uint8Array(1000)]));
+
+    const result = await publishReleaseAction(draft.release!.id);
 
     expect(result).toEqual({ success: true });
     expect(revalidatePathSpy).toHaveBeenCalledWith("/super-admin/releases");
     expect(revalidatePathSpy).toHaveBeenCalledWith("/"); // revalidateReleaseDownload
 
     const { rows } = await __mockBackend.listReleases(50, 0);
-    const created = rows.find((r) => r.version_code === 250)!;
-    expect(created).toMatchObject({ version_name: "2.5.0", display_status: "live", is_mandatory: true });
-    expect(created.state).toBe("published");
+    expect(rows.find((r) => r.version_code === 250)).toMatchObject({ display_status: "live", state: "published" });
   });
 
-  it("returns the backend's error for a version_code that already exists", async () => {
-    const result = await createAndPublishReleaseAction(
-      {},
-      releaseFormData({ versionName: "9.0.0", versionCode: "240", releaseNotes: "Notes.", isMandatory: "on" }, fakeApk()),
-    );
+  it("returns the backend's error when the upload never happened", async () => {
+    const draft = await createReleaseDraftAction(draftInput());
+    const result = await publishReleaseAction(draft.release!.id);
     expect(result.error).toBeTruthy();
+  });
+});
+
+describe("reissueUploadUrlAction / discardDraftAction (Phase 4, A2)", () => {
+  it("re-issues an upload URL for the same draft after a failed upload", async () => {
+    const draft = await createReleaseDraftAction(draftInput());
+    const reissued = await reissueUploadUrlAction(draft.release!.id, 2000);
+    expect(reissued.error).toBeUndefined();
+    expect(reissued.uploadUrl).toBeTruthy();
+  });
+
+  it("discards a stuck draft, freeing its version_code, and revalidates", async () => {
+    const draft = await createReleaseDraftAction(draftInput());
+    const result = await discardDraftAction(draft.release!.id);
+    expect(result).toEqual({ success: true });
+    expect(revalidatePathSpy).toHaveBeenCalledWith("/super-admin/releases");
+
+    const { rows } = await __mockBackend.listReleases(50, 0);
+    expect(rows.some((r) => r.version_code === 250)).toBe(false);
   });
 });

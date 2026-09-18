@@ -33,51 +33,51 @@ export async function setReleaseArchivedAction(releaseId: string, archived: bool
   return {};
 }
 
-export interface CreateReleaseState {
-  success?: boolean;
+export interface CreateDraftState {
   error?: string;
+  release?: { id: string; version_name: string; version_code: number; apk_object_key: string };
+  uploadUrl?: string;
 }
 
-/** §7.4 — the "Add new release" modal's whole workflow (create draft,
- * upload, publish) as one Server Action. Real production behavior would
- * upload the file directly from the browser to R2's presigned URL (never
- * through this server) — but adminApi is server-only by design (W1: no
- * screen ever holds a real credential), so the mock's simulated upload
- * can only run here too. The file rides along as part of this action's
- * own FormData (a File instance, same as any other field), which is why
- * next.config.ts raises the Server Action body size limit to cover a
- * 200MB APK. Not exercised end-to-end against a real R2 bucket (W1).
- *
- * Three RPC-equivalent calls in sequence, no rollback if a later one
- * fails: an upload or publish failure after createRelease succeeded
- * leaves a real draft row behind (visible and manageable from Release
- * management, but retrying this exact form again will hit createRelease's
- * own version_name/version_code uniqueness check). The mock's upload and
- * publish never actually fail in normal operation, so this is a
- * theoretical gap here, not a reproducible bug — noted in the Phase 3
- * report rather than built around. */
-export async function createAndPublishReleaseAction(_prev: CreateReleaseState, formData: FormData): Promise<CreateReleaseState> {
-  const file = formData.get("apk");
-  if (!(file instanceof File) || file.size === 0) {
-    return { error: "Choose an APK file to upload." };
-  }
-
-  const parsed = releaseCreateInputSchema.safeParse({
-    versionName: formData.get("versionName"),
-    versionCode: Number(formData.get("versionCode")),
-    releaseNotes: formData.get("releaseNotes"),
-    isMandatory: formData.get("isMandatory") === "on",
-    apkFileName: file.name,
-    apkSizeBytes: file.size,
-  });
+/** §7.4 step 1/3 — Phase 4 (A4): creates the draft and returns a presigned
+ * upload URL for the BROWSER to PUT the APK to directly — this server
+ * never sees the file's bytes (see uploadApkDirectly.ts, called from
+ * AddReleaseModal). Task 44's version of this ran create+upload+publish
+ * as one Server Action receiving the file as FormData, a mock-era
+ * workaround that pushed up to 200MB through this server; that must not
+ * ship (real hosts cap request bodies far below that), so
+ * next.config.ts's raised body-size limit is reverted along with it. */
+export async function createReleaseDraftAction(input: {
+  versionName: string;
+  versionCode: number;
+  releaseNotes: string;
+  isMandatory: boolean;
+  apkFileName: string;
+  apkSizeBytes: number;
+}): Promise<CreateDraftState> {
+  const parsed = releaseCreateInputSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Check the release details and try again." };
   }
 
   try {
     const { release, uploadUrl } = await adminApi.createRelease(parsed.data);
-    await adminApi.uploadReleaseApk(uploadUrl, file);
-    await adminApi.publishRelease(release.id);
+    return { release, uploadUrl };
+  } catch (err) {
+    if (err instanceof ApiError) return { error: err.message };
+    throw err;
+  }
+}
+
+export interface PublishReleaseState {
+  success?: boolean;
+  error?: string;
+}
+
+/** §7.4 step 3/3 — called once uploadApkDirectly() resolves. */
+export async function publishReleaseAction(releaseId: string): Promise<PublishReleaseState> {
+  try {
+    await adminApi.publishRelease(releaseId);
   } catch (err) {
     if (err instanceof ApiError) return { error: err.message };
     throw err;
@@ -88,5 +88,42 @@ export async function createAndPublishReleaseAction(_prev: CreateReleaseState, f
   revalidatePath("/super-admin/dashboard");
   revalidateReleaseDownload();
 
+  return { success: true };
+}
+
+export interface ReissueUploadUrlState {
+  error?: string;
+  uploadUrl?: string;
+}
+
+/** Phase 4 (A2) — the browser upload failed partway through; re-presign
+ * the SAME draft's object key rather than making the admin start over
+ * (and burn a version_code doing it). Only the admin who created the
+ * draft may call this (adminApi.reissueUploadUrl's own enforcement). */
+export async function reissueUploadUrlAction(releaseId: string, apkSizeBytes: number): Promise<ReissueUploadUrlState> {
+  try {
+    const { uploadUrl } = await adminApi.reissueUploadUrl(releaseId, apkSizeBytes);
+    return { uploadUrl };
+  } catch (err) {
+    if (err instanceof ApiError) return { error: err.message };
+    throw err;
+  }
+}
+
+export interface DiscardDraftState {
+  error?: string;
+  success?: boolean;
+}
+
+/** Phase 4 (A2) — gives up on a stuck draft instead of leaving its
+ * version_code stranded forever. */
+export async function discardDraftAction(releaseId: string): Promise<DiscardDraftState> {
+  try {
+    await adminApi.discardDraft(releaseId);
+  } catch (err) {
+    if (err instanceof ApiError) return { error: err.message };
+    throw err;
+  }
+  revalidatePath("/super-admin/releases");
   return { success: true };
 }
