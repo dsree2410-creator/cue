@@ -26,4 +26,50 @@ describe("middleware (fast cookie-presence bounce, not the real gate)", () => {
       expect(res.status).toBe(200);
     }
   });
+
+  it("never redirects a public website path, even with no cookie", () => {
+    const res = middleware(requestFor("/"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+});
+
+describe("middleware (security headers, applied to every response)", () => {
+  it("sets a strict CSP on the public website", () => {
+    const res = middleware(requestFor("/"));
+    const csp = res.headers.get("Content-Security-Policy");
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("base-uri 'self'");
+    expect(csp).toContain("form-action 'self'");
+    // No nonce/'strict-dynamic': Next.js bakes a nonce into a statically
+    // generated/ISR page's inline hydration scripts at build/revalidation
+    // time, in a separate process from whatever the running server emits
+    // per-request — the two can never match, so nonce-based CSP is
+    // incompatible with this app's static marketing pages. 'self' still
+    // blocks any externally-hosted script; see middleware.ts's comment.
+    expect(csp).toMatch(/script-src 'self' 'unsafe-inline'/);
+  });
+
+  it("produces an identical CSP across requests", () => {
+    const csp1 = middleware(requestFor("/")).headers.get("Content-Security-Policy");
+    const csp2 = middleware(requestFor("/")).headers.get("Content-Security-Policy");
+    expect(csp1).toBe(csp2);
+  });
+
+  it("sets the CSP on a redirect response too", () => {
+    const res = middleware(requestFor("/super-admin/dashboard"));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("Content-Security-Policy")).toBeTruthy();
+  });
+
+  it("sets the other standard hardening headers", () => {
+    const res = middleware(requestFor("/"));
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(res.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    expect(res.headers.get("Permissions-Policy")).toContain("camera=()");
+    expect(res.headers.get("Strict-Transport-Security")).toContain("max-age=63072000");
+  });
 });
