@@ -1,3 +1,15 @@
+// Phase 4 (B1): src/services/container.ts defaults to the REAL
+// Supabase-backed services (src/lib/env.ts — a release build must never
+// silently fall back to mock). Every existing screen test, though,
+// exercises the mock's own in-memory behavior and test-only hooks
+// (__reset, __setLatencyMs, __getPendingRecoveryCode, ...) — exactly the
+// same reason a real project's unit tests run against fixtures/mocks
+// rather than a live backend. Setting this here, before any test file's
+// own `services` import runs, keeps every Phase 1-3 test exercising
+// mock behavior unchanged; it has no effect on a real dev or release
+// build, which never runs under Jest.
+process.env.EXPO_PUBLIC_SERVICE_MODE = "mock";
+
 // jest-expo's preset already mocks most native Expo modules. Anything that
 // still needs a manual mock lives in src/test/mocks/ and is wired up per
 // test file, not globally, so each test is explicit about which native

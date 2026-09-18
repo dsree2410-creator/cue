@@ -20,6 +20,13 @@ export interface Session {
   email: string;
   fullName: string;
   accessToken: string;
+  /** Phase 4 (B1): a real Supabase access token expires in about an hour.
+   * Persisted alongside it (SecureSessionStorage, unchanged) so the app
+   * can silently re-establish a live session on a cold launch via
+   * AuthService.restoreSession() without asking the user to sign in
+   * again — Supabase's own client validates/refreshes it as needed.
+   * Empty string for the mock, which has no real token lifecycle. */
+  refreshToken: string;
   /** Whether this session was persisted to secure storage (M15) or is
    * memory-only and will not survive a process restart. */
   keepSignedIn: boolean;
@@ -57,4 +64,13 @@ export interface AuthService {
   signOutOtherSessions(): Promise<void>;
   getSession(): Promise<Session | null>;
   onAuthStateChange(callback: (session: Session | null) => void): () => void;
+  /** Phase 4 (B1): re-establishes a live backend session from one
+   * SecureSessionStorage handed back at launch (app/index.tsx, the one
+   * place that reads persisted sessions before any screen renders) —
+   * every other backend service call assumes a live session already
+   * exists. The mock has nothing to restore (its "session" is just the
+   * in-memory currentSession field this sets directly); the real
+   * implementation calls the Supabase client's own session-hydration API,
+   * which validates/refreshes the token as needed. */
+  restoreSession(session: Session): Promise<void>;
 }

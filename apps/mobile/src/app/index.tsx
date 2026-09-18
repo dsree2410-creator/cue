@@ -26,6 +26,26 @@ export default function LaunchRouter() {
     async function decide() {
       const [session, stickyMandatory] = await Promise.all([services.sessionStorage.load(), readMandatoryUpdateFlag()]);
 
+      // Phase 4 (B1): a persisted session (M15) is just tokens on disk
+      // until the backend client itself knows about it — this is the one
+      // place in the app that already reads it before any screen renders,
+      // so it's also the one place that re-establishes it. The mock's own
+      // restoreSession() is a same-process no-op; the real one calls
+      // Supabase's session-hydration API, which validates/refreshes the
+      // access token as needed (AuthService's own comment has the detail).
+      if (session) {
+        try {
+          await services.auth.restoreSession(session);
+        } catch {
+          // An unrecoverable session (e.g. a refresh token GoTrue has
+          // since revoked) falls through to decideLaunchRoute below with
+          // hasSession still true from the persisted copy — the first
+          // authenticated call any screen makes will fail and route
+          // through that screen's own existing sign-out/error handling,
+          // never a crash here at launch.
+        }
+      }
+
       let mandatoryUpdateRequired = stickyMandatory;
       let optionalUpdateAvailable = false;
       try {

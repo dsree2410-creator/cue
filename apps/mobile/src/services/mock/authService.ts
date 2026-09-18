@@ -96,7 +96,7 @@ export class MockAuthService implements AuthService {
       termsAcceptedAt: new Date().toISOString(),
     };
     this.users.set(user.email, user);
-    const session: Session = { userId: user.id, email: user.email, fullName: user.fullName, accessToken: `mock-token-${user.id}`, keepSignedIn: true };
+    const session: Session = { userId: user.id, email: user.email, fullName: user.fullName, accessToken: `mock-token-${user.id}`, refreshToken: "", keepSignedIn: true };
     this.currentSession = session;
     this.emit();
     return session;
@@ -108,7 +108,7 @@ export class MockAuthService implements AuthService {
     if (!user || user.password !== input.password) {
       throw new AuthError("invalid_credentials", "That email and password don't match.");
     }
-    const session: Session = { userId: user.id, email: user.email, fullName: user.fullName, accessToken: `mock-token-${user.id}`, keepSignedIn: input.keepSignedIn };
+    const session: Session = { userId: user.id, email: user.email, fullName: user.fullName, accessToken: `mock-token-${user.id}`, refreshToken: "", keepSignedIn: input.keepSignedIn };
     this.currentSession = session;
     this.emit();
     return session;
@@ -163,5 +163,14 @@ export class MockAuthService implements AuthService {
   onAuthStateChange(callback: (session: Session | null) => void): () => void {
     this.listeners.add(callback);
     return () => this.listeners.delete(callback);
+  }
+
+  /** The mock's "session" is just this in-memory field — restoring one
+   * found in secure storage is exactly setting it directly, no backend
+   * round trip to make (there is no backend). See AuthService's own
+   * comment on why this exists at all. */
+  async restoreSession(session: Session): Promise<void> {
+    this.currentSession = session;
+    this.emit();
   }
 }

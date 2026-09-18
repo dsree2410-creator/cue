@@ -1,0 +1,117 @@
+import type { Session as SupabaseSession } from "@supabase/supabase-js";
+import { AuthError, type AuthService, type Session, type SignInInput, type SignUpInput, type UpdatePasswordInput } from "@/services/contracts/auth.ts";
+import { supabaseClient } from "./supabaseClient.ts";
+import { mapAuthError } from "./errors.ts";
+
+/** Phase 4 (B1) — real Supabase Auth behind the exact same AuthService
+ * contract the mock implements (Section 1's whole point: no screen
+ * changes). Not exercised against a live GoTrue instance in this sandbox
+ * — see errors.ts's own comment and docs/local-setup.md. */
+export class RealAuthService implements AuthService {
+  private async toSession(supabaseSession: SupabaseSession): Promise<Session> {
+    const { data: profile, error } = await supabaseClient()
+      .from("profiles")
+      .select("full_name")
+      .eq("id", supabaseSession.user.id)
+      .single();
+    if (error) throw mapAuthError(error);
+
+    return {
+      userId: supabaseSession.user.id,
+      email: supabaseSession.user.email ?? "",
+      fullName: profile.full_name as string,
+      accessToken: supabaseSession.access_token,
+      refreshToken: supabaseSession.refresh_token,
+      keepSignedIn: true, // overwritten by the caller for signIn (see below); signUp always starts a fresh session the caller then persists per M15
+    };
+  }
+
+  async signUp(input: SignUpInput): Promise<Session> {
+    const { data, error } = await supabaseClient().auth.signUp({
+      email: input.email,
+      password: input.password,
+      options: { data: { full_name: input.fullName, terms_accepted: input.termsAccepted } },
+    });
+    if (error) throw mapAuthError(error);
+    if (!data.session) {
+      // D7: email confirmation is disabled, so a real project always
+      // returns a session immediately — a null session here means the
+      // project's own Auth settings don't match D7, not a normal outcome.
+      throw new AuthError("unknown", "Your account was created, but signing you in failed. Try signing in.");
+    }
+    return this.toSession(data.session);
+  }
+
+  async signIn(input: SignInInput): Promise<Session> {
+    const { data, error } = await supabaseClient().auth.signInWithPassword({ email: input.email, password: input.password });
+    if (error) throw mapAuthError(error);
+    const session = await this.toSession(data.session);
+    return { ...session, keepSignedIn: input.keepSignedIn };
+  }
+
+  async signOut(): Promise<void> {
+    const { error } = await supabaseClient().auth.signOut({ scope: "local" });
+    if (error) throw mapAuthError(error);
+  }
+
+  async sendRecoveryCode(email: string): Promise<void> {
+    // Always resolves regardless of whether the email exists — GoTrue's
+    // own resetPasswordForEmail already never reveals which (Section 7.1);
+    // the 6-digit-code-vs-link choice is the send-email hook's job
+    // (account_type in app_metadata), not this call's.
+    await supabaseClient().auth.resetPasswordForEmail(email);
+  }
+
+  async verifyRecoveryCode(email: string, code: string): Promise<void> {
+    // Exchanging a recovery code for a session IS the verification — a
+    // wrong/expired code fails here with no session ever established.
+    const { error } = await supabaseClient().auth.verifyOtp({ email, token: code, type: "recovery" });
+    if (error) throw mapAuthError(error);
+  }
+
+  async updatePassword(input: UpdatePasswordInput): Promise<void> {
+    const client = supabaseClient();
+    if (input.currentPassword !== undefined) {
+      // Changing password from a signed-in session (Profile/Settings):
+      // Supabase has no direct "verify current password" call, so this
+      // re-authenticates with it first — the idiomatic way to confirm it
+      // without inventing a new backend endpoint.
+      const { data: userData, error: userError } = await client.auth.getUser();
+      if (userError || !userData.user?.email) throw mapAuthError(userError ?? new Error("no current user"));
+      const { error: reauthError } = await client.auth.signInWithPassword({ email: userData.user.email, password: input.currentPassword });
+      if (reauthError) throw new AuthError("invalid_credentials", "Your current password is incorrect.");
+    }
+    const { error } = await client.auth.updateUser({ password: input.newPassword });
+    if (error) throw mapAuthError(error);
+  }
+
+  async signOutOtherSessions(): Promise<void> {
+    const { error } = await supabaseClient().auth.signOut({ scope: "others" });
+    if (error) throw mapAuthError(error);
+  }
+
+  async getSession(): Promise<Session | null> {
+    const { data, error } = await supabaseClient().auth.getSession();
+    if (error || !data.session) return null;
+    return this.toSession(data.session);
+  }
+
+  onAuthStateChange(callback: (session: Session | null) => void): () => void {
+    const { data } = supabaseClient().auth.onAuthStateChange((_event, supabaseSession) => {
+      if (!supabaseSession) {
+        callback(null);
+        return;
+      }
+      void this.toSession(supabaseSession).then(callback);
+    });
+    return () => data.subscription.unsubscribe();
+  }
+
+  async restoreSession(session: Session): Promise<void> {
+    const { error } = await supabaseClient().auth.setSession({
+      access_token: session.accessToken,
+      refresh_token: session.refreshToken,
+    });
+    if (error) throw mapAuthError(error);
+  }
+}

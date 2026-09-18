@@ -26,6 +26,7 @@ export class MockUpdateService implements UpdateService {
       version_code: 10100,
       release_notes: "Faster obstacle detection and clearer voice alerts.",
       apk_size_bytes: 40265318,
+      apk_sha256: null,
       published_at: new Date().toISOString(),
     };
 

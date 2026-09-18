@@ -72,7 +72,8 @@ export interface EmergencyContactRepository {
   setContact(input: EmergencyContactRecord): Promise<EmergencyContactRecord>;
 }
 
-// Exactly the JSON shape of public.get_app_update_status (Phase 1).
+// Exactly the JSON shape of public.get_app_update_status (Phase 1, plus
+// apk_sha256 added in Phase 4's A2 — see docs/phase-4-report.md).
 export interface UpdateStatus {
   update_available: boolean;
   update_required: boolean;
@@ -81,6 +82,7 @@ export interface UpdateStatus {
     version_code: number;
     release_notes: string;
     apk_size_bytes: number;
+    apk_sha256: string | null;
     published_at: string;
   } | null;
 }

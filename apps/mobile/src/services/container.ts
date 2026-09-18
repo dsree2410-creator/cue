@@ -2,6 +2,7 @@
 // constructing implementations themselves, so swapping a mock for a real
 // backend (Phase 4) or a simulated capability for real hardware touches
 // this file only — every screen already only knows the contracts/ types.
+import { SERVICE_MODE } from "@/lib/env.ts";
 import {
   MockActivityService,
   MockAuthService,
@@ -11,6 +12,15 @@ import {
   MockSettingsRepository,
   MockUpdateService,
 } from "./mock/index.ts";
+import {
+  RealActivityService,
+  RealAuthService,
+  RealEmergencyContactRepository,
+  RealPlacesRepository,
+  RealProfileRepository,
+  RealSettingsRepository,
+  RealUpdateService,
+} from "./real/index.ts";
 import {
   SimulatedCurrencyRecognizer,
   SimulatedDetectionEngine,
@@ -32,15 +42,34 @@ import {
   SecureSessionStorage,
 } from "./device/index.ts";
 
+// Phase 4 (B1): SERVICE_MODE defaults to "real" and throws at import time
+// if "mock" is ever requested outside a dev build (lib/env.ts) — a release
+// build can never end up on the mock branch below. "mock" stays available
+// for local development/testing without a Supabase project, same posture
+// Phase 2 shipped with.
+const backend =
+  SERVICE_MODE === "mock"
+    ? {
+        auth: new MockAuthService(),
+        profile: new MockProfileRepository(),
+        settings: new MockSettingsRepository(),
+        places: new MockPlacesRepository(),
+        emergencyContact: new MockEmergencyContactRepository(),
+        update: new MockUpdateService(),
+        activity: new MockActivityService(),
+      }
+    : {
+        auth: new RealAuthService(),
+        profile: new RealProfileRepository(),
+        settings: new RealSettingsRepository(),
+        places: new RealPlacesRepository(),
+        emergencyContact: new RealEmergencyContactRepository(),
+        update: new RealUpdateService(),
+        activity: new RealActivityService(),
+      };
+
 export const services = {
-  // Mock backend (Section 1 — never real Supabase/R2 calls in Phase 2).
-  auth: new MockAuthService(),
-  profile: new MockProfileRepository(),
-  settings: new MockSettingsRepository(),
-  places: new MockPlacesRepository(),
-  emergencyContact: new MockEmergencyContactRepository(),
-  update: new MockUpdateService(),
-  activity: new MockActivityService(),
+  ...backend,
 
   // Real device capabilities.
   sessionStorage: new SecureSessionStorage(),
