@@ -65,6 +65,16 @@ describe("resendInviteAction", () => {
     const result = await resendInviteAction("not-a-real-invite");
     expect(result.error).toBeTruthy();
   });
+
+  it("propagates authorization failure for a non-super-admin (crafted request bypassing the hidden UI button)", async () => {
+    const team = await __mockBackend.listTeam();
+    const invite = team.open_invites[0];
+    await __mockBackend.signInWithPassword("dilan@cue.app", MOCK_PASSWORD);
+
+    const result = await resendInviteAction(invite.id);
+
+    expect(result.error).toMatch(/super admin/i);
+  });
 });
 
 describe("updateMemberAction", () => {
@@ -87,5 +97,15 @@ describe("updateMemberAction", () => {
     const result = await updateMemberAction(self.user_id, "suspend");
 
     expect(result.error).toBeTruthy();
+  });
+
+  it("propagates authorization failure for a non-super-admin (crafted request bypassing the hidden UI action)", async () => {
+    const team = await __mockBackend.listTeam();
+    const target = team.members.find((m) => m.email === "shani@cue.app")!;
+    await __mockBackend.signInWithPassword("dilan@cue.app", MOCK_PASSWORD);
+
+    const result = await updateMemberAction(target.user_id, "suspend");
+
+    expect(result.error).toMatch(/super admin/i);
   });
 });
