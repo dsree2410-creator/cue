@@ -15,6 +15,8 @@
   },
   "dependencies": {
     "@cue/shared": "workspace:*",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.116.0",
     "lucide-react": "0.428.0",
     "next": "16.3.5",
     "react": "19.2.8",

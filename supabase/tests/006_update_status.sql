@@ -2,7 +2,7 @@
 -- codes must always increase, so a "skipped mandatory intermediate release"
 -- has to be created BEFORE the current one, not after.
 begin;
-select plan(11);
+select plan(13);
 
 select tests.create_admin('upd-admin@example.com', 'Update Admin', 'admin') as admin_id \gset
 
@@ -51,6 +51,23 @@ select is(
   (public.get_app_update_status(50) -> 'update_required')::boolean,
   false,
   'installed below a non-mandatory current release: not required'
+);
+
+-- ── A2 (Phase 4): apk_sha256 is exposed in `latest`, null until published
+--    with a real hash, then echoed exactly once set ──────────────────────
+
+select is(
+  public.get_app_update_status(50) -> 'latest' -> 'apk_sha256',
+  'null'::jsonb,
+  'apk_sha256 is null when the release predates it (nullable column, never backfilled)'
+);
+
+update public.releases set apk_sha256 = repeat('a', 64) where version_code = 100;
+
+select is(
+  public.get_app_update_status(50) -> 'latest' ->> 'apk_sha256',
+  repeat('a', 64),
+  'apk_sha256 is echoed back once the release has one'
 );
 
 savepoint sp_mandatory_current;

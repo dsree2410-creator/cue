@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "apps/*"
+  - "supabase"
 
 # next.js (apps/web) build-time native deps that pnpm would otherwise
 # refuse to run install scripts for without approval.

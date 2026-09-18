@@ -35,7 +35,7 @@ export async function handler(req: Request): Promise<Response> {
 
     let query = service
       .from("releases")
-      .select("id, apk_object_key, apk_file_name, state, version_code")
+      .select("id, apk_object_key, apk_file_name, state, version_code, version_name")
       .eq("state", "published");
 
     if (version === "latest") {
@@ -75,9 +75,21 @@ export async function handler(req: Request): Promise<Response> {
 
     const downloadUrl = await presignDownload(data.apk_object_key, data.apk_file_name);
 
+    // Phase 4 (A3): the web app's real getDownloadUrl() needs to return
+    // version_name/version_code/apk_file_name alongside the redirect
+    // target so /android/[file]'s route (W18) can keep cross-checking a
+    // requested filename against the release it actually resolves to —
+    // additive, backward-compatible response headers rather than a body,
+    // since a caller following the redirect never sees them either way.
     return new Response(null, {
       status: 302,
-      headers: { Location: downloadUrl, ...publicCorsHeaders },
+      headers: {
+        Location: downloadUrl,
+        "X-Cue-Version-Name": data.version_name,
+        "X-Cue-Version-Code": String(data.version_code),
+        "X-Cue-Apk-File-Name": data.apk_file_name,
+        ...publicCorsHeaders,
+      },
     });
   } catch (err) {
     return errorResponse(err, publicCorsHeaders);
