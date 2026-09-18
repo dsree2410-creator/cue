@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
+import { SUPABASE_AUTH_COOKIE_BASE } from "@/lib/supabase/constants";
 import { middleware } from "../../middleware";
 
 function requestFor(path: string, cookie?: string): NextRequest {
-  const headers = cookie ? { cookie: `cue_admin_session=${cookie}` } : undefined;
+  const headers = cookie ? { cookie: `${SUPABASE_AUTH_COOKIE_BASE}=${cookie}` } : undefined;
   return new NextRequest(new Request(`http://localhost:3000${path}`, { headers }));
 }
 
@@ -20,8 +21,14 @@ describe("middleware (fast cookie-presence bounce, not the real gate)", () => {
     expect(res.headers.get("location")).toBeNull();
   });
 
+  it("passes through when only a chunked cookie (\"<base>.0\") is present", () => {
+    const headers = { cookie: `${SUPABASE_AUTH_COOKIE_BASE}.0=chunk-one` };
+    const res = middleware(new NextRequest(new Request("http://localhost:3000/super-admin/dashboard", { headers })));
+    expect(res.status).toBe(200);
+  });
+
   it("never redirects the public auth routes themselves", () => {
-    for (const path of ["/super-admin/login", "/super-admin/forgot-password", "/super-admin/reset-password", "/super-admin/accept-invite"]) {
+    for (const path of ["/super-admin/login", "/super-admin/forgot-password", "/super-admin/reset-password", "/super-admin/reset-password/confirm", "/super-admin/accept-invite"]) {
       const res = middleware(requestFor(path));
       expect(res.status).toBe(200);
     }

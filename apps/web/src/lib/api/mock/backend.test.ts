@@ -246,6 +246,57 @@ describe("createRelease / uploadReleaseApk / publishRelease", () => {
   });
 });
 
+describe("reissueUploadUrl / discardDraft (Phase 4, A2 draft recovery)", () => {
+  it("only the creating admin can re-issue their own draft's upload URL", async () => {
+    await signIn("amara@cue.app");
+    const { release } = await backend.createRelease({ versionName: "9.0.0", versionCode: 900, releaseNotes: "x", isMandatory: false, apkFileName: "cue-9.0.0-900.apk", apkSizeBytes: 1000 });
+
+    await signIn("dilan@cue.app");
+    await expect(backend.reissueUploadUrl(release.id, 2000)).rejects.toMatchObject({ code: "forbidden" });
+
+    await signIn("amara@cue.app");
+    const { uploadUrl } = await backend.reissueUploadUrl(release.id, 2000);
+    expect(uploadUrl).toContain(encodeURIComponent(release.apk_object_key));
+  });
+
+  it("cannot re-issue a URL for a release that isn't a draft", async () => {
+    await signIn("amara@cue.app");
+    const { rows } = await backend.listReleases();
+    const published = rows.find((r) => r.state === "published")!;
+    await expect(backend.reissueUploadUrl(published.id, 1000)).rejects.toMatchObject({ code: "invalid_state" });
+  });
+
+  it("a different admin cannot discard someone else's draft, but a super admin can", async () => {
+    await signIn("shani@cue.app"); // admin
+    const { release } = await backend.createRelease({ versionName: "9.1.0", versionCode: 901, releaseNotes: "x", isMandatory: false, apkFileName: "cue-9.1.0-901.apk", apkSizeBytes: 1000 });
+
+    await signIn("dilan@cue.app"); // a different admin
+    await expect(backend.discardDraft(release.id)).rejects.toMatchObject({ code: "forbidden" });
+
+    await signIn("amara@cue.app"); // super admin
+    await expect(backend.discardDraft(release.id)).resolves.toBeUndefined();
+
+    await expect(backend.reissueUploadUrl(release.id, 1000)).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("discarding frees the version_code for reuse", async () => {
+    await signIn("amara@cue.app");
+    const { release } = await backend.createRelease({ versionName: "9.2.0", versionCode: 902, releaseNotes: "x", isMandatory: false, apkFileName: "cue-9.2.0-902.apk", apkSizeBytes: 1000 });
+    await backend.discardDraft(release.id);
+
+    await expect(
+      backend.createRelease({ versionName: "9.2.1", versionCode: 902, releaseNotes: "retry", isMandatory: false, apkFileName: "cue-9.2.1-902.apk", apkSizeBytes: 1000 }),
+    ).resolves.toMatchObject({ release: { version_code: 902 } });
+  });
+
+  it("cannot discard a published release", async () => {
+    await signIn("amara@cue.app");
+    const { rows } = await backend.listReleases();
+    const published = rows.find((r) => r.state === "published")!;
+    await expect(backend.discardDraft(published.id)).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
 describe("setReleaseArchived", () => {
   it("is Super admin only", async () => {
     await signIn("shani@cue.app");

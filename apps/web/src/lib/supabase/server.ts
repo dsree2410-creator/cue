@@ -2,6 +2,9 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { SUPABASE_AUTH_COOKIE_BASE } from "./constants";
+
+export { SUPABASE_AUTH_COOKIE_BASE };
 
 /** The one Supabase project this app talks to — set once, never scattered
  * across call sites (Phase 4, A3). Both are safe to read from a public env
@@ -17,14 +20,6 @@ function env(name: string): string {
   }
   return v;
 }
-
-/** A fixed, explicit cookie name (rather than @supabase/ssr's default,
- * which derives a name from the project URL) so middleware.ts's fast,
- * non-authoritative bounce (Task 40/47) can check for its presence without
- * having to know or parse the project ref. @supabase/ssr splits a large
- * session across multiple cookies named "<base>.0", "<base>.1", ... when it
- * doesn't fit in one — middleware checks the prefix, not an exact name. */
-export const SUPABASE_AUTH_COOKIE_BASE = "sb-cue-admin-auth";
 
 /** Real Supabase Auth's own session cookie IS the session (Phase 4, A3) —
  * there is no longer a separate hand-rolled cookie to verify and no

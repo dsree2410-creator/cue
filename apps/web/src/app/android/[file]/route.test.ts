@@ -1,7 +1,26 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { GET } from "./route";
-import { __mockBackend } from "@/lib/api";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_PASSWORD } from "@/lib/api/mock/fixtures";
+
+// Phase 4 (A3): publicApi is the real Supabase-backed implementation now.
+// This route's own W18 cross-check logic is still best exercised against
+// a real, stateful backend rather than hand-crafted per-call mocks — so
+// this injects a fresh MockAdminBackend instance in place of the real one
+// for this file only, the same instance every `@/lib/api` import (this
+// test file's, and route.ts's own) resolves to.
+vi.mock("@/lib/api", async () => {
+  const { MockAdminBackend } = await import("@/lib/api/mock/backend");
+  const contracts = await import("@/lib/api/contracts");
+  const backend = new MockAdminBackend();
+  return { adminApi: backend, authApi: backend, publicApi: backend, __mockBackend: backend, ...contracts };
+});
+
+const { GET } = await import("./route");
+// The real index.ts's type signature has no __mockBackend export (that
+// would defeat the point of it being unreachable in production) — this
+// file's own vi.mock above adds it back at runtime only, hence the cast.
+const { __mockBackend } = (await import("@/lib/api")) as unknown as {
+  __mockBackend: import("@/lib/api/mock/backend").MockAdminBackend;
+};
 
 beforeEach(() => {
   __mockBackend.__reset();

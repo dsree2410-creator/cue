@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { formatDate, formatRelativeDay } from "@cue/shared";
 import { ApiError, adminApi, authApi } from "@/lib/api";
-import { getSessionUserId } from "@/lib/session";
 import { toCsv } from "@/lib/csv";
 
 const CSV_HEADERS = ["Name", "Email", "App version", "Joined", "Last active"];
@@ -14,12 +13,11 @@ const CSV_HEADERS = ["Name", "Email", "App version", "Joined", "Last active"];
  * Server Actions don't hand back a raw HTTP response reason. Route
  * handlers don't render through their segment's layout.tsx the way pages
  * do, so this can't rely on (portal)/layout.tsx's requirePortalSession()
- * gate — it re-does that same cookie verification inline instead. */
+ * gate — it re-does that same session verification inline instead
+ * (Phase 4, A3: authApi.getUser() reads real Supabase's own session
+ * cookie directly, the same call requirePortalSession() itself makes). */
 export async function GET(): Promise<NextResponse> {
-  const userId = await getSessionUserId();
-  if (!userId) return new NextResponse(null, { status: 401 });
-
-  const identity = await authApi.restoreSession(userId);
+  const identity = await authApi.getUser();
   if (!identity) return new NextResponse(null, { status: 401 });
 
   let rows;

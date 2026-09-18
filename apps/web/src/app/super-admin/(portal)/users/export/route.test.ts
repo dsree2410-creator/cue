@@ -1,42 +1,51 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { __mockBackend } from "@/lib/api";
-import { MOCK_PASSWORD } from "@/lib/api/mock/fixtures";
+import { ApiError } from "@/lib/api/contracts";
+import type { AppUserRow } from "@/lib/api/contracts";
 
-const cookieStore = new Map<string, string>();
+// Phase 4 (A3): adminApi/authApi are the real Supabase-backed
+// implementation now, so this route's own crafted-request tests mock them
+// at the module boundary — see (auth)/actions.test.ts's own comment for
+// why. What's under test here is the route's own inline session check
+// (Route Handlers don't inherit (portal)/layout.tsx's gate) and its
+// status-code/CSV-shape behavior, not adminApi's internals.
+const authApiMock = { getUser: vi.fn() };
+const adminApiMock = { exportAppUsers: vi.fn() };
 
-vi.mock("next/headers", () => ({
-  cookies: async () => ({
-    set: (name: string, value: string) => cookieStore.set(name, value),
-    get: (name: string) => (cookieStore.has(name) ? { name, value: cookieStore.get(name)! } : undefined),
-    delete: (name: string) => cookieStore.delete(name),
-  }),
+vi.mock("@/lib/api", () => ({
+  authApi: authApiMock,
+  adminApi: adminApiMock,
+  ApiError,
 }));
 
 const { GET } = await import("./route");
-const { createSessionCookie } = await import("@/lib/session");
+
+const EXPORT_ROWS: AppUserRow[] = [
+  { user_id: "u-1", full_name: "Tharindu Jayasuriya", email: "tharindu.j@gmail.com", last_app_version_name: "2.4.0", joined_at: "2026-08-01T00:00:00Z", last_active_at: "2026-09-01T00:00:00Z" },
+];
 
 beforeEach(() => {
-  __mockBackend.__reset();
-  cookieStore.clear();
+  vi.clearAllMocks();
 });
 
 describe("GET /super-admin/users/export", () => {
-  it("401s with no session cookie at all", async () => {
+  it("401s with no session at all", async () => {
+    authApiMock.getUser.mockResolvedValueOnce(null);
     const res = await GET();
     expect(res.status).toBe(401);
+    expect(adminApiMock.exportAppUsers).not.toHaveBeenCalled();
   });
 
-  it("403s for a signed-in admin who isn't a super admin", async () => {
-    const identity = await __mockBackend.signInWithPassword("dilan@cue.app", MOCK_PASSWORD); // admin, not super_admin
-    await createSessionCookie(identity.userId, false);
+  it("403s for a signed-in admin who isn't a super admin (adminApi enforces it)", async () => {
+    authApiMock.getUser.mockResolvedValueOnce({ userId: "u-dilan", email: "dilan@cue.app" });
+    adminApiMock.exportAppUsers.mockRejectedValueOnce(new ApiError(403, "forbidden", "A super admin session is required."));
 
     const res = await GET();
     expect(res.status).toBe(403);
   });
 
   it("returns a downloadable CSV for a super admin, with the expected headers", async () => {
-    const identity = await __mockBackend.signInWithPassword("amara@cue.app", MOCK_PASSWORD);
-    await createSessionCookie(identity.userId, false);
+    authApiMock.getUser.mockResolvedValueOnce({ userId: "u-amara", email: "amara@cue.app" });
+    adminApiMock.exportAppUsers.mockResolvedValueOnce(EXPORT_ROWS);
 
     const res = await GET();
 
@@ -48,14 +57,5 @@ describe("GET /super-admin/users/export", () => {
     const body = await res.text();
     expect(body.split("\r\n")[0]).toBe("Name,Email,App version,Joined,Last active");
     expect(body).toContain("Tharindu Jayasuriya");
-  });
-
-  it("writes an audit row for the export (W16)", async () => {
-    const identity = await __mockBackend.signInWithPassword("amara@cue.app", MOCK_PASSWORD);
-    await createSessionCookie(identity.userId, false);
-
-    await GET();
-
-    expect(__mockBackend.__getAuditLog().some((entry) => entry.action === "users.exported")).toBe(true);
   });
 });

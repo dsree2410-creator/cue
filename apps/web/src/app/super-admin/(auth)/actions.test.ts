@@ -1,22 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { __mockBackend } from "@/lib/api";
-import { MOCK_PASSWORD } from "@/lib/api/mock/fixtures";
+import { ApiError } from "@/lib/api/contracts";
 
-const cookieStore = new Map<string, { value: string; options: unknown }>();
+// Phase 4 (A3): authApi is now the real Supabase-backed implementation
+// (network + a live project), so these Server Action tests mock it at the
+// module boundary instead — the same pattern every OTHER Server Action's
+// own test file already uses for the layer below it. What's under test
+// here is signInAction/forgotPasswordAction/etc.'s OWN logic: validation,
+// error mapping, redirect targets — never authApi's internal behavior,
+// which SupabaseAdminBackend and the real local Supabase stack cover.
+const authApiMock = {
+  signInWithPassword: vi.fn(),
+  signOut: vi.fn(),
+  getUser: vi.fn(),
+  resetPasswordForEmail: vi.fn(),
+  updatePasswordWithRecoveryToken: vi.fn(),
+  acceptInvite: vi.fn(),
+  restoreSession: vi.fn(),
+};
+
+vi.mock("@/lib/api", () => ({
+  authApi: authApiMock,
+  ApiError,
+}));
+
 const redirectSpy = vi.fn((path: string) => {
   throw new Error(`REDIRECT:${path}`);
 });
 
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => redirectSpy(path),
-}));
-
-vi.mock("next/headers", () => ({
-  cookies: async () => ({
-    set: (name: string, value: string, options?: unknown) => cookieStore.set(name, { value, options }),
-    get: (name: string) => (cookieStore.has(name) ? { name, value: cookieStore.get(name)!.value } : undefined),
-    delete: (name: string) => cookieStore.delete(name),
-  }),
 }));
 
 const { signInAction, forgotPasswordAction, resetPasswordAction, acceptInviteAction, signOutAction } = await import("./actions");
@@ -28,116 +40,108 @@ function formData(fields: Record<string, string>): FormData {
 }
 
 beforeEach(() => {
-  __mockBackend.__reset();
-  cookieStore.clear();
-  redirectSpy.mockClear();
+  vi.clearAllMocks();
 });
 
 describe("signInAction", () => {
-  it("returns a field error for an invalid email, without touching the backend", async () => {
+  it("returns a field error for an invalid email, without calling authApi", async () => {
     const state = await signInAction({}, formData({ email: "not-an-email", password: "x" }));
     expect(state.error).toBeTruthy();
-    expect(cookieStore.size).toBe(0);
+    expect(authApiMock.signInWithPassword).not.toHaveBeenCalled();
   });
 
-  it("returns the backend's error for a wrong password, without setting a cookie", async () => {
+  it("returns the backend's error for a wrong password", async () => {
+    authApiMock.signInWithPassword.mockRejectedValueOnce(new ApiError(401, "invalid_credentials", "Incorrect email or password."));
     const state = await signInAction({}, formData({ email: "amara@cue.app", password: "wrong" }));
     expect(state.error).toBe("Incorrect email or password.");
-    expect(cookieStore.size).toBe(0);
   });
 
-  it("sets a session cookie and redirects to the default page on success", async () => {
-    await expect(signInAction({}, formData({ email: "amara@cue.app", password: MOCK_PASSWORD }))).rejects.toThrow("REDIRECT:/super-admin/dashboard");
-    expect(cookieStore.has("cue_admin_session")).toBe(true);
-    expect(cookieStore.get("cue_admin_session")!.options).not.toMatchObject({ maxAge: expect.anything() });
+  it("signs in with persistent=false by default and redirects to the default page", async () => {
+    authApiMock.signInWithPassword.mockResolvedValueOnce({ userId: "u-1", email: "amara@cue.app" });
+    await expect(signInAction({}, formData({ email: "amara@cue.app", password: "Password1" }))).rejects.toThrow("REDIRECT:/super-admin/dashboard");
+    expect(authApiMock.signInWithPassword).toHaveBeenCalledWith("amara@cue.app", "Password1", false);
   });
 
-  it("sets a persistent cookie when 'remember' is checked", async () => {
-    await expect(signInAction({}, formData({ email: "amara@cue.app", password: MOCK_PASSWORD, remember: "on" }))).rejects.toThrow("REDIRECT:");
-    expect(cookieStore.get("cue_admin_session")!.options).toMatchObject({ maxAge: expect.any(Number) });
+  it("passes persistent=true when 'remember' is checked", async () => {
+    authApiMock.signInWithPassword.mockResolvedValueOnce({ userId: "u-1", email: "amara@cue.app" });
+    await expect(signInAction({}, formData({ email: "amara@cue.app", password: "Password1", remember: "on" }))).rejects.toThrow("REDIRECT:");
+    expect(authApiMock.signInWithPassword).toHaveBeenCalledWith("amara@cue.app", "Password1", true);
   });
 
   it("redirects to a safe 'next' path when provided", async () => {
+    authApiMock.signInWithPassword.mockResolvedValueOnce({ userId: "u-1", email: "amara@cue.app" });
     await expect(
-      signInAction({}, formData({ email: "amara@cue.app", password: MOCK_PASSWORD, next: "/super-admin/admins" })),
+      signInAction({}, formData({ email: "amara@cue.app", password: "Password1", next: "/super-admin/admins" })),
     ).rejects.toThrow("REDIRECT:/super-admin/admins");
   });
 
   it("ignores an unsafe 'next' path (open-redirect guard) and falls back to the default", async () => {
+    authApiMock.signInWithPassword.mockResolvedValueOnce({ userId: "u-1", email: "amara@cue.app" });
     await expect(
-      signInAction({}, formData({ email: "amara@cue.app", password: MOCK_PASSWORD, next: "https://evil.example" })),
+      signInAction({}, formData({ email: "amara@cue.app", password: "Password1", next: "https://evil.example" })),
     ).rejects.toThrow("REDIRECT:/super-admin/dashboard");
   });
 });
 
 describe("forgotPasswordAction", () => {
   it("reports sent:true for a real email", async () => {
+    authApiMock.resetPasswordForEmail.mockResolvedValueOnce(undefined);
     const state = await forgotPasswordAction({ sent: false }, formData({ email: "amara@cue.app" }));
     expect(state).toEqual({ sent: true });
   });
 
   it("reports sent:true for a non-existent email too (never reveals which)", async () => {
+    authApiMock.resetPasswordForEmail.mockResolvedValueOnce(undefined);
     const state = await forgotPasswordAction({ sent: false }, formData({ email: "nobody@cue.app" }));
     expect(state).toEqual({ sent: true });
   });
 
-  it("returns a field error for an invalid email", async () => {
+  it("returns a field error for an invalid email, without calling authApi", async () => {
     const state = await forgotPasswordAction({ sent: false }, formData({ email: "not-an-email" }));
     expect(state.sent).toBe(false);
     expect(state.error).toBeTruthy();
+    expect(authApiMock.resetPasswordForEmail).not.toHaveBeenCalled();
   });
 });
 
 describe("resetPasswordAction", () => {
-  it("errors when the token is missing", async () => {
-    const state = await resetPasswordAction({}, formData({ token: "", password: "password1" }));
+  it("errors for a password that doesn't meet the strength rule, without calling authApi", async () => {
+    const state = await resetPasswordAction({}, formData({ password: "short" }));
     expect(state.error).toBeTruthy();
+    expect(authApiMock.updatePasswordWithRecoveryToken).not.toHaveBeenCalled();
   });
 
-  it("errors for a password that doesn't meet the strength rule", async () => {
-    const state = await resetPasswordAction({}, formData({ token: "any-token", password: "short" }));
-    expect(state.error).toBeTruthy();
+  it("returns the backend's error for an invalid/expired recovery session", async () => {
+    authApiMock.updatePasswordWithRecoveryToken.mockRejectedValueOnce(new ApiError(400, "invalid_token", "This reset link is invalid or has expired."));
+    const state = await resetPasswordAction({}, formData({ password: "Password1" }));
+    expect(state.error).toBe("This reset link is invalid or has expired.");
   });
 
   it("redirects to login with a success flag on a valid submission", async () => {
-    await expect(resetPasswordAction({}, formData({ token: "any-token", password: "password1" }))).rejects.toThrow(
-      "REDIRECT:/super-admin/login?reset=success",
-    );
+    authApiMock.updatePasswordWithRecoveryToken.mockResolvedValueOnce(undefined);
+    await expect(resetPasswordAction({}, formData({ password: "Password1" }))).rejects.toThrow("REDIRECT:/super-admin/login?reset=success");
   });
 });
 
 describe("acceptInviteAction", () => {
-  it("errors for an unknown token", async () => {
-    const state = await acceptInviteAction({}, formData({ token: "x".repeat(40), password: "password1" }));
+  it("errors for an unknown/invalid token", async () => {
+    authApiMock.acceptInvite.mockRejectedValueOnce(new ApiError(400, "invalid_invite", "This invite link is invalid or has expired."));
+    const state = await acceptInviteAction({}, formData({ token: "x".repeat(40), password: "Password1" }));
     expect(state.error).toBeTruthy();
   });
 
-  it("activates the seeded invite and redirects to login with a success flag", async () => {
-    const token = __mockBackend.__getInviteToken("invite-nadia");
-    expect(token).toBeTruthy();
-
-    await expect(acceptInviteAction({}, formData({ token: token!, password: "password1" }))).rejects.toThrow(
+  it("redirects to login with a success flag on a valid submission", async () => {
+    authApiMock.acceptInvite.mockResolvedValueOnce(undefined);
+    await expect(acceptInviteAction({}, formData({ token: "x".repeat(40), password: "Password1" }))).rejects.toThrow(
       "REDIRECT:/super-admin/login?invite=accepted",
     );
-
-    // The account now exists and can sign in (the mock shares one dev
-    // password across every seeded + newly-created account — see
-    // MOCK_PASSWORD's own comment; it never stores the password chosen
-    // here, since real password storage/verification is GoTrue's job and
-    // out of scope per W1).
-    const identity = await __mockBackend.signInWithPassword("nadia@cue.app", MOCK_PASSWORD);
-    expect(identity.email).toBe("nadia@cue.app");
   });
 });
 
 describe("signOutAction", () => {
-  it("clears the session and redirects to login", async () => {
-    await __mockBackend.signInWithPassword("amara@cue.app", MOCK_PASSWORD);
-    cookieStore.set("cue_admin_session", { value: "amara.sig", options: {} });
-
+  it("signs out and redirects to login", async () => {
+    authApiMock.signOut.mockResolvedValueOnce(undefined);
     await expect(signOutAction()).rejects.toThrow("REDIRECT:/super-admin/login");
-
-    expect(cookieStore.has("cue_admin_session")).toBe(false);
-    expect(await __mockBackend.getUser()).toBeNull();
+    expect(authApiMock.signOut).toHaveBeenCalledOnce();
   });
 });

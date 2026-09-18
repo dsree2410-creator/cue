@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { __mockBackend } from "@/lib/api";
 import { MOCK_PASSWORD } from "@/lib/api/mock/fixtures";
 
 const revalidatePathSpy = vi.fn();
@@ -8,7 +7,22 @@ vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => revalidatePathSpy(path),
 }));
 
+// Phase 4 (A3): adminApi is the real Supabase-backed implementation now —
+// this file's whole point is exercising real authorization/business-rule
+// outcomes (already-open invites, non-super-admin rejection, ...), which a
+// real, stateful backend is a better fit for than hand-crafted per-call
+// mocks. Injects a fresh MockAdminBackend in its place for this file only.
+vi.mock("@/lib/api", async () => {
+  const { MockAdminBackend } = await import("@/lib/api/mock/backend");
+  const contracts = await import("@/lib/api/contracts");
+  const backend = new MockAdminBackend();
+  return { adminApi: backend, authApi: backend, publicApi: backend, __mockBackend: backend, ...contracts };
+});
+
 const { createInviteAction, resendInviteAction, updateMemberAction } = await import("./actions");
+const { __mockBackend } = (await import("@/lib/api")) as unknown as {
+  __mockBackend: import("@/lib/api/mock/backend").MockAdminBackend;
+};
 
 function inviteFormData(fields: Record<string, string>): FormData {
   const fd = new FormData();

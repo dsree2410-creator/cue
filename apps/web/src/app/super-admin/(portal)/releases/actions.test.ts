@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { __mockBackend } from "@/lib/api";
 import { MOCK_PASSWORD } from "@/lib/api/mock/fixtures";
 
 const revalidatePathSpy = vi.fn();
@@ -8,7 +7,20 @@ vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => revalidatePathSpy(path),
 }));
 
+// Phase 4 (A3): adminApi is the real Supabase-backed implementation now —
+// see admins/actions.test.ts's own comment for why this file injects a
+// fresh MockAdminBackend in its place rather than mocking each call.
+vi.mock("@/lib/api", async () => {
+  const { MockAdminBackend } = await import("@/lib/api/mock/backend");
+  const contracts = await import("@/lib/api/contracts");
+  const backend = new MockAdminBackend();
+  return { adminApi: backend, authApi: backend, publicApi: backend, __mockBackend: backend, ...contracts };
+});
+
 const { setReleaseArchivedAction, createAndPublishReleaseAction } = await import("./actions");
+const { __mockBackend } = (await import("@/lib/api")) as unknown as {
+  __mockBackend: import("@/lib/api/mock/backend").MockAdminBackend;
+};
 
 function releaseFormData(fields: Record<string, string>, file?: File): FormData {
   const fd = new FormData();

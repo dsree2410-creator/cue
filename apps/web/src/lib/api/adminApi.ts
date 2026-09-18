@@ -37,10 +37,22 @@ export interface AdminApi {
   createRelease(input: CreateReleaseInput): Promise<CreateReleaseResult>;
   /** The direct-to-storage upload step (real backend: signed PUT to R2).
    * Takes a progress callback since this is the one step slow enough to
-   * need one (Section 7.4). */
+   * need one (Section 7.4). Phase 4 (A4): the real UI calls this from the
+   * BROWSER directly (uploadApkDirectly, not through this server-only
+   * interface) — kept here so a server-side caller still has a working,
+   * interface-complete option, without XHR-grade progress (see
+   * SupabaseAdminBackend's own comment on this method). */
   uploadReleaseApk(uploadUrl: string, file: Blob, onProgress?: (sentBytes: number, totalBytes: number) => void, signal?: AbortSignal): Promise<void>;
   publishRelease(releaseId: string): Promise<ReleaseRecord>;
   setReleaseArchived(releaseId: string, archived: boolean): Promise<ReleaseRecord>;
+  /** Phase 4 (A2) — re-issues a fresh presigned upload URL for a still-draft
+   * release whose upload previously failed, without burning its
+   * version_code. Only the admin who created the draft may call this. */
+  reissueUploadUrl(releaseId: string, apkSizeBytes: number): Promise<{ release: Pick<ReleaseRecord, "id" | "apk_object_key">; uploadUrl: string }>;
+  /** Phase 4 (A2) — discards a still-draft release outright, freeing its
+   * version_code for reuse. The creating admin or any super admin may call
+   * this; any other release state is rejected. */
+  discardDraft(releaseId: string): Promise<void>;
 
   createInvite(input: InviteInput): Promise<InviteRecord>;
   resendInvite(inviteId: string): Promise<void>;

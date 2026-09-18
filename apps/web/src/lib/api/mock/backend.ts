@@ -125,7 +125,7 @@ export class MockAdminBackend implements AdminApi, AuthApi, PublicApi {
 
   // ── auth (mirrors Supabase Auth itself — no admin_members knowledge) ──
 
-  async signInWithPassword(email: string, password: string): Promise<AuthIdentity> {
+  async signInWithPassword(email: string, password: string, _persistent = true): Promise<AuthIdentity> {
     const normalized = email.trim().toLowerCase();
     const admin = this.admins.find((a) => a.email.toLowerCase() === normalized);
     const appUser = this.appUsers.find((u) => u.email.toLowerCase() === normalized);
@@ -488,6 +488,47 @@ export class MockAdminBackend implements AdminApi, AuthApi, PublicApi {
       onProgress?.(Math.round((total * i) / chunks), total);
     }
     this.uploadedObjectKeys.add(objectKey);
+  }
+
+  // ── admin_release_reissue_upload (Phase 4, A2) ──────────────────────────
+
+  async reissueUploadUrl(releaseId: string, apkSizeBytes: number): Promise<{ release: Pick<ReleaseRecord, "id" | "apk_object_key">; uploadUrl: string }> {
+    const admin = this.requireActiveAdmin();
+    const release = this.releases.find((r) => r.id === releaseId);
+    if (!release) throw new ApiError(404, "not_found", "Release not found.");
+    if (release.state !== "draft") {
+      throw new ApiError(409, "invalid_state", "This release is not a draft.");
+    }
+    if (!release.apkObjectKey) {
+      throw new ApiError(409, "invalid_state", "This release has no upload object key.");
+    }
+    if (release.createdBy !== admin.userId) {
+      throw new ApiError(403, "forbidden", "Only the admin who created this draft can re-issue its upload URL.");
+    }
+
+    void apkSizeBytes; // the mock's uploadReleaseApk never checks a declared size against the real one
+    return {
+      release: { id: release.id, apk_object_key: release.apkObjectKey },
+      uploadUrl: `mock://r2-upload/${encodeURIComponent(release.apkObjectKey)}`,
+    };
+  }
+
+  // ── admin_release_discard_draft (Phase 4, A2) ───────────────────────────
+
+  async discardDraft(releaseId: string): Promise<void> {
+    const admin = this.requireActiveAdmin();
+    const index = this.releases.findIndex((r) => r.id === releaseId);
+    if (index === -1) throw new ApiError(404, "not_found", `release ${releaseId} does not exist`);
+    const release = this.releases[index];
+    if (release.state !== "draft") {
+      throw new ApiError(404, "not_found", `release ${releaseId} is not a draft (already published or archived)`);
+    }
+    if (release.createdBy !== admin.userId && admin.role !== "super_admin") {
+      throw new ApiError(403, "forbidden", "only the admin who created this draft, or a super admin, may discard it");
+    }
+
+    this.releases.splice(index, 1);
+    this.writeAudit(admin.userId, "release.discarded", "release", releaseId, { version_name: release.versionName, version_code: release.versionCode });
   }
 
   // ── admin_release_publish / admin-release-publish ───────────────────────

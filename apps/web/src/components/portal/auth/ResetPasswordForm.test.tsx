@@ -14,7 +14,7 @@ describe("ResetPasswordForm", () => {
     resetPasswordActionMock.mockResolvedValue({});
     const user = userEvent.setup();
     const { ResetPasswordForm } = await import("./ResetPasswordForm");
-    render(<ResetPasswordForm token="abc123" />);
+    render(<ResetPasswordForm />);
 
     await user.type(screen.getByLabelText("New password", { exact: true }), "password1");
     await user.type(screen.getByLabelText("Confirm new password"), "password2");
@@ -24,17 +24,17 @@ describe("ResetPasswordForm", () => {
     expect(resetPasswordActionMock).not.toHaveBeenCalled();
   });
 
-  it("submits when the passwords match, including the token as a hidden field", async () => {
+  it("submits when the passwords match (Phase 4: no token field — the current session IS the proof)", async () => {
     resetPasswordActionMock.mockResolvedValue({});
     const user = userEvent.setup();
     const { ResetPasswordForm } = await import("./ResetPasswordForm");
-    const { container } = render(<ResetPasswordForm token="abc123" />);
+    const { container } = render(<ResetPasswordForm />);
 
     await user.type(screen.getByLabelText("New password", { exact: true }), "password1");
     await user.type(screen.getByLabelText("Confirm new password"), "password1");
     await user.click(screen.getByRole("button", { name: "Save password" }));
 
     expect(resetPasswordActionMock).toHaveBeenCalled();
-    expect(container.querySelector('input[name="token"]')).toHaveValue("abc123");
+    expect(container.querySelector('input[name="token"]')).not.toBeInTheDocument();
   });
 });

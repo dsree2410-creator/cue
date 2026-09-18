@@ -11,7 +11,15 @@ export interface AuthIdentity {
 }
 
 export interface AuthApi {
-  signInWithPassword(email: string, password: string): Promise<AuthIdentity>;
+  /** `persistent` (W14, "keep me signed in") decides whether the SESSION
+   * ITSELF should survive a browser restart, not just whether a cookie is
+   * written afterward — a real backend's session cookies are set as a side
+   * effect of this call, so the choice has to be made before/during it
+   * (see SupabaseAdminBackend). Defaults to true; the mock ignores it
+   * entirely (Phase 3's design put persistence in the Server Action's own
+   * cookie write, after this call returned, which is no longer where a
+   * real session's cookies get set). */
+  signInWithPassword(email: string, password: string, persistent?: boolean): Promise<AuthIdentity>;
   signOut(): Promise<void>;
   /** Null when nobody is signed in. */
   getUser(): Promise<AuthIdentity | null>;
@@ -21,13 +29,14 @@ export interface AuthApi {
   resetPasswordForEmail(email: string): Promise<void>;
   updatePasswordWithRecoveryToken(recoveryToken: string, newPassword: string): Promise<void>;
   acceptInvite(token: string, password: string): Promise<void>;
-  /** Re-establishes the session for a userId this request's own
-   * server-verified session cookie named (src/lib/session.ts) — analogous
-   * to what a real @supabase/ssr server client does when it verifies a
-   * request's JWT and returns the identity it names. Never a password
-   * bypass: the caller only ever passes a userId that cookie's own HMAC
-   * signature already proved came from a prior real signInWithPassword /
-   * acceptInvite / updatePasswordWithRecoveryToken call. Null if that
-   * userId no longer names a real account. */
+  /** Phase 3's mock ran this on a userId its own hand-rolled, HMAC-signed
+   * cookie (src/lib/session.ts, removed in Phase 4) proved came from a
+   * prior real signInWithPassword/acceptInvite/updatePasswordWithRecoveryToken
+   * call — a stand-in for what a real @supabase/ssr server client does
+   * automatically by verifying the request's own JWT cookie. The real
+   * backend (SupabaseAdminBackend) no longer needs that bridge — its
+   * session cookie IS the session — so this implements it defensively
+   * instead: confirms the current request's own session really does
+   * belong to the given userId. Null if it doesn't, or nobody's signed in. */
   restoreSession(userId: string): Promise<AuthIdentity | null>;
 }

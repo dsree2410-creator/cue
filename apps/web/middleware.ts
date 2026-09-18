@@ -1,11 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
-
-const SESSION_COOKIE = "cue_admin_session";
+import { SUPABASE_AUTH_COOKIE_BASE } from "@/lib/supabase/constants";
 
 const PUBLIC_AUTH_PATHS = new Set([
   "/super-admin/login",
   "/super-admin/forgot-password",
   "/super-admin/reset-password",
+  // Real Supabase's password-recovery link lands here with no session
+  // cookie yet at all (Phase 4, A3) — establishing one is this route's
+  // entire job (see its own comment), so it can't sit behind the same
+  // cookie-presence bounce every other portal path does.
+  "/super-admin/reset-password/confirm",
   "/super-admin/accept-invite",
 ]);
 
@@ -65,23 +69,29 @@ function applySecurityHeaders(response: NextResponse, csp: string): NextResponse
  *    not just the portal.
  * 2. A fast, cookie-presence-only bounce for `/super-admin` visitors who
  *    plainly never signed in — not the authorization gate itself (never
- *    middleware-only, per the master prompt). It never inspects the
- *    cookie's signature or looks up the account; a present-but-invalid/
- *    stale cookie sails through here and is caught for real by
- *    requirePortalSession() in (portal)/layout.tsx, which is
- *    authoritative. This only saves that layout (and the mock backend
- *    calls it makes) a render for the common "definitely not logged in"
- *    case, and lets it preserve the originally requested path as `next=`
- *    for a same-request redirect it can't compute on its own (Server
- *    Components have no direct access to the request pathname without
- *    this). */
+ *    middleware-only, per the master prompt). It never verifies the
+ *    session (that would mean a network round trip on every request,
+ *    exactly what the two-layer design avoids) or looks up the account; a
+ *    present-but-invalid/expired session sails through here and is caught
+ *    for real by requirePortalSession() in (portal)/layout.tsx, which is
+ *    authoritative. This only saves that layout a render for the common
+ *    "definitely not logged in" case, and lets it preserve the originally
+ *    requested path as `next=` for a same-request redirect it can't
+ *    compute on its own (Server Components have no direct access to the
+ *    request pathname without this).
+ *
+ *    Phase 4 (A3): checks for real Supabase's own session cookie by name
+ *    prefix (@supabase/ssr splits a large session across "<base>.0",
+ *    "<base>.1", ... cookies — see server.ts), not a custom cookie this
+ *    app manages itself anymore. */
 export function middleware(request: NextRequest): NextResponse {
   const csp = buildCsp();
 
   const { pathname } = request.nextUrl;
   const isPortalPath = pathname === "/super-admin" || pathname.startsWith("/super-admin/");
+  const hasSupabaseSessionCookie = request.cookies.getAll().some((c) => c.name.startsWith(SUPABASE_AUTH_COOKIE_BASE));
 
-  if (isPortalPath && !PUBLIC_AUTH_PATHS.has(pathname) && !request.cookies.has(SESSION_COOKIE)) {
+  if (isPortalPath && !PUBLIC_AUTH_PATHS.has(pathname) && !hasSupabaseSessionCookie) {
     const loginUrl = new URL("/super-admin/login", request.url);
     loginUrl.searchParams.set("next", pathname);
     return applySecurityHeaders(NextResponse.redirect(loginUrl), csp);

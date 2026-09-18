@@ -10,8 +10,11 @@ import styles from "./AuthForm.module.css";
 const INITIAL_STATE: ResetPasswordState = {};
 
 /** No design counterpart exists for this screen (W20/D5) — built in the
- * login card's own style rather than inventing new visual language. */
-export function ResetPasswordForm({ token }: { token: string }) {
+ * login card's own style rather than inventing new visual language. Phase
+ * 4 (A3): no token field anymore — the page that renders this already
+ * proved a valid recovery session exists (see reset-password/page.tsx),
+ * and resetPasswordAction acts on that session's own cookies. */
+export function ResetPasswordForm() {
   const [state, formAction, pending] = useActionState(resetPasswordAction, INITIAL_STATE);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -32,8 +35,6 @@ export function ResetPasswordForm({ token }: { token: string }) {
         <h1 className={styles.title}>Choose a new password</h1>
         <p className={styles.subtitle}>Set a new password for your Cue admin account.</p>
       </div>
-
-      <input type="hidden" name="token" value={token} />
 
       <Input
         label="New password"
