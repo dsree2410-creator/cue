@@ -16,7 +16,18 @@ export async function sendEmail({ to, subject, html }: SendEmailArgs): Promise<v
     // that have not configured Resend yet; the caller decides whether that
     // is acceptable (invite creation still succeeds; the admin can Resend
     // once secrets are configured).
-    console.warn("RESEND_API_KEY/RESEND_FROM_ADDRESS not set — skipping email send:", subject, "->", to);
+    //
+    // Phase 4 (local-first development, docs/local-setup.md): this is the
+    // ONLY place a locally-running `supabase start` stack surfaces a real
+    // recovery code or invite link at all when no Resend key is
+    // configured — `[auth.hook.send_email]` in supabase/config.toml routes
+    // every GoTrue auth email through this function instead of the local
+    // Inbucket mail catcher, so without this the operator would have no
+    // way to complete a password-reset or invite-acceptance flow locally
+    // short of reading the database directly. Still never sent anywhere,
+    // never logged with more than what a server operator watching this
+    // process's own stdout already has full access to.
+    console.warn(`RESEND_API_KEY/RESEND_FROM_ADDRESS not set — skipping email send: "${subject}" -> ${to}\n${html}`);
     return;
   }
 

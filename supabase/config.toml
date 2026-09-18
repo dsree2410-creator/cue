@@ -9,7 +9,20 @@ max_rows = 1000
 
 [db]
 port = 54322
-major_version = 16
+# Phase 4 (docs/local-setup.md): bumped from 16 to 17. Phase 1 pinned 16
+# against the CLI version available when this was written; the CLI this
+# sandbox has (2.117.0) refuses to start at all against major_version = 16
+# ("Invalid db.major_version: 16") — its default project template only
+# offers 17 now. All of Phase 1's migrations and the pgTAP suite were
+# re-verified against a real Postgres 16 in this same session (see
+# docs/phase-4-report.md) and use no version-specific syntax, so this is
+# expected to apply cleanly to 17 too — genuinely confirming that still
+# needs `supabase start` against a real Docker daemon (this sandbox's
+# Docker Hub access is itself policy-blocked; see docs/local-setup.md).
+# If your own installed CLI is older and still expects 16, change this
+# back — check with `supabase --version` and `supabase init --force` in a
+# scratch directory to see what your version's own template defaults to.
+major_version = 17
 
 [db.pooler]
 enabled = false
@@ -18,7 +31,11 @@ enabled = false
 enabled = true
 port = 54323
 
-[inbucket]
+# Renamed from the deprecated [inbucket] section name (same local mail
+# catcher — the CLI just warns about the old name, it still works either
+# way). See docs/local-setup.md for how this fits into the email flow
+# alongside supabase/functions/_shared/email.ts's own local-dev fallback.
+[local_smtp]
 enabled = true
 port = 54324
 
@@ -63,6 +80,13 @@ verify = 30
 [auth.hook.send_email]
 enabled = true
 uri = "http://127.0.0.1:54321/functions/v1/send-email"
+# Phase 4 (docs/local-setup.md): this CLI version (2.117.0) requires the
+# hook's signing secret to be declared here too, not just known to the
+# Edge Function via SEND_EMAIL_HOOK_SECRET — so GoTrue itself knows what to
+# sign its webhook calls with. Reads from the same env var name
+# (supabase/.env.example / supabase/functions/.env), so setting it once
+# covers both sides.
+secrets = "env(SEND_EMAIL_HOOK_SECRET)"
 
 [edge_runtime]
 enabled = true
