@@ -98,7 +98,13 @@ export function Button({
             alignItems: "center",
             justifyContent: "center",
             gap: space[3],
-            transform: pressed && !disabled ? [{ scale: 0.985 }] : undefined,
+            // `transform: undefined` (rather than an empty array or the key
+            // being absent) crashes React Native's New Architecture style
+            // diffing ("Cannot read property 'forEach' of null" inside
+            // processTransform's _validateTransforms) — confirmed against a
+            // real device on RN 0.86.3. An identity transform is always
+            // safe to pass instead.
+            transform: pressed && !disabled ? [{ scale: 0.985 }] : [],
           },
           style,
         ];
