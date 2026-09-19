@@ -1,4 +1,5 @@
 const { getDefaultConfig } = require("expo/metro-config");
+const exclusionList = require("metro-config/src/defaults/exclusionList");
 const path = require("path");
 
 const projectRoot = __dirname;
@@ -27,5 +28,19 @@ config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, "node_modules"),
   path.resolve(workspaceRoot, "node_modules"),
 ];
+
+// Expo Router scans src/app for route files and was including *.test.tsx
+// files sitting right alongside real routes — a test file is never a
+// route. Those test files import expo-router/testing-library (Jest-only,
+// requires Node's `path` module), which then got pulled into the real
+// app bundle Metro serves to the device and failed to resolve there,
+// since `path` is a Node core module with nothing to find in node_modules
+// or on the RN platform. Block both the test files themselves and the
+// src/test helpers directory (only those test files import it) from ever
+// being bundled at all.
+config.resolver.blockList = exclusionList([
+  /apps\/mobile\/src\/app\/.*\.test\.[jt]sx?/,
+  /apps\/mobile\/src\/test\/.*/,
+]);
 
 module.exports = config;
