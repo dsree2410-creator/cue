@@ -1,5 +1,4 @@
 const { getDefaultConfig } = require("expo/metro-config");
-const exclusionList = require("metro-config/src/defaults/exclusionList");
 const path = require("path");
 
 const projectRoot = __dirname;
@@ -38,9 +37,21 @@ config.resolver.nodeModulesPaths = [
 // or on the RN platform. Block both the test files themselves and the
 // src/test helpers directory (only those test files import it) from ever
 // being bundled at all.
-config.resolver.blockList = exclusionList([
-  /apps\/mobile\/src\/app\/.*\.test\.[jt]sx?/,
-  /apps\/mobile\/src\/test\/.*/,
-]);
+//
+// Built inline rather than via metro-config's own
+// src/defaults/exclusionList helper: that path is an internal module
+// metro-config no longer exposes through its package.json "exports" map
+// on a real project install (ERR_PACKAGE_PATH_NOT_EXPORTED), even though
+// it still happens to resolve in some environments. path.sep is the
+// only piece this actually needs, and it's Node's own stable public API.
+const sep = path.sep === "\\" ? "\\\\" : "/";
+config.resolver.blockList = new RegExp(
+  "(" +
+    [
+      `apps${sep}mobile${sep}src${sep}app${sep}.*\\.test\\.[jt]sx?`,
+      `apps${sep}mobile${sep}src${sep}test${sep}.*`,
+    ].join("|") +
+    ")$",
+);
 
 module.exports = config;
