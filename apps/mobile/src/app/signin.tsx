@@ -64,7 +64,17 @@ export default function SigninScreen() {
         Your saved places and alert settings come with your account. Cue reads every field aloud.
       </Text>
 
-      <Input label="Email" icon="mail" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
+      <Input
+        label="Email"
+        icon="mail"
+        placeholder="you@example.com"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        value={email}
+        onChangeText={setEmail}
+        autoComplete="email"
+        textContentType="emailAddress"
+      />
       <Input
         label="Password"
         icon="lock"
@@ -72,6 +82,8 @@ export default function SigninScreen() {
         secureTextEntry={!showPassword}
         value={password}
         onChangeText={setPassword}
+        autoComplete="password"
+        textContentType="password"
       />
       <Button tone="ghost" size="md" icon={showPassword ? "eye-off" : "eye"} onPress={togglePassword}>
         {showPassword ? "Hide password" : "Show password"}

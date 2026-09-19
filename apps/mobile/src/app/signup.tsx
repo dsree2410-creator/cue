@@ -68,8 +68,26 @@ export default function SignupScreen() {
         Three fields, then setup continues. Cue reads each field aloud as you reach it.
       </Text>
 
-      <Input label="Your name" icon="user" placeholder="What should Cue call you?" value={name} onChangeText={setName} />
-      <Input label="Email" icon="mail" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
+      <Input
+        label="Your name"
+        icon="user"
+        placeholder="What should Cue call you?"
+        value={name}
+        onChangeText={setName}
+        autoComplete="name"
+        textContentType="name"
+      />
+      <Input
+        label="Email"
+        icon="mail"
+        placeholder="you@example.com"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        value={email}
+        onChangeText={setEmail}
+        autoComplete="email"
+        textContentType="emailAddress"
+      />
       <Input
         label="Password"
         icon="lock"
@@ -77,6 +95,14 @@ export default function SignupScreen() {
         secureTextEntry={!showPassword}
         value={password}
         onChangeText={setPassword}
+        // Untagged password fields on a signup form are a well-known
+        // trigger for Android's autofill/password-manager service to
+        // misidentify this as an existing-login form and erratically
+        // cycle focus between fields while trying to "help". Explicitly
+        // marking this as a NEW password (not an existing one) fixes
+        // that.
+        autoComplete="password-new"
+        textContentType="newPassword"
       />
       <Button tone="ghost" size="md" icon={showPassword ? "eye-off" : "eye"} onPress={togglePassword}>
         {showPassword ? "Hide password" : "Show password"}
