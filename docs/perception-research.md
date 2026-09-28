@@ -113,6 +113,9 @@ rather than a single number presented as final.
 
 ## 2. R2 — Survey of practical options
 
+> **Status: P1–P10 approved 2026-09-28, with corrections on P2 and P3 — folded into this
+> document below. See the "Decisions" changelog at the end of §5.**
+
 Two independent axes need deciding: **how frames get from the camera into JS/native code**
 (capture route), and **what runs inference on those frames** (model runtime). A third,
 cross-cutting fact affects every option below and is stated once here rather than repeated:
@@ -162,7 +165,10 @@ Researched 2026-09-28 (all searches this session; see inline citations):
 
 | Option | What it gives you | Native complexity | Model | Size impact | License | Maintenance risk |
 |---|---|---|---|---|---|---|
-| **Google ML Kit (Object Detection & Tracking + Text Recognition v2)**, via a community wrapper — e.g. `@infinitered/react-native-mlkit-object-detection` (an actual Expo Module, config-plugin based) for detection, `@react-native-ml-kit/text-recognition` or `rn-mlkit-ocr` for OCR | Pretrained, Google-maintained on-device models for both detection and OCR — no model sourcing/training needed for either capability. Detection gives coarse categories + tracking IDs; OCR (Text Recognition v2) supports Latin, Chinese, **Devanagari**, Japanese, Korean scripts.[¹] | Medium — Expo Modules API wrapper exists (lower native-authoring burden than a raw frame-processor plugin), still needs a dev client. | Google's own bundled models (not something you train or quantize yourself) | ML Kit's on-device models are downloaded/bundled by Google Play Services on Android in most integration paths — adds to APK/app size less predictably than a bundled `.tflite` file; needs verifying against the specific wrapper chosen. | Google's ML Kit terms (free, no attribution required for on-device use) — **not copyleft**, but it is Google's proprietary SDK, not open source. Confirm current Terms of Service before shipping. | Actively maintained by Google; the RN *wrapper* packages are third-party community projects of varying activity — checked each by name above, current npm listings as of this session. |
+| ~~Google ML Kit Object Detection & Tracking~~ — **ruled out for detection** | **Correction from the user, confirmed against Google's own docs this session:[⁶] ML Kit's on-device Object Detection & Tracking API has no general-purpose class output of its own.** Without a bundled custom model, its only classification output is five coarse shopping/photo categories — Home Goods, Fashion Goods, Food, Plants, Places[⁶] — not "person," "chair," "pole," or anything the class-mapping table in §4.3/§5 (P6) needs. It can still *locate and track* a bounding box class-agnostically, but cannot tell Cue what's in it. This makes it unusable as the detector, full stop — kept in this table only to record why it was rejected after initially being proposed. **ML Kit Text Recognition v2 is unaffected by this correction** — it's a separate API and remains the OCR recommendation (row below). | — | — | — | — | — |
+| **`react-native-executorch`'s `useObjectDetection` hook (SSDLite-MobileNetV3-Large, COCO-trained) — primary** | A real, ~80-class COCO label set (person, chair, bicycle, dog, etc.) — the general-purpose detection ML Kit cannot provide. Ready-made hook, pretrained model already wired in, no model sourcing needed.[³] | Medium — Expo config-plugin-based integration; needs a dev client regardless. | Bundled/pre-configured SSDLite-MobileNetV3-Large | Not yet measured — part of the spike. | **MIT**, confirmed via the package's own npm listing and a recent GitHub PR that specifically restored/credited the MIT license text and third-party component credits in the shipped package[⁷] — a good reminder to check the LICENSE file *inside the installed package*, not just the repo's stated license, at install time, exactly as the brief asks. | Actively developed by Software Mansion (reanimated/gesture-handler's maintainers) — well-resourced, shorter track record specifically for object detection than Vision Camera/fast-tflite. |
+| **`react-native-fast-tflite` + a COCO SSD-MobileNet `.tflite` — alternate** | Same COCO-class coverage, bring-your-own model file, GPU delegate support, synchronous inference.[²] | Medium-high — model sourcing/conversion is on us, but well-trodden (TensorFlow's own model zoo ships ready COCO SSD-MobileNet-V2 `.tflite` files). | Bring-your-own `.tflite` (~4–7MB quantized) | Model ships in the app bundle — exact size reported by the spike. | MIT (mrousavy's repositories are consistently MIT-licensed — confirm the LICENSE file at install time per the brief's own instruction). | Actively maintained (v3.0.1 within the month of this search[²]). |
+| **Google ML Kit Text Recognition v2 — OCR, unaffected by the correction above** | Pretrained, Google-maintained on-device OCR — no model sourcing/training needed. Supports Latin, Chinese, **Devanagari**, Japanese, Korean scripts.[¹] | Medium — Expo Modules API wrapper exists (e.g. `@react-native-ml-kit/text-recognition`), lower native-authoring burden than a raw frame-processor plugin, still needs a dev client. | Google's own bundled models (not something you train or quantize yourself) | ML Kit's on-device OCR model is downloaded/bundled via Google Play Services in most integration paths — adds to APK/app size less predictably than a bundled `.tflite` file; verify against the specific wrapper chosen. | Google's ML Kit terms (free, no attribution required for on-device use) — **not copyleft**, but it is Google's proprietary SDK, not open source. Confirm current Terms of Service before shipping. | Actively maintained by Google; the RN *wrapper* package is a third-party community project — checked by name above, current npm listing as of this session. |
 | **`react-native-fast-tflite`** (mrousavy — same author as Vision Camera) + a chosen `.tflite` detector, e.g. an SSD-MobileNet or EfficientDet-Lite class model | Full control over the model (any `.tflite` file), GPU-accelerated inference (GPU delegate support), synchronous inference call returning boxes/classes/scores.[²] | Medium-high — you source or convert the `.tflite` model yourself (COCO-pretrained SSD-MobileNet models are freely available, e.g. from TensorFlow's own model zoo), wire up label→class mapping yourself. | Bring-your-own `.tflite` (a COCO SSD-MobileNet-V2 quantized model is roughly 4-7MB) | Model file ships inside the app bundle — a few MB, directly measurable before/after (§5, R3 spike will report exact numbers). | MIT (mrousavy's repositories are consistently MIT-licensed; confirm the LICENSE file at install time per the brief's own instruction not to assume). | Actively maintained (latest version 3.0.1 published within the last month of this search[²]); has a track record (Vision Camera itself is widely used) but is a smaller team than Google. |
 | **`react-native-executorch`** (Software Mansion — the team behind `react-native-reanimated`/`gesture-handler`) | A ready-made `useObjectDetection` hook with a **pre-configured SSDLite-MobileNetV3-Large model constant already wired in** — meaningfully less DIY model-sourcing work than fast-tflite's bring-your-own-model approach.[³] Runs on Meta's ExecuTorch runtime (the modern successor to plain TFLite for PyTorch-origin models). | Medium — a config-plugin-based Expo integration exists per Software Mansion's own on-device-AI writeups; less native-authoring than a raw frame-processor plugin, more setup than a pure Expo Module. | Bundled/pre-configured model constant (SSDLite MobileNetV3-Large) | Not yet measured against this project — part of the spike. | Software Mansion's OSS projects are consistently MIT-licensed; ExecuTorch itself (the underlying Meta runtime) is BSD-style. Confirm both LICENSE files at install time. | Actively developed by a well-known, well-resourced RN tooling shop; younger project than fast-tflite/Vision Camera specifically for object detection, so has a shorter track record for this exact use case. |
 | **TensorFlow.js (`@tensorflow/tfjs-react-native`)** | Pure-JS/WebGL inference via `expo-gl`, in principle avoiding a native module entirely. | Would have been the one option that *might* run inside plain Expo Go, which is why it was checked seriously. | Any TF.js-convertible model | Unclear/unverified for a modern SDK | Apache-2.0 | **Not recommended** — search results this session show a persistent, multi-year pattern of the package falling out of sync with current Expo SDKs, `bundleResourceIO` (local model loading) explicitly requiring the bare workflow rather than managed Expo, and continuing open compatibility issues as recently as this session's search.[⁴] Ruled out on maintenance-risk grounds, not performance. |
@@ -179,6 +185,14 @@ version 3.0.1 reported as the latest, published within the prior month at search
 accessed via web search 2026-09-28.
 [⁴] TensorFlow GitHub issues #6345, #7726, #8292 on `tfjs-react-native` (tensorflow/tfjs repository)
 — accessed via web search 2026-09-28.
+[⁶] Google for Developers, "Object detection and tracking" — ML Kit docs
+(https://developers.google.com/ml-kit/vision/object-detection) — accessed via web search
+2026-09-28, confirming the default (no-custom-model) classification categories are exactly Home
+Goods, Fashion Goods, Food, Plants, Places.
+[⁷] `software-mansion/react-native-executorch` PR #1437, "fix(license): restore the MIT
+disclaimer, credit third-party components, ship the file"
+(https://github.com/software-mansion/react-native-executorch/pull/1437) — accessed via web search
+2026-09-28.
 
 **What was checked and when:** all four rows above researched via live web search on 2026-09-28
 (this session), not from training-data recall, per the brief's own instruction that this ecosystem
@@ -192,16 +206,18 @@ but its current feature set (as described in search results) centers on generati
 not object detection or OCR, so it doesn't directly compete with the rows above for this MVP.
 Noted for completeness, not selected.
 
-**Route recommendation (confirmed in §5, P2):** Google ML Kit for both detection and OCR.
-Reasoning: it removes the single largest unknown-effort item in this whole brief (sourcing,
-converting, and validating a detection model) by using a model Google already trained, validated,
-and maintains; its OCR component directly answers R4's "which scripts" question with a concrete,
-already-shipped answer (Latin + Devanagari, i.e. English + Hindi/Marathi/Sanskrit) rather than
-requiring model selection for that too; and its wrapper packages are Expo-Modules-based, which
-fits this project's config-plugin-first pattern (matching `expo-location`, `expo-splash-screen`
-already in `app.config.ts`) better than a raw frame-processor plugin would. `react-native-executorch`
-is the strongest fallback if ML Kit's detection classes or licensing terms turn out not to fit once
-inspected up close in Stage S — recorded as the fallback, not discarded.
+**Route recommendation, corrected per the user's 2026-09-28 review (confirmed in §5, P2): split
+the two capabilities across different libraries rather than one vendor for both.** ML Kit Text
+Recognition v2 for OCR (unaffected by the detection correction below). For detection,
+**`react-native-executorch`'s `useObjectDetection` as primary, `react-native-fast-tflite` + a COCO
+SSD-MobileNet as the alternate — the spike decides between them on measured latency and bundle
+size, not on a preference stated here.** Google ML Kit's own Object Detection & Tracking API was
+the original recommendation in this document; it is **withdrawn** after the user correctly pointed
+out that its no-custom-model output is five coarse shopping categories (Home Goods, Fashion Goods,
+Food, Plants, Places — confirmed against Google's own docs, [⁶] above), not the person/vehicle/
+furniture-class labels the class-mapping table in §4.3/P6 depends on. Both COCO-class alternatives
+require model-sourcing or a pre-wired model (respectively) that ML Kit's detection API cannot
+offer at all, so this is a hard requirement, not a preference among comparable options.
 
 ---
 
@@ -237,16 +253,35 @@ screen — it is throwaway code on its own branch, per the brief.
 - Device model and Android version
 - Capture resolution used
 - Effective captures-per-second (bounded by shutter + encode + inference, not a fixed camera FPS)
-- Per-capture inference time (ms)
-- CPU vs. GPU delegate (ML Kit picks this internally; the spike will log which one it reports, if
-  the API surfaces it)
+- Per-capture inference time (ms), reported separately for the executorch and fast-tflite paths
+- CPU vs. GPU delegate, if the runtime surfaces which one it picked
 - Battery percentage before/after a 10-minute run
 - Whether the device reports thermal throttling (Android's `PowerManager.getCurrentThermalStatus()`
   where available) or simply "did it feel hot to hold"
+- **Shutter silence — pass/fail, checked first, before any timing numbers are collected.**
+  `takePictureAsync` called with `{ shutterSound: false, skipProcessing: true }` (confirmed
+  available in the `expo-camera` version already bundled with this project's Expo SDK — the
+  underlying Expo PR that added `shutterSound` merged August 2024, well before this SDK's release).
+  If the device still makes an audible click on every capture despite this option — some OEM
+  camera HALs, Samsung's included, are known to enforce a shutter sound at the hardware/firmware
+  level regardless of what the app requests — a capture every ~500ms–1s would be a constant
+  audible click competing with Cue's own spoken output, which the user has flagged as something
+  that would wreck the product's audio experience on its own. **If software can't silence it on the
+  actual device, that finding alone overrides P3 and forces the Vision Camera frame-processor
+  route** (which reads frames without ever triggering a physical/logical "picture taken" shutter
+  event) — this is checked *first* in the spike, before spending time on any other measurement,
+  since it can invalidate the whole still-capture branch of this research.
 
-I'm holding off writing the throwaway branch's actual files until the P-decisions in §5 are
-confirmed, since P1/P2 (capture route, model runtime) directly determine what the spike needs to
-import — no sense writing it twice.
+The throwaway spike app is scaffolded below (§3.1) — still capture, `useObjectDetection` as the
+primary detector to measure first, with `react-native-fast-tflite` wired as a second screen for
+the comparison, since both P1/P2/P3 are now confirmed.
+
+### 3.1 Spike app — scaffolded, not run
+
+Lives at `spike/perception-spike/` — a standalone Expo app, outside `apps/mobile`, not part of the
+pnpm workspace's app graph, not imported by anything in `apps/mobile`. Nothing in `apps/mobile` is
+touched by this. See that directory's own README for exact build/run steps (EAS dev build, per
+P1) and what each screen measures.
 
 ---
 
@@ -337,6 +372,22 @@ product-relevant limitation that changes who the MVP actually serves in a multil
 and is stated here plainly rather than glossed over — a Tamil sign photographed by the app will
 either return nothing or garbled Latin-model output, not a graceful "I can read Tamil" experience.
 
+**Does Telugu specifically appear anywhere in Cue's actual, decided use case?** Checked directly
+against the product's own written decisions rather than assumed: no document in `docs/` names
+Telugu, Tamil, or Kannada as a requirement — there is no per-language or per-script requirement
+anywhere in the project. What *is* decided (D12, `docs/decisions.md`) is a general **India-based
+user base**, evidenced by `Asia/Kolkata` as the fixed metrics timezone and `en-IN` as the
+preferred TTS voice (M13, `SpeechController.ts`) — a geography, not a language list. Telugu,
+Tamil, and Kannada speakers are part of "India-based" under that decided scope exactly as much as
+Hindi/Marathi speakers are; Text Recognition v2 serves the latter group and not the former three.
+**This is a real, honest gap between the product's own stated target and this OCR engine's actual
+coverage — not a Cue-specific requirement being missed, but a general India-wide product decision
+running into a genuine capability boundary.** Recorded as a known limitation to carry into the
+report/README (Stage S's documentation obligation), not something to solve by picking a different
+OCR engine — no on-device (no-network) engine researched this session covers the Dravidian
+scripts (Tamil/Telugu/Kannada/Malayalam) at all; this would need to be revisited as a distinct,
+later scope decision if it turns out to matter to actual users, not folded into this MVP.
+
 **Framing question** ("how is a photo of text framed by someone who cannot see"): the existing
 simulated `TextReader.readAimedText()` and the design's "aim" setup screen imply the *existing*
 product answer is already "point the phone, the app tells you what it found" rather than
@@ -372,6 +423,20 @@ this exact scenario. The existing simulated implementation's `lowConfidence` fla
 Low Confidence UI state are correctly built already and should stay wired exactly as they are for
 whenever a real classifier does arrive — a confidently wrong denomination costs the user real
 money, which is exactly the failure mode that UI state exists to prevent.
+
+**Site-copy finding, checked directly since it bears on what the user asked to decide.** The
+public marketing site (`apps/web/src/copy/site.ts`, a "Currency Recognition" feature card) already
+states, in the present tense: *"Identifies currency notes through the camera and speaks their
+value."* This describes the real capability this document recommends stay out of scope for the
+MVP — the site currently claims a capability that does not exist yet (only the simulated
+implementation does). A second, separate inconsistency found alongside this: the site's own visual
+example for that card (`apps/web/src/components/site/sections/Features.tsx`) shows **"500 LKR"**
+("Five hundred rupees") — Sri Lankan Rupees, not Indian Rupees — while every other product decision
+(D12, M13) fixes the target market as India. Neither is a perception-architecture question and
+neither has been touched — `apps/web` is out of scope for this brief — but both are concrete,
+checkable facts worth accounting for when deciding what the site should say: at minimum, the
+"speaks their value" claim overstates current reality, and the example denomination doesn't match
+the stated target currency either way.
 
 [⁵] "A comprehensive dataset of damaged banknotes in Indian currency (Rupees) for analysis and
 classification," NCBI/PMC (https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10618687/) — accessed via
@@ -442,92 +507,124 @@ asserting no network-request-issuing code path exists in the capture/inference m
 
 ---
 
-## 5. R5 — Decisions (P1–P10)
+## 5. R5 — Decisions (P1–P10) — **approved 2026-09-28, two corrected**
 
-Presented for approval. **Nothing below is implemented.** P1–P6, P8 are architecture/scope
-decisions answerable from research and the existing code; P7 and P9 have a firm *direction* but a
-provisional *number* pending the spike's real measurements (§3); P10 is a scope-exclusion
-recommendation.
+**Nothing perception-related is implemented in `apps/mobile` yet.** P2 and P3 carry corrections
+from the user's review, folded into §2/§3 above; every other decision is approved as originally
+proposed. Recorded here as the final, current state of each decision — not the original proposal.
 
-**P1 — Development build is a prerequisite, before any Stage S work.**
-The project needs a custom `expo-dev-client` build (local `expo run:android`, needing Android
-Studio + SDK on your machine, or an EAS cloud dev build, needing only a free Expo account) before
-any native camera/ML library can be added — Expo Go, which is what this entire session has been
-running the app through, cannot load native modules. Recommend the EAS cloud-build route given how
-much friction local Windows/Android tooling has already caused this session (pnpm, Metro, Gradle-
-class issues are the recurring pattern). This is a real new step, not a formality, and needs your
-sign-off before Stage S1 starts.
+**P1 — Approved: EAS cloud dev build, not local Android SDK.** Confirmed via research: the EAS
+Free tier allows **15 Android builds per month** (resets monthly), separate from a 15/month iOS
+allotment Cue doesn't need.[⁸] Each spike iteration (a code change that needs a new native module
+compiled in) consumes one build; pure JS/TS changes to already-built spike code do not. **I will
+track builds against this budget and flag it to you before it's at risk of running out**, but
+since I have no direct visibility into your EAS dashboard's actual usage count, I'll need you to
+periodically confirm what the dashboard shows (Expo account → Builds) so the count I'm tracking
+stays accurate — I can't observe your account state directly.
 
-**P2 — Model runtime: Google ML Kit** (Object Detection & Tracking for detection, Text Recognition
-v2 for OCR), via Expo-Modules-based community wrappers (exact package names to be pinned at
-implementation time, version-checked again then since this ecosystem moves fast). Fallback:
-`react-native-executorch`'s pre-configured `useObjectDetection` hook, if ML Kit's class set or
-licensing terms don't hold up once inspected closely in Stage S1.
+**P2 — Approved with correction: split OCR and detection across two different libraries.**
+Google ML Kit Text Recognition v2 for OCR (unchanged from the original proposal). For detection —
+**not** ML Kit Object Detection, which the user correctly identified as unusable: its no-custom-
+model output is five coarse shopping categories (Home Goods, Fashion Goods, Food, Plants, Places),
+confirmed against Google's own docs,[⁶] not the COCO-style classes P6's mapping table needs.
+`react-native-executorch`'s `useObjectDetection` (SSDLite-MobileNetV3-Large, COCO-trained) is now
+primary; `react-native-fast-tflite` + a COCO SSD-MobileNet `.tflite` is the alternate. **The spike
+decides between the two on measured latency and bundle size** — not decided here. Licenses:
+confirmed MIT for both at the package level this session,[⁷] re-verify the actual shipped LICENSE
+file at install time regardless, per the brief's own standing instruction.
 
-**P3 — Capture route: still capture** via `expo-camera`'s `takePictureAsync` on a timer, not
-`react-native-vision-camera` frame processors. Reasoning in §2.1: Cue's own existing cadence and
-required debouncing mean high-frequency frame streaming is unnecessary throughput, and still
-capture isolates the new native-module risk to the inference step alone. Vision Camera stays
-available as a documented fallback if the spike shows still-capture's effective rate is too slow
-for a specific alert class.
+**P3 — Approved with additions: silent-shutter requirement, checked first.** Still capture via
+`expo-camera`'s `takePictureAsync`, called with `{ shutterSound: false, skipProcessing: true }`
+(confirmed present in the `expo-camera` version bundled with this project's Expo SDK — the
+underlying Expo PR merged August 2024). **The spike's very first measurement, before any timing
+numbers, is whether the device stays silent on every capture** — some OEM camera stacks enforce an
+audible shutter regardless of what software requests. If it can't be silenced on the actual device,
+that finding overrides this decision and forces the Vision Camera frame-processor route instead
+(no discrete "picture taken" event to make a sound about) — recorded in §3 as the first go/no-go
+gate, ahead of FPS/latency/battery.
 
-**P4 — Interface change: `Direction` gains a center value.** `DetectedAlert.direction` is
-currently `"left" | "right"` only (`apps/mobile/src/services/contracts/simulated.ts` /
-`formatAlert.ts`). Real detection will regularly find an object dead-center in frame, which this
-type cannot express today. Proposed: add `"ahead"` to the `Direction` union, with `formatAlert`'s
-existing sentences needing a corresponding "ahead" phrasing for `obstacle`/`arriving` (new copy,
-tracked as a design gap alongside this decision) — this is exactly the kind of interface change
-the brief's own architecture rules ask to be proposed and reasoned about before making, rather than
-made silently.
+**P4 — Approved.** Add `"ahead"` to the `Direction` union. Proposed replacement/additional
+sentences for `formatAlert.ts` are in §6 below, for your approval — not yet written into the code.
 
-**P5 — Alert-kind scope: only `obstacle` is real at MVP.** `crowded` is reachable only as a coarse
-person-density proxy (stated as an approximation, not a real "crowd" concept). `step-down`,
-`turn-right`, `path-clear`, and `arriving` have no vision-based source in a phone-camera MVP and
-stay simulated-only. This is the honest ceiling of what a generic on-device detector can produce,
-not an implementation shortcut — see §4.3 for the full reasoning per alert kind.
+**P5 — Approved, with an explicit safety rule added: `path-clear` is never derived from an
+absence of detections.** A missed object and an genuinely clear path look identical to a detector
+that simply didn't fire — speaking `path-clear`'s reassuring copy on that silence would be
+confidently telling a user it's safe to keep walking based on nothing. This rule is now load-
+bearing for Stage S2, not a nuance: **`path-clear` has no real implementation at all in this MVP,
+under any condition** — it is not "derived cautiously," it stays entirely simulated, full stop,
+alongside `arriving`, `turn-right`, and `step-down` (§4.3's reasoning for why none of the four have
+a real vision-based source stands unchanged). A real detector's only two honest states are "here is
+what I found" (`obstacle`, confidently) or "I don't know" (silence, or an explicit low-confidence/
+obstructed-view signal per §4.6) — never "I checked and there's nothing there."
 
-**P6 — Class mapping table** (illustrative pending the exact model's real class list, confirmed in
-Stage S1 against ML Kit's actual output): people/groups → `crowded` (if dense) or `obstacle`;
-vehicles, static structural obstacles, and furniture-class objects the model names with usably
-tight real-world size variance → `obstacle`/danger tone; everything else the model detects but
-that isn't a walking hazard → no Cue alert at all. Model class names are converted through this
-table before ever reaching `formatAlert` or spoken text, per the brief's own normalization-layer
-rule — no raw label leaks through, including the currently-simulated `label` field, which will
-need to become a small closed set of Cue-authored words (not arbitrary model text) once real
-detection lands — flagged as a follow-on to P4 in Stage S2, not resolved in this document.
+**P6 — Approved, to be rebuilt in Stage S1 against the real class list.** The illustrative mapping
+table in §4.3 was built against a placeholder in mind; once P2's correction lands and
+`useObjectDetection`'s actual ~80-class COCO label set is in hand, the table gets rebuilt against
+those real labels (not ML Kit's categories, which no longer apply) before any code reads from it.
 
-**P7 — Distance: qualitative proximity language for the MVP, not a fabricated meter count**, with
-bounding-box-size estimation reserved for the small set of classes (people, vehicles) whose
-real-world size variance is tight enough to support a number at all — and even then, presented as
-an estimate-range, not a false-precision single figure like the design's current "2.0 m ahead."
-**This requires new spoken copy, which is a design change needing your approval** — not
-implemented until you confirm the direction and I have the spike's real accuracy numbers to know
-how conservative the copy needs to be.
+**P7 — Approved.** Qualitative proximity language for the MVP, not a fabricated meter count.
+Proposed copy is owed to you **together with the spike's measured accuracy numbers**, so you can
+judge how conservative the wording needs to be from real evidence rather than a guess — this
+follows the spike (§3), not this document.
 
-**P8 — `label` must go through the class-mapping table (P6), never spoken as raw model output.**
-Directly required by the brief's own architecture rule; recorded as its own decision because it's
-a real change from how the simulated data currently behaves (today's `label` values are hand-
-authored demo text, not model output, so this gap doesn't exist yet — it will the moment a real
-detector is wired in).
+**P8 — Approved.** `label` goes through the class-mapping table (P6, rebuilt per above), never
+spoken as raw model output.
 
-**P9 — Confidence threshold and frame rate: direction confirmed, number provisional.** The
-direction — tune empirically against real captured footage, favoring fewer false alarms over
-catching every possible obstacle only up to the point where real misses become frequent, per the
-brief's own explicit trade-off framing — is confirmed now. The actual starting number, and the
-effective capture rate still-capture can sustain on a real device, are exactly what the spike (§3)
-measures; reporting a number now would be presenting a guess as a finding, which the brief
-explicitly prohibits.
+**P9 — Approved, number after the spike.** Direction (tune empirically, favor fewer false alarms
+up to the point real misses become frequent) confirmed; the starting confidence threshold and
+achievable frame rate are exactly what the spike measures.
 
-**P10 — Currency recognition: out of scope for this MVP.** The simulated `CurrencyRecognizer`
-stays exactly as it is, its simulated nature made explicit in any developer diagnostics view
-(Stage S5), and the final report states plainly that currency is not real yet. Building a real
-Indian-banknote classifier is its own separate workstream (data collection across denominations
-and real-world wear/lighting conditions, training, threshold tuning) — reasoning and evidence in
-§4.5.
+**P10 — Approved: currency stays simulated, explicitly labeled as such.** Additional finding,
+not part of the original proposal: the public website already advertises this feature as real
+("speaks their value," present tense) and its example uses LKR rather than INR — see §4.5's new
+site-copy subsection for both facts, checked directly against `apps/web/src/copy/site.ts` and
+`Features.tsx`. Not touched (out of scope for this brief), but handed to you as-is since you asked
+what the site currently says.
+
+**Answered directly: does Telugu appear anywhere in Cue's actual use case?** No — no document in
+this repo names Telugu, Tamil, or Kannada as a requirement. What's decided is a general India-based
+target (D12's `Asia/Kolkata`, M13's `en-IN` voice preference) — a geography, not a language list —
+and Telugu/Tamil/Kannada speakers fall inside that geography exactly as much as Hindi/Marathi
+speakers do. Text Recognition v2 serves the latter and not the former three. Full reasoning in
+§4.4's new subsection.
+
+[⁸] Expo, "Subscriptions, plans, and add-ons" (https://docs.expo.dev/billing/plans/) — accessed via
+web search 2026-09-28; Free plan listed at 15 Android + 15 iOS EAS builds per month, resetting
+monthly.
 
 ---
 
-Stopping here, per the brief. Waiting on:
-1. Answers to P1–P10 above.
-2. Whether to proceed with the EAS cloud dev-build route (P1) so the spike in §3 can actually run
-   on your phone, or whether you'd rather set up a local Android SDK build instead.
+## 6. Proposed copy for P4 — "ahead" direction (for approval, not yet written into the code)
+
+Re-read `formatAlert.ts` directly for this (not from memory) to get the exact current wording —
+worth flagging that my own R1 table (§1) said `arriving` doesn't currently vary by direction; that
+was wrong, corrected here. Both `obstacle` and `arriving` read `direction`, across all three
+`AlertDetail` levels (`brief`/`normal`/`detailed`). `obstacle`'s `brief` and `normal` levels don't
+currently reference `direction` at all — only its `detailed` level does; `arriving`'s `normal` and
+`detailed` levels both do, its `brief` level doesn't.
+
+| Kind | Detail level | Current (`left`/`right`) | Proposed (`ahead`) |
+|---|---|---|---|
+| `obstacle` | `brief` | `"{label}, {d} meters."` | No change — doesn't reference direction. |
+| `obstacle` | `normal` | `"{label} detected {d} meters ahead."` | No change — doesn't reference direction. |
+| `obstacle` | `detailed` | `"{label} detected {d} meters ahead, slightly to your {direction}."` | `"{label} detected {d} meters straight ahead."` — drops the trailing side-clause rather than saying "slightly to your ahead," which doesn't parse. |
+| `arriving` | `brief` | `"Arrived."` | No change — doesn't reference direction. |
+| `arriving` | `normal` | `"You have arrived. Entrance is on your {direction}."` | `"You have arrived. Entrance is straight ahead."` |
+| `arriving` | `detailed` | `"You have arrived. The entrance is on your {direction}, {steps} steps ahead."` | `"You have arrived. The entrance is straight ahead, {steps} steps."` — drops the now-redundant second "ahead." |
+
+**P4's actual code surface, corrected: four new sentence branches across two kinds, not one.**
+Confirm the wording above (or propose different phrasing) and I'll treat it as approved copy for
+Stage S2 — still not writing it into `formatAlert.ts` now, since that's implementation, not
+research, and `formatAlert.test.ts`'s golden tests will need matching new cases when it does land.
+
+---
+
+## 7. What happens next
+
+Stage R is closed. Per the brief, the remaining open item before any implementation stage starts
+is **P1's build** — an EAS cloud dev-client build needs to exist before the spike in §3.1 can run
+on your phone at all. That's the next concrete action, and it's yours to kick off (an Expo account,
+then `eas build --profile development --platform android` from `spike/perception-spike/` once
+that directory exists) since I have no device or EAS-account access of my own. Once a dev build is
+installed on your phone, the spike runs, and its real numbers close out R3, P7, and P9 — the last
+three items in this document that are currently direction-only rather than final.
