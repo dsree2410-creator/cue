@@ -2,3 +2,4 @@
 android/
 ios/
 *.tflite
+package-lock.json

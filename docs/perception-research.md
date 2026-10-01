@@ -287,6 +287,25 @@ pnpm workspace's app graph, not imported by anything in `apps/mobile`. Nothing i
 touched by this. See that directory's own README for exact build/run steps (EAS dev build, per
 P1) and what each screen measures.
 
+**Correction found while preparing the first build (2026-10-01).** The spike was first written
+against an outdated ExecuTorch API. Checked against the real `react-native-executorch@0.10.4`
+package, three things changed the plan:
+
+1. The current API takes **raw pixel buffers**, not file URIs (`useObjectDetector` /
+   `detectObjects`); the URI-taking `useObjectDetection(...).forward(uri)` exists only in a
+   deprecated `/legacy` entrypoint. The still-capture route therefore needs a JPEG→pixels decode
+   step (done in the spike with Skia), and that cost is now part of what the spike measures.
+2. ExecuTorch's *supported* path is camera **frames** (`detectObjectsWorklet` with Vision Camera).
+   That route needs no decode and takes no "picture", so it also sidesteps the shutter-sound risk.
+   It remains the fallback if the decode is too slow or the shutter cannot be silenced — P3 should
+   be revisited with the measured numbers.
+3. `react-native-fast-tflite` was dropped from the first build: it has no documented still-image
+   path, so it cannot be compared fairly without Vision Camera. Re-add it after this path is proven.
+
+Also confirmed: licence is MIT in the shipped package (LICENSE file read, 0.10.4); requires the New
+Architecture, Android 13+ at runtime, a development build, and downloads the model on first launch.
+
+
 ---
 
 ## 4. R4 — The hard questions

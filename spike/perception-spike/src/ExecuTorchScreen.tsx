@@ -2,25 +2,23 @@ import { useRef, useState } from "react";
 import { Button, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CameraView } from "expo-camera";
 import * as Device from "expo-device";
-import { useObjectDetection, SSDLITE_320_MOBILENET_V3_LARGE } from "react-native-executorch";
-import { useCaptureLoop } from "./useCaptureLoop.ts";
-import { readBatteryPct, summarize, formatSummaryForReport, type CaptureSample } from "./metrics.ts";
+import { models, useObjectDetector } from "react-native-executorch";
+import { useCaptureLoop } from "./useCaptureLoop";
+import { decodeJpegToRgba } from "./decodeImage";
+import { readBatteryPct, summarize, formatSummaryForReport, type CaptureSample } from "./metrics";
 
 /**
- * Primary detector per P2 (react-native-executorch's useObjectDetection,
- * SSDLite-MobileNetV3-Large, COCO-trained). forward(uri) is documented to
- * accept a local file:// URI directly — exactly what expo-camera's
- * takePictureAsync returns — so this is the simpler of the two
- * integrations (see FastTFLiteScreen.tsx for the harder one).
+ * Detector per P2: react-native-executorch, SSDLite-MobileNetV3-Large (COCO).
+ * Written against 0.10.4's real types (useObjectDetector / detectObjects) —
+ * the older useObjectDetection(...).forward(uri) form is deprecated and
+ * removed from the main entrypoint. The model (~tens of MB) downloads from
+ * Hugging Face on first launch, so the first run needs internet and a wait.
  *
- * NOT RUN. Written from the library's documented API, never executed
- * against a real device — docs/perception-research.md §3 records this
- * plainly. Whatever this screen actually measures once you run it is the
- * real finding; nothing here should be read as a result.
+ * NOT RUN on a device. Whatever this screen measures is the real finding.
  */
 export function ExecuTorchScreen() {
   const cameraRef = useRef<CameraView>(null);
-  const model = useObjectDetection({ modelSource: SSDLITE_320_MOBILENET_V3_LARGE });
+  const detector = useObjectDetector(models.objectDetection.SSDLITE320_MOBILENET_V3_LARGE.DEFAULT);
   const [log, setLog] = useState<string>("Not started.");
   const samplesRef = useRef<CaptureSample[]>([]);
   const startTimeRef = useRef<number>(0);
@@ -30,21 +28,24 @@ export function ExecuTorchScreen() {
   const { running, start, stop } = useCaptureLoop(cameraRef, {
     intervalMs: 1000,
     onFrame: async (uri, captureMs) => {
+      if (!detector.detectObjects) return;
       const inferenceStart = Date.now();
-      const detections = await model.forward(uri);
+      const image = await decodeJpegToRgba(uri);
+      const decodeMs = Date.now() - inferenceStart;
+      const detections = await detector.detectObjects(image);
       const inferenceMs = Date.now() - inferenceStart;
-      const top = detections[0];
+      const top = [...detections].sort((a, b) => b.confidence - a.confidence)[0];
       samplesRef.current.push({
         captureMs,
         inferenceMs,
         detectionCount: detections.length,
-        topLabel: top?.label,
-        topScore: top?.score,
+        topLabel: top ? String(top.label) : undefined,
+        topScore: top?.confidence,
       });
       setLog(
         `samples: ${samplesRef.current.length}\n` +
-          `last capture: ${captureMs}ms, inference: ${inferenceMs}ms\n` +
-          `detections: ${detections.length}${top ? ` (top: ${top.label} @ ${(top.score * 100).toFixed(0)}%)` : ""}`,
+          `capture: ${captureMs}ms, decode: ${decodeMs}ms, decode+inference: ${inferenceMs}ms\n` +
+          `detections: ${detections.length}${top ? ` (top: ${String(top.label)} @ ${(top.confidence * 100).toFixed(0)}%)` : ""}`,
       );
     },
   });
@@ -72,22 +73,29 @@ export function ExecuTorchScreen() {
     setLog(formatSummaryForReport(summary, shutterSilent));
   };
 
+  const status = detector.error
+    ? `Model error: ${String(detector.error)}`
+    : detector.isReady
+      ? "Model ready."
+      : `Downloading/loading model… ${Math.round((detector.downloadProgress ?? 0) * 100)}%`;
+
   return (
     <View style={styles.container}>
       <CameraView ref={cameraRef} style={styles.camera} facing="back" />
       <ScrollView style={styles.panel}>
-        <Text style={styles.heading}>ExecuTorch (SSDLite-MobileNetV3) — primary, per P2</Text>
+        <Text style={styles.heading}>ExecuTorch SSDLite-MobileNetV3 — {status}</Text>
         <Text style={styles.checklistItem}>
-          Shutter silence — listen while running, then record what you heard. This is checked before
-          anything else per P3: if it isn't silent, that alone overrides the still-capture route.
+          1) Shutter silence first: tap Start, listen for any click on each capture, then record what you heard.
         </Text>
         <View style={styles.row}>
           <Button title="Heard a click" onPress={() => setShutterSilent(false)} />
           <Button title="Silent" onPress={() => setShutterSilent(true)} />
         </View>
-        <Text>Shutter status recorded: {shutterSilent === null ? "not yet" : shutterSilent ? "SILENT" : "AUDIBLE CLICK"}</Text>
+        <Text style={styles.checklistItem}>
+          Recorded: {shutterSilent === null ? "not yet" : shutterSilent ? "SILENT" : "AUDIBLE CLICK"}
+        </Text>
         <View style={styles.row}>
-          <Button title={running ? "Running..." : "Start"} onPress={handleStart} disabled={running} />
+          <Button title={running ? "Running..." : "Start"} onPress={handleStart} disabled={running || !detector.isReady} />
           <Button title="Stop & summarize" onPress={handleStop} disabled={!running} />
         </View>
         <Text style={styles.log}>{log}</Text>
@@ -99,7 +107,7 @@ export function ExecuTorchScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   camera: { flex: 1 },
-  panel: { maxHeight: 260, backgroundColor: "#0F1F3D", padding: 12 },
+  panel: { maxHeight: 280, backgroundColor: "#0F1F3D", padding: 12 },
   heading: { color: "#fff", fontWeight: "700", marginBottom: 8 },
   checklistItem: { color: "#d6e3e8", marginBottom: 8, fontSize: 13 },
   row: { flexDirection: "row", gap: 12, marginBottom: 8 },
