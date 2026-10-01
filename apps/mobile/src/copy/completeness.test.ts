@@ -8,6 +8,12 @@
 // The two SOS lines intentionally NOT in this list (the prototype's
 // "Your location has been sent." / "...will be sent at the same time.")
 // are the M7 exception — see src/copy/sos.ts's file-level comment.
+//
+// The prototype's currency-recognition strings are the second intentional
+// exclusion (PS1 in docs/decisions.md): the feature was removed from the
+// MVP, so they live in REMOVED_PROTOTYPE_STRINGS below and the catalogue is
+// asserted NOT to produce them, rather than being silently dropped from the
+// expected list.
 import { authCopy, mainCopy, passwordRules, setupCopy, sosCopy } from "./index.ts";
 
 const EXPECTED_PROTOTYPE_STRINGS: string[] = [
@@ -62,7 +68,6 @@ const EXPECTED_PROTOTYPE_STRINGS: string[] = [
   "Glasses reconnected.",
   "Glasses disconnected. Guiding has stopped. Use your cane.",
   "Where to? Say or type a place.",
-  "Hold the note anywhere in view.",
   // search / places
   "Heard: Office. MG Road, 8 minutes on foot.",
   "Say the name of the place, then hold still while Cue records where you are.",
@@ -76,6 +81,22 @@ const EXPECTED_PROTOTYPE_STRINGS: string[] = [
   "Cue will speak over TalkBack.",
   // sos (arm/cancel lines unaffected by the M7 copy change)
   "Call cancelled.",
+];
+
+// Prototype strings deliberately removed from the product (PS1 — currency
+// recognition). Hardcoded verbatim from Cue Prototype.dc.html's goCurrency/
+// readNote/currency-screen copy so re-adding any of them is a visible,
+// reviewed decision rather than an accident.
+const REMOVED_PROTOTYPE_STRINGS: string[] = [
+  "Hold the note anywhere in view.",
+  "Hold the note anywhere in view, then tap Read.",
+  "Read in 0.6 seconds.",
+  "No need to hold the note out again.",
+  "Check again — the note may be folded.",
+  "Low confidence — check again.",
+  "Read a note",
+  "Read the note",
+  "Read again",
 ];
 
 function allProducedStrings(): string[] {
@@ -124,7 +145,6 @@ function allProducedStrings(): string[] {
     mainCopy.glassesReconnected,
     mainCopy.glassesDisconnected,
     mainCopy.whereTo,
-    mainCopy.holdNoteInView,
     mainCopy.voiceSearchHeard("Office", "MG Road, 8 minutes on foot."),
     mainCopy.addPlace,
     mainCopy.nothingToRepeat,
@@ -142,5 +162,26 @@ describe("copy catalogue completeness against the prototype", () => {
 
   it.each(EXPECTED_PROTOTYPE_STRINGS)("catalogue produces: %s", (expected) => {
     expect(produced.has(expected)).toBe(true);
+  });
+});
+
+describe("prototype strings intentionally removed from the catalogue (PS1: no currency recognition)", () => {
+  // Every string anywhere in the static catalogue (function-valued entries
+  // can't be enumerated, so their templates are covered by the produced set
+  // above and by home.test.tsx's absence check).
+  const catalogueStrings = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (typeof value === "string") catalogueStrings.add(value);
+    else if (value && typeof value === "object") Object.values(value).forEach(walk);
+  };
+  [authCopy, mainCopy, setupCopy, sosCopy, passwordRules].forEach(walk);
+
+  it.each(REMOVED_PROTOTYPE_STRINGS)("catalogue does not contain: %s", (removed) => {
+    expect(catalogueStrings.has(removed)).toBe(false);
+  });
+
+  it("has no mainCopy key left over from the currency feature", () => {
+    const keys = Object.keys(mainCopy);
+    expect(keys.filter((k) => /note|currency|confidence/i.test(k))).toEqual([]);
   });
 });

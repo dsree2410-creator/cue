@@ -16,7 +16,6 @@ const ALL_ROUTES: RouteKey[] = [
   "search",
   "places",
   "guiding",
-  "currency",
   "log",
   "settings",
   "profile",
@@ -53,7 +52,7 @@ describe("routeMeta", () => {
   });
 
   it("never shows a back button on core-app routes", () => {
-    const coreRoutes: RouteKey[] = ["home", "search", "places", "guiding", "currency", "log", "settings", "profile", "sos"];
+    const coreRoutes: RouteKey[] = ["home", "search", "places", "guiding", "log", "settings", "profile", "sos"];
     for (const route of coreRoutes) {
       expect(showsBackButton(route)).toBe(false);
     }
@@ -71,7 +70,6 @@ describe("routeMeta", () => {
       "search",
       "places",
       "guiding",
-      "currency",
       "log",
       "settings",
       "profile",

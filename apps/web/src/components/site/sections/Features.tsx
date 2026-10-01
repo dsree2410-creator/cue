@@ -51,23 +51,10 @@ function LocationVisual() {
   );
 }
 
-function CurrencyVisual() {
-  return (
-    <div className={`${styles.visual} ${styles.currencyVisual}`} aria-hidden="true">
-      <span className={styles.currencySwatch} />
-      <div className={styles.currencyText}>
-        <span className={styles.currencyAmount}>500 LKR</span>
-        <span className={styles.currencyQuote}>&ldquo;Five hundred rupees.&rdquo;</span>
-      </div>
-    </div>
-  );
-}
-
 const visuals = {
   "scan-eye": ObstacleVisual,
   "volume-2": VoiceVisual,
   "map-pin": LocationVisual,
-  banknote: CurrencyVisual,
 } as const;
 
 export function Features() {

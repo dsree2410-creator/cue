@@ -22,7 +22,6 @@ import {
   RealUpdateService,
 } from "./real/index.ts";
 import {
-  SimulatedCurrencyRecognizer,
   SimulatedDetectionEngine,
   SimulatedGlassesDevice,
   SimulatedRouteGuide,
@@ -86,7 +85,6 @@ export const services = {
   // Simulated Cue hardware/AI (Section 1 — behind interfaces, never real).
   glasses: new SimulatedGlassesDevice(),
   detection: new SimulatedDetectionEngine(),
-  currency: new SimulatedCurrencyRecognizer(),
   textReader: new SimulatedTextReader(),
   voiceInput: new SimulatedVoiceInput(),
   routeGuide: new SimulatedRouteGuide(),

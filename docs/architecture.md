@@ -5,8 +5,8 @@
 One Supabase project (Postgres + Auth) backs three surfaces, built in later phases:
 
 - **Android app** — app users (visually impaired person, single role). All detection,
-  currency recognition, text reading and guiding happen on-device; the backend never sees
-  camera frames, audio, or detection output.
+  text reading and guiding happen on-device; the backend never sees camera frames, audio, or
+  detection output.
 - **Public website** — anonymous visitors, reads the latest release and gets a download link.
 - **Super Admin portal** — invite-only Cue team members with `admin` or `super_admin` roles.
 

@@ -47,13 +47,6 @@ async function resolvePreferredLanguage(engine: SpeechEngine): Promise<string | 
   }
 }
 
-/** M13: Android TTS engines read "₹" inconsistently (some skip it
- * entirely, some spell "rupee sign"). Normalizing to a spoken-friendly
- * form here is the one place currency text is rewritten before speech. */
-export function normalizeForSpeech(text: string): string {
-  return text.replace(/₹\s?(\d[\d,]*)/g, (_match, amount: string) => `${amount.replace(/,/g, "")} rupees`);
-}
-
 type Listener = (line: string) => void;
 
 /**
@@ -189,7 +182,7 @@ export class SpeechController {
       });
     }
 
-    this.engine.speak(normalizeForSpeech(item.text), {
+    this.engine.speak(item.text, {
       language: this.preferredLanguage,
       onDone: finish,
       onStopped: finish,

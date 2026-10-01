@@ -1,13 +1,15 @@
 // Main app screens — Cue Prototype.dc.html toggleGlasses/goSearch/
-// goCurrency/goSettings/voiceSearch/addPlace/startGuiding/pushAlert/
-// repeatLast/liveAlerts.replay/stopGuiding/readNote/logRows.replay/
+// goSettings/voiceSearch/addPlace/startGuiding/pushAlert/
+// repeatLast/liveAlerts.replay/stopGuiding/logRows.replay/
 // verbosityOptions.pick/setSpatial/setDuck/goProfile.
+//
+// The prototype's goCurrency/readNote strings are intentionally absent —
+// currency recognition was removed from the MVP (docs/decisions.md PS1).
 
 export const mainCopy = {
   glassesReconnected: "Glasses reconnected.",
   glassesDisconnected: "Glasses disconnected. Guiding has stopped. Use your cane.",
   whereTo: "Where to? Say or type a place.",
-  holdNoteInView: "Hold the note anywhere in view.",
   emergencyHoldTarget: (contactName: string) => `Emergency. Hold the red target to call ${contactName}.`,
   settingsAlertDetailIs: (verbosity: string) => `Settings. Alert detail is ${verbosity}.`,
 
@@ -24,8 +26,6 @@ export const mainCopy = {
   // backgrounding; Android real device behavior requires this line.
   guidingBackgrounded: "Cue moved to the background. Guiding has stopped.",
 
-  noteReadResult: (amount: string, lowConfidence: boolean) => `"${amount}."${lowConfidence ? " Low confidence — check again." : ""}`,
-
   alertDetailSet: (level: string, example: string) => `Alert detail set to ${level}. Example: "${example}"`,
   spatialToneOn: "Spatial tone on. A tone plays before each sentence.",
   spatialToneOff: "Spatial tone off.",
@@ -35,14 +35,6 @@ export const mainCopy = {
   profileSpoken: (name: string, email: string) => `Profile. ${name}, ${email}.`,
 
   // Static/UI strings not carried by speak() calls but shared across screens
-  noteHintBeforeRead: "Hold the note anywhere in view, then tap Read.",
-  noteHintAfterRead: "Read in 0.6 seconds.",
-  alertTitles: {
-    confidenceHigh: "Confidence High",
-    lowConfidence: "Low Confidence",
-  },
-  confidenceHighDetail: "No need to hold the note out again.",
-  lowConfidenceDetail: "Check again — the note may be folded.",
   searchHint: "Finding the place matters more than avoiding obstacles.",
   noResults: (query: string) => `Nothing matches "${query}". Try a saved place.`,
   placesIntro: "A vertical list, never a carousel. One tap starts guiding to that place.",

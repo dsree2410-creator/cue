@@ -9,7 +9,6 @@
 // SVGs as components).
 import {
   ArrowLeft,
-  Banknote,
   Briefcase,
   Camera,
   Check,
@@ -60,7 +59,6 @@ import {
 
 export const icons = {
   "arrow-left": ArrowLeft,
-  banknote: Banknote,
   briefcase: Briefcase,
   camera: Camera,
   check: Check,

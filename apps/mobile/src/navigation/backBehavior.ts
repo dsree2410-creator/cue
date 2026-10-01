@@ -79,8 +79,6 @@ export function resolveCoreBack(route: RouteKey, opts: { sosState?: SosState } =
 
     case "search":
       return { kind: "navigate", to: "places" };
-    case "currency":
-      return { kind: "navigate", to: "home" };
     case "profile":
       return { kind: "navigate", to: "settings" };
     case "addPlace":

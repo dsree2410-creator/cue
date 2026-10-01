@@ -7,7 +7,6 @@
 import {
   Archive,
   ArrowLeft,
-  Banknote,
   Check,
   ChevronRight,
   CircleAlert,
@@ -38,7 +37,6 @@ import {
 export const icons = {
   archive: Archive,
   "arrow-left": ArrowLeft,
-  banknote: Banknote,
   check: Check,
   "chevron-right": ChevronRight,
   "circle-alert": CircleAlert,

@@ -87,7 +87,7 @@ begin
   returning id into v_r220;
 
   insert into public.releases (version_name, version_code, release_notes, is_mandatory, state, created_by, apk_object_key, apk_file_name, apk_size_bytes, apk_sha256, published_by, published_at, created_at)
-  values ('2.3.0', 230, 'Adds currency recognition for 100 and 500 notes.', false, 'published', v_amara,
+  values ('2.3.0', 230, 'Adds brief, normal and detailed alert levels.', false, 'published', v_amara,
           'android/releases/230/cue-2.3.0-230.apk', 'cue-2.3.0-230.apk', 39430963, repeat('d', 64),
           v_amara, timestamptz '2026-08-09 16:42:00+00', timestamptz '2026-08-09 16:20:00+00')
   returning id into v_r230;

@@ -9,7 +9,6 @@ export const SCREEN_TITLES: Record<string, string> = {
   search: "Where to",
   places: "Places",
   guiding: "Guiding",
-  currency: "Read a note",
   log: "Log",
   settings: "Settings",
   sos: "Emergency",

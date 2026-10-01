@@ -45,9 +45,8 @@ describe("resolveCoreBack (Android hardware back on core-app screens)", () => {
     expect(resolveCoreBack("guiding")).toEqual({ kind: "stopGuidingThenNavigate", to: "home" });
   });
 
-  it("returns search to places and currency/profile to their owning screens", () => {
+  it("returns search and profile to their owning screens", () => {
     expect(resolveCoreBack("search")).toEqual({ kind: "navigate", to: "places" });
-    expect(resolveCoreBack("currency")).toEqual({ kind: "navigate", to: "home" });
     expect(resolveCoreBack("profile")).toEqual({ kind: "navigate", to: "settings" });
   });
 

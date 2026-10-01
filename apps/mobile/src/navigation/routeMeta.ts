@@ -24,7 +24,6 @@ export type RouteKey =
   | "search"
   | "places"
   | "guiding"
-  | "currency"
   | "log"
   | "settings"
   | "profile"
@@ -70,7 +69,6 @@ export const TAB_FOR_ROUTE: Partial<Record<RouteKey, TabId>> = {
   search: "places",
   places: "places",
   guiding: "home",
-  currency: "home",
   log: "log",
   settings: "settings",
   profile: "settings",

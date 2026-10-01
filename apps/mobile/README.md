@@ -4,7 +4,7 @@ The Phase 2 Android app: Expo Router (SDK 57) + TypeScript, matching the approve
 (`design/design_handoff_cue_final/`) pixel- and copy-faithfully. Real device capabilities
 (permissions, secure storage, app lifecycle, connectivity, APK download/install, dialer, share
 sheet, location, keep-awake) are genuine Android implementations; Cue's own hardware/AI (glasses,
-obstacle detection, currency recognition, text reading, voice input, route guidance) are
+obstacle detection, text reading, voice input, route guidance) are
 simulated behind interfaces a later phase can swap for the real thing; every backend call is a
 mock mirroring Phase 1's Supabase/R2 contract exactly — this app never calls a real backend.
 

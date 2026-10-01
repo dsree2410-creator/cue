@@ -42,6 +42,10 @@ status current as of that date, cited inline).
   end-to-end); the specific strings this document depends on (Guiding/Currency screen copy) came
   from the live screen source above, which was built copy-faithful to that bundle.
 
+> *§0 records what was read when this document was written. `currency.tsx`,
+> `SimulatedCurrencyRecognizer` and the `CurrencyRecognizer` contract listed above were removed
+> afterwards by PS1 (see §4.5) and no longer exist.*
+
 ---
 
 ## 1. R1 — The actual budget, derived from the existing code
@@ -410,33 +414,27 @@ by wiring up an existing library. No production-grade, freely licensable, pretra
 currency classifier was found in this session's research that could simply be dropped in.
 
 **Honest estimate of what it takes:** a labelled dataset covering all denominations in circulation,
-in worn/folded/poor-light conditions (not just crisp studio photos — the exact condition ML Kit-
-style generic training data would never include and that real Indian banknotes very often are in),
-model training/validation, and a confidence-threshold tuning pass against real misclassification
-cases — this is realistically its own multi-week workstream with its own data-collection phase,
-not a task that fits inside "Stage S4, if approved" as originally scoped in the brief's own
-timeline. **Recommendation (§5, P10): out of scope for this MVP.** The simulated
-`CurrencyRecognizer` stays exactly as-is, made unambiguously labeled as simulated in any
-developer-facing diagnostics (§5, S5 in the implementation stages), and the report will say
-plainly that currency recognition is not real yet — per the brief's own explicit instruction for
-this exact scenario. The existing simulated implementation's `lowConfidence` flag and the design's
-Low Confidence UI state are correctly built already and should stay wired exactly as they are for
-whenever a real classifier does arrive — a confidently wrong denomination costs the user real
-money, which is exactly the failure mode that UI state exists to prevent.
+in worn/folded/poor-light conditions (not just crisp studio photos — the exact condition generic
+training data would never include and that real Indian banknotes very often are in), model
+training/validation, and a confidence-threshold tuning pass against real misclassification cases —
+realistically its own multi-week workstream with its own data-collection phase, not a task that
+fits inside a perception MVP built on one Android phone.
 
-**Site-copy finding, checked directly since it bears on what the user asked to decide.** The
-public marketing site (`apps/web/src/copy/site.ts`, a "Currency Recognition" feature card) already
-states, in the present tense: *"Identifies currency notes through the camera and speaks their
-value."* This describes the real capability this document recommends stay out of scope for the
-MVP — the site currently claims a capability that does not exist yet (only the simulated
-implementation does). A second, separate inconsistency found alongside this: the site's own visual
-example for that card (`apps/web/src/components/site/sections/Features.tsx`) shows **"500 LKR"**
-("Five hundred rupees") — Sri Lankan Rupees, not Indian Rupees — while every other product decision
-(D12, M13) fixes the target market as India. Neither is a perception-architecture question and
-neither has been touched — `apps/web` is out of scope for this brief — but both are concrete,
-checkable facts worth accounting for when deciding what the site should say: at minimum, the
-"speaks their value" claim overstates current reality, and the example denomination doesn't match
-the stated target currency either way.
+**Recommendation (§5, P10, approved): remove currency recognition from the product entirely.**
+Not defer it, not keep the simulated reader, not hide it behind a flag. The reasoning, which is now
+also recorded as decision **PS1** in `docs/decisions.md`:
+
+1. No general detector recognises Indian banknotes (above), so there is nothing to wire up.
+2. A real classifier is a separate dataset-and-training workstream, not an MVP task.
+3. **A confidently wrong denomination costs the user money**, and a blind or low-vision user cannot
+   cross-check a note by sight. The existing simulated recogniser returns a *random* note; leaving
+   it in the product beside real perception would put a fake, confidently spoken answer next to real
+   ones, and labelling it "simulated" in a developer view does nothing for the person holding the
+   phone. Removing it is safer than labelling it.
+
+The feature surface was deleted in one commit (*"Remove currency recognition from the MVP (PS1)"*)
+so it can be reverted whole if a real classifier is ever built. This supersedes this document's
+earlier recommendation that the simulated `CurrencyRecognizer` "stays exactly as-is".
 
 [⁵] "A comprehensive dataset of damaged banknotes in Indian currency (Rupees) for analysis and
 classification," NCBI/PMC (https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10618687/) — accessed via
@@ -574,12 +572,12 @@ spoken as raw model output.
 up to the point real misses become frequent) confirmed; the starting confidence threshold and
 achievable frame rate are exactly what the spike measures.
 
-**P10 — Approved: currency stays simulated, explicitly labeled as such.** Additional finding,
-not part of the original proposal: the public website already advertises this feature as real
-("speaks their value," present tense) and its example uses LKR rather than INR — see §4.5's new
-site-copy subsection for both facts, checked directly against `apps/web/src/copy/site.ts` and
-`Features.tsx`. Not touched (out of scope for this brief), but handed to you as-is since you asked
-what the site currently says.
+**P10 — Approved, revised: currency recognition is removed from the product.** Originally proposed
+as "out of scope, simulated stays, labelled as such"; the product owner decided on full removal
+instead (2026-10-01) — see §4.5 for the reasoning and decision **PS1** in `docs/decisions.md`. It is
+implemented as one clearly-labelled commit so it can be reverted whole. This also settles what the
+public site says: the Currency Recognition feature card was removed from the Key features section
+along with the app feature, so the site no longer advertises a capability the product does not have.
 
 **Answered directly: does Telugu appear anywhere in Cue's actual use case?** No — no document in
 this repo names Telugu, Tamil, or Kannada as a requirement. What's decided is a general India-based

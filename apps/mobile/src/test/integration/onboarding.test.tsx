@@ -56,7 +56,6 @@ describe("Onboarding journey (signup → permissions → pairing → aim → pra
     await waitFor(() => expect(utils.getPathname()).toBe("/home"));
 
     expect(await readSetupComplete()).toBe(true);
-    expect(screen.getByText("Read a note")).toBeTruthy();
     expect(screen.getByText("Emergency call")).toBeTruthy();
     expect(screen.getByText("Start guiding")).toBeTruthy();
   });

@@ -1,4 +1,4 @@
-# Cue — Decisions (Phase 1: D1–D15, Phase 2: M1–M19)
+# Cue — Decisions (Phase 1: D1–D15, Phase 2: M1–M19, Phase 3: W1–W20, product scope: PS1)
 
 This document records every open decision from the Phase 1 and Phase 2 prompts, the confirmed
 answer, and any discrepancy found between the design bundle and the master prompt's assumed
@@ -344,6 +344,10 @@ because `expo-speech`/Android TTS engines read the ₹ glyph inconsistently (som
 spell "rupee sign") — verified only via the engine's documented text-normalization behavior in
 this sandbox (no device to listen on; see `docs/phase-2-report.md` → "Not Tested").
 
+> **Superseded in part by PS1 (below):** the currency-amount normalization was removed along with
+> the currency feature — nothing in the app speaks a ₹ amount any more. The `en-IN` voice
+> selection above is unchanged.
+
 ## M14 — When setup runs
 
 **Decision:** Accept default, explicitly flagged as new behavior. Setup completion is persisted
@@ -407,8 +411,9 @@ the same traceability the M1–M19 decisions get:
 - **Guiding**: back stops the detection engine before returning to Home — leaving it running would
   keep speaking alerts for a screen that's no longer shown, breaking the same guarantee `go()`
   already gives every other transition away from `guiding`.
-- **Search / Currency / Profile**: back returns to the screen each was reached from (Places, Home,
-  Settings respectively).
+- **Search / Profile**: back returns to the screen each was reached from (Places, Settings
+  respectively). *(This row originally also covered Currency → Home; the Currency screen was
+  removed by PS1.)*
 - **Add a place / Emergency contact** (M11 design-gap screens): back returns to Places/Settings.
 - **Optional update** (M8): back dismisses it, same as its own "Not now".
 - **Mandatory update** (M9): back is blocked entirely — only the screen's own Emergency-call button
@@ -675,3 +680,74 @@ as the design already specifies.
 `acceptUrlFor()` needs no code change. The two landing pages with no design counterpart
 (forgot-password confirmation, reset-password form) are built in the login-card style; their copy
 is listed in the Phase 3 report's "Design Gaps and Adaptations".
+
+---
+
+# Product-scope decisions (PS1–), made after Phase 4
+
+Decisions that change what the product *is*, rather than how a designed feature is built. Numbered
+PS1, PS2, … so they can't be confused with the phase-scoped D/M/W series above. Each one names the
+single commit that implements it so it can be reverted whole.
+
+## PS1 — Currency recognition is removed from the MVP
+
+**Decision (2026-10-01, product owner):** Remove currency recognition from the product entirely.
+This is **not** a deferral behind a feature flag and not a "simulated, labelled as such" feature —
+the code, copy, screen, route, contract and marketing card are deleted. It is implemented as one
+clearly-labelled commit (*"Remove currency recognition from the MVP (PS1)"*) so that, if a real
+classifier is ever built, `git revert` of that commit restores the whole feature surface in one step.
+
+**Why** (the reasoning is in `docs/perception-research.md` §4.5):
+
+1. **No general detector recognises Indian banknotes.** Off-the-shelf on-device detectors
+   (COCO-trained models, ML Kit) have no banknote class, and ML Kit Text Recognition reads
+   characters, not note designs. Nothing can be dropped in.
+2. **A real classifier is its own workstream.** It needs a labelled dataset across every
+   denomination in circulation, in the conditions real notes are actually in (folded, worn, damaged,
+   poor light — published Indian-note datasets are 3,700–10,000+ images and still treat damaged
+   notes as a separate problem), then training, validation, and threshold tuning against real
+   misclassifications. That does not fit inside a perception MVP built on a single Android phone.
+3. **A confidently wrong denomination costs the user money.** For a blind or low-vision user who
+   cannot cross-check a note by sight, a spoken "₹500" for a ₹50 is an actively harmful answer, not a
+   degraded one. Shipping a simulated reader that returns a *random* note — which is all the current
+   implementation can do — alongside real perception would put a fake, confidently-spoken answer
+   next to real ones. Removing it is safer than labelling it.
+
+**What was removed**
+
+- *App:* the Currency screen and route (`src/app/currency.tsx`, its test), the "Read a note"
+  button on Home and its `goCurrency` handler, the `currency` screen title / `RouteKey` / tab
+  mapping / hardware-back case, the `CurrencyRecognizer` + `CurrencyReadResult` contract, the
+  `SimulatedCurrencyRecognizer` (and test) and its `services.currency` entry, every currency string
+  in `copy/main.ts` (`holdNoteInView`, `noteReadResult`, the note hints, the confidence alert titles
+  and details), the ₹→"rupees" speech normalisation in `SpeechController` (its only purpose was
+  currency reads — see M13), and the now-unused `banknote` icon.
+- *Home layout:* "Emergency call" is now full width, filling the space the 2-up grid left.
+- *Website:* the Currency Recognition feature card and its mini-visual; the Key features grid is
+  now 3-across from 1024px up and a single column below (the 768–1023 range is deliberately one
+  column rather than a 2+1 layout so no card is orphaned or stretched; verified at 1180/1024/768/360).
+- *Sample data:* the 2.3.0 sample release note (`supabase/seed.sql` and the web mock fixtures) no
+  longer mentions currency recognition.
+- *Tests:* the copy-completeness test no longer expects the removed prototype string
+  (*"Hold the note anywhere in view."*). Instead the removed strings are listed in
+  `REMOVED_PROTOTYPE_STRINGS` and the catalogue is asserted **not** to contain them, so they are an
+  intentional, visible exclusion — the same way the two M7 SOS lines are — and re-adding one is a
+  reviewed decision rather than an accident.
+
+**Verified not affected:** Phase 1's schema, RPCs, Edge Functions, pgTAP tests and `packages/shared`
+contain no currency reference (searched for currency / banknote / rupee / denomination / ₹; the only
+hit anywhere under `supabase/` was the `seed.sql` sample release note above, and `saved_places.note`
+is an unrelated free-text place note). No migration is needed, and the hosted project is unchanged.
+
+**Left as-is on purpose**
+
+- `design/design_handoff_cue_final/` (the original design bundle) still contains the currency screen
+  and website card. It is the frozen source-of-truth reference, not shipped code; it is not edited.
+- `docs/phase-2-report.md` is a point-in-time report and still describes the Currency screen as
+  built in Phase 2. It is historical; this decision supersedes it.
+- `formatAlert`, the `DetectionEngine` contract and the alert-confidence concepts elsewhere in the
+  app are unrelated to currency and are untouched.
+
+**If a real classifier is ever built:** revert the PS1 commit to get the screen, contract and tests
+back, then replace `SimulatedCurrencyRecognizer` with a real implementation behind the same
+interface — and decide the website copy at that point, not before.

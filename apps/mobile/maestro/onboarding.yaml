@@ -40,5 +40,5 @@ appId: com.cue.app
 - tapOn: "Finish setup"
 
 # Home
-- assertVisible: "Read a note"
+- assertVisible: "Start guiding"
 - assertVisible: "Emergency call"

@@ -31,17 +31,6 @@ export interface DetectionEngine {
   describeAhead(): DetectedAlert;
 }
 
-export interface CurrencyReadResult {
-  amount: string;
-  lowConfidence: boolean;
-}
-
-export interface CurrencyRecognizer {
-  /** Picks a random note as the prototype's readNote() does
-   * (₹500/₹200/₹100 low-confidence/₹50). */
-  readNote(): Promise<CurrencyReadResult>;
-}
-
 export interface TextReader {
   /** Prototype's aimNext(): "Platform 3 — Trains to Central". */
   readAimedText(): Promise<string>;

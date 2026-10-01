@@ -209,7 +209,7 @@ export function buildReleases(): MockReleaseRecord[] {
       id: R230,
       versionName: "2.3.0",
       versionCode: 230,
-      releaseNotes: "Adds currency recognition for 100 and 500 notes.",
+      releaseNotes: "Adds brief, normal and detailed alert levels.",
       isMandatory: false,
       state: "published",
       createdBy: AMARA,

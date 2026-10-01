@@ -60,13 +60,6 @@ export const siteCopy = {
         title: "Location Awareness",
         body: "Helps you understand where you are and navigate unfamiliar places.",
       },
-      {
-        icon: "banknote",
-        iconBg: "#E8EDF6",
-        iconColor: "#0F1F3D",
-        title: "Currency Recognition",
-        body: "Identifies currency notes through the camera and speaks their value.",
-      },
     ] as const,
   },
   howItWorks: {

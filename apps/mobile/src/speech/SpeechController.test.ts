@@ -1,4 +1,4 @@
-import { SpeechController, type SpeechEngine, normalizeForSpeech } from "./SpeechController.ts";
+import { SpeechController, type SpeechEngine } from "./SpeechController.ts";
 import { formatAlert } from "./formatAlert.ts";
 
 // Manual fake engine: synchronous, calls onDone immediately unless told to
@@ -122,19 +122,5 @@ describe("SpeechController priorities", () => {
     controller.speak("Signed in. Cue is on, earphones connected. Read aloud is on.");
     expect(seen).toEqual(["Signed in. Cue is on, earphones connected. Read aloud is on."]);
     expect(controller.getLastSpoken()).toBe(seen[0]);
-  });
-});
-
-describe("normalizeForSpeech", () => {
-  it("rewrites a rupee amount into words a TTS engine reads reliably", () => {
-    expect(normalizeForSpeech('"₹500."')).toBe('"500 rupees."');
-  });
-
-  it("handles comma-separated amounts", () => {
-    expect(normalizeForSpeech("₹1,200 total")).toBe("1200 rupees total");
-  });
-
-  it("leaves text with no currency untouched", () => {
-    expect(normalizeForSpeech("Turn right in 5 meters.")).toBe("Turn right in 5 meters.");
   });
 });

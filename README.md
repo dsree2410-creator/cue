@@ -2,9 +2,9 @@
 
 AI-powered assistive system that helps visually impaired people move around safely and
 independently. A camera on glasses connects to an Android phone; the Cue Android app does
-on-device detection and speaks alerts through earphones. Detection, currency recognition, text
-reading and the guiding alert pipeline all run on-device — no camera frames, audio or detection
-output are ever sent to or stored in the backend.
+on-device detection and speaks alerts through earphones. Detection, text reading and the guiding
+alert pipeline all run on-device — no camera frames, audio or detection output are ever sent to or
+stored in the backend.
 
 This repository contains **Phase 1: the Supabase backend + Cloudflare R2 + data/security
 foundation**, and **Phase 2: the Android app** (`apps/mobile`) that consumes it — a mock backend

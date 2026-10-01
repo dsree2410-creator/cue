@@ -3,7 +3,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import HomeScreen from "./home.tsx";
 import SearchScreen from "./search.tsx";
-import CurrencyScreen from "./currency.tsx";
 import SosScreen from "./sos.tsx";
 import SettingsScreen from "./settings.tsx";
 import PermissionsScreen from "./permissions.tsx";
@@ -12,7 +11,7 @@ import { persistSetupComplete } from "@/navigation/setupGate.ts";
 
 function renderHome() {
   return renderRoute(
-    { home: HomeScreen, search: SearchScreen, currency: CurrencyScreen, sos: SosScreen, settings: SettingsScreen, permissions: PermissionsScreen },
+    { home: HomeScreen, search: SearchScreen, sos: SosScreen, settings: SettingsScreen, permissions: PermissionsScreen },
     { initialUrl: "/home" },
   );
 }
@@ -34,10 +33,9 @@ describe("HomeScreen", () => {
     expect(utils.getPathname()).toBe("/search");
   });
 
-  it("navigates to currency from Read a note", async () => {
-    const utils = await renderHome();
-    await fireEvent.press(screen.getByText("Read a note"));
-    expect(utils.getPathname()).toBe("/currency");
+  it("no longer offers a Read a note action", async () => {
+    await renderHome();
+    expect(screen.queryByText("Read a note")).toBeNull();
   });
 
   it("navigates to sos from Emergency call", async () => {

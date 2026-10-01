@@ -71,11 +71,6 @@ export default function HomeScreen() {
     router.push("/search");
   }
 
-  function goCurrency() {
-    speech.speak(mainCopy.holdNoteInView);
-    router.push("/currency");
-  }
-
   function goSos() {
     speech.speak(mainCopy.emergencyHoldTarget(contactName));
     router.push("/sos");
@@ -108,18 +103,9 @@ export default function HomeScreen() {
         Start guiding
       </Button>
 
-      <View style={{ flexDirection: "row", gap: 14 }}>
-        <View style={{ flex: 1 }}>
-          <Button tone="accent" size="md" fullWidth icon="banknote" onPress={goCurrency}>
-            Read a note
-          </Button>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button tone="danger" size="md" fullWidth icon="phone" onPress={goSos}>
-            Emergency call
-          </Button>
-        </View>
-      </View>
+      <Button tone="danger" size="md" fullWidth icon="phone" onPress={goSos}>
+        Emergency call
+      </Button>
 
       <Text
         style={{

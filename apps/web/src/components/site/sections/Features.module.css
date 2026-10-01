@@ -26,9 +26,13 @@
   grid-template-columns: 1fr;
 }
 
-@media (min-width: 768px) {
+/* Three cards: 3-across on desktop, single column below. The 768–1023
+   range stays single-column rather than 2+1 so no card is orphaned or
+   stretched to double width, and 3-across is only used where each card
+   is wide enough (≥ ~260px of content) for its mini-visual to fit. */
+@media (min-width: 1024px) {
   .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -158,32 +162,4 @@
   height: 10px;
   border-radius: 999px;
   flex: none;
-}
-
-/* Currency recognition card */
-.currencyVisual {
-  background: var(--cue-navy);
-}
-.currencySwatch {
-  width: 76px;
-  height: 44px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px dashed rgba(255, 255, 255, 0.45);
-  flex: none;
-}
-.currencyText {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.currencyAmount {
-  font-size: 19px;
-  font-weight: 700;
-  color: var(--cue-amber);
-  font-family: var(--font-primary);
-}
-.currencyQuote {
-  font-size: 14px;
-  color: #d6e3e8;
 }

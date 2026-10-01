@@ -19,4 +19,4 @@ appId: com.cue.app
     timeout: 5000
 - tapOn: "Repeat"
 - tapOn: "Stop"
-- assertVisible: "Read a note"
+- assertVisible: "Emergency call"
