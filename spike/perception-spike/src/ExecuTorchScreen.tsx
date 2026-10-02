@@ -34,7 +34,8 @@ export function ExecuTorchScreen() {
       const decodeMs = Date.now() - inferenceStart;
       const detections = await detector.detectObjects(image);
       const inferenceMs = Date.now() - inferenceStart;
-      const top = [...detections].sort((a, b) => b.confidence - a.confidence)[0];
+      const ranked = [...detections].sort((a, b) => b.confidence - a.confidence);
+      const top = ranked[0];
       samplesRef.current.push({
         captureMs,
         inferenceMs,
@@ -42,10 +43,14 @@ export function ExecuTorchScreen() {
         topLabel: top ? String(top.label) : undefined,
         topScore: top?.confidence,
       });
+      const topThree = ranked
+        .slice(0, 3)
+        .map((d) => `${String(d.label)} ${(d.confidence * 100).toFixed(0)}%`)
+        .join("\n  ");
       setLog(
-        `samples: ${samplesRef.current.length}\n` +
-          `capture: ${captureMs}ms, decode: ${decodeMs}ms, decode+inference: ${inferenceMs}ms\n` +
-          `detections: ${detections.length}${top ? ` (top: ${String(top.label)} @ ${(top.confidence * 100).toFixed(0)}%)` : ""}`,
+        `detections (${detections.length}), best 3:\n  ${topThree || "none"}\n` +
+          `samples: ${samplesRef.current.length}\n` +
+          `capture: ${captureMs}ms, decode: ${decodeMs}ms, decode+inference: ${inferenceMs}ms`,
       );
     },
   });
@@ -84,6 +89,7 @@ export function ExecuTorchScreen() {
       <CameraView ref={cameraRef} style={styles.camera} facing="back" />
       <ScrollView style={styles.panel}>
         <Text style={styles.heading}>ExecuTorch SSDLite-MobileNetV3 — {status}</Text>
+        <Text style={styles.log}>{log}</Text>
         <Text style={styles.checklistItem}>
           1) Shutter silence first: tap Start, listen for any click on each capture, then record what you heard.
         </Text>
@@ -98,7 +104,6 @@ export function ExecuTorchScreen() {
           <Button title={running ? "Running..." : "Start"} onPress={handleStart} disabled={running || !detector.isReady} />
           <Button title="Stop & summarize" onPress={handleStop} disabled={!running} />
         </View>
-        <Text style={styles.log}>{log}</Text>
       </ScrollView>
     </View>
   );
@@ -107,7 +112,7 @@ export function ExecuTorchScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   camera: { flex: 1 },
-  panel: { maxHeight: 280, backgroundColor: "#0F1F3D", padding: 12 },
+  panel: { maxHeight: 340, backgroundColor: "#0F1F3D", padding: 12 },
   heading: { color: "#fff", fontWeight: "700", marginBottom: 8 },
   checklistItem: { color: "#d6e3e8", marginBottom: 8, fontSize: 13 },
   row: { flexDirection: "row", gap: 12, marginBottom: 8 },

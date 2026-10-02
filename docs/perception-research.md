@@ -305,6 +305,52 @@ package, three things changed the plan:
 Also confirmed: licence is MIT in the shipped package (LICENSE file read, 0.10.4); requires the New
 Architecture, Android 13+ at runtime, a development build, and downloads the model on first launch.
 
+### 3.2 First on-device results (2026-10-02) — Samsung Galaxy A35, Android 16
+
+Still-capture route (`expo-camera` + Skia decode + ExecuTorch SSDLite-MobileNetV3), development
+build, screen on. **Preliminary: 6 hand-picked objects, one frame each, top-1 label only — no
+rates can be derived from this.**
+
+| Check | Result |
+|---|---|
+| Shutter silent (`shutterSound:false`, `skipProcessing:true`) | **Pass** — silent on the A35 (P3's gate) |
+| Capture time | ~310–320 ms |
+| JPEG decode (Skia) | ~420–445 ms |
+| Decode + detection | ~610–620 ms → detection itself ≈ 190 ms |
+| Cycle | ~0.9 s → about 1 detection/second |
+| Battery | 47% → 42% over ~3–5 min (≈1–1.7 %/min, screen on, dev build) |
+| Thermal | not reported |
+
+| Shown | Top-1 label | Conf. | Correct? |
+|---|---|---|---|
+| Bottle | dining table | 86% | no* |
+| Person | person | 100% | yes |
+| Chair | chair | 65% | yes |
+| Bowl | bowl | 65% | yes |
+| Chair | wine glass | 86% | no* |
+| Door | refrigerator | 76% | no (COCO has no "door") |
+
+\* The spike printed only the single highest-confidence label, so the correct class may have been
+detected at a lower confidence, and the scene may genuinely have contained a table/glass. The spike
+now prints the top 3.
+
+**What this establishes, and what it does not**
+
+1. **Latency misses the §1 budget.** ~0.9 s per cycle against a <500 ms target for objects inside
+   ~3 m, before any speech time. Decode (~440 ms) costs more than detection (~190 ms), and capture
+   adds ~310 ms. The live-frame route removes both; still-capture cannot reach the target as built.
+2. **Confidence cannot be used to filter wrong labels.** Three wrong labels scored 76–86% while two
+   correct ones scored 65%. This undermines P9's plan to tune a confidence threshold: any threshold
+   high enough to drop "refrigerator" would also drop the correct chair and bowl.
+3. **Out-of-vocabulary objects are forced into the nearest class.** The model only knows 80 COCO
+   classes (no door, pole, wall, kerb, stairs), so a door becomes "refrigerator". This is expected,
+   not a defect, but it means speaking the model's label verbatim would regularly tell the user
+   something false.
+4. **Only "person" was reliable** in this sample (100%).
+5. **Battery:** about 1–1.7 % per minute extrapolates to roughly 1–1.5 hours of continuous use. The
+   reading is coarse (1% steps, unmeasured duration) and inflated by screen-on and a dev build, so
+   treat it as an order of magnitude, not a figure.
+
 
 ---
 
