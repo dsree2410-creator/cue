@@ -817,7 +817,11 @@ Apache-2.0. It is about 7× slower (~1.1 s per frame), which is accepted.
   block from the root manifest.
 - `expo-camera` config plugin added (camera permission text; no audio). `expo-dev-client` moved
   to `dependencies` so it is autolinked in the EAS build.
-- `apps/mobile/eas.json` (development profile, APK, **arm64-v8a only**: the first full build's Gradle process was killed during the C++ compile of ExecuTorch, Skia and Worklets for four chip types at once, which looks like running out of memory on the build machine. `ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a` cuts the native work to one ABI. The dev APK therefore runs on real arm64 phones such as the Galaxy A35, not on x86 emulators.) The EAS project ID is set by hand in
+- `apps/mobile/eas.json` (development profile, APK, **arm64-v8a only**: the first full build's Gradle process was killed during the C++ compile of ExecuTorch, Skia and Worklets for four chip types at once, which looks like running out of memory on the build machine. `ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a` cuts the native work to one ABI. The dev APK therefore runs on real arm64 phones such as the Galaxy A35, not on x86 emulators.)
+  The second arm64-only build still lost its Gradle process, now during the Reanimated C++ compile
+  while ExecuTorch and Skia were also compiling, so `app.config.ts` also sets
+  `org.gradle.parallel=false` and `org.gradle.workers.max=1` (a small config plugin writing
+  `gradle.properties`): one native library at a time. Slower, flat memory. Still unverified on EAS. The EAS project ID is set by hand in
   `app.config.ts` (`extra.eas.projectId`), because `eas init` cannot write into a dynamic config.
 - **The main app can no longer show real detection in Expo Go.** It needs one EAS development
   build (one of the free tier's 15 Android builds a month, P1).

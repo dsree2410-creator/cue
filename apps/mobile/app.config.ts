@@ -1,4 +1,5 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
+import { withGradleProperties, type ConfigPlugin } from "expo/config-plugins";
 
 // Single source of truth for version identity (M18). versionCode must always
 // increase and is never reused (enforced by Phase 1's DB constraint/trigger
@@ -16,7 +17,21 @@ export const APP_VERSION_CODE = MAJOR * 10000 + MINOR * 100 + PATCH;
 // same keystore — see docs/decisions.md and docs/environment.md.
 const ANDROID_PACKAGE = "com.cue.app";
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
+// The first EAS dev builds with real on-device detection died with "Gradle
+// build daemon disappeared unexpectedly" in the middle of the C++ compile of
+// react-native-executorch, Skia and Reanimated: Gradle was compiling several
+// of those libraries at once and the build worker ran out of memory. Running
+// one task at a time makes the build slower but keeps memory flat.
+const withSerialNativeBuild: ConfigPlugin = (cfg) =>
+  withGradleProperties(cfg, (c) => {
+    const settings: Record<string, string> = { "org.gradle.parallel": "false", "org.gradle.workers.max": "1" };
+    c.modResults = c.modResults.filter((item) => item.type !== "property" || !(item.key in settings));
+    for (const [key, value] of Object.entries(settings)) c.modResults.push({ type: "property", key, value });
+    return c;
+  });
+
+export default ({ config }: ConfigContext): ExpoConfig =>
+  withSerialNativeBuild({
   ...config,
   name: "Cue",
   slug: "cue",
