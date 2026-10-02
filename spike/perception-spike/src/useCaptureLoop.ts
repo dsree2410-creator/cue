@@ -15,6 +15,8 @@ export interface CaptureLoopOptions {
    * against, not a claim about what's achievable. */
   intervalMs?: number;
   onFrame: (uri: string, captureMs: number, info: PhotoInfo) => void | Promise<void>;
+  /** Called when taking the photo or processing it throws — previously swallowed silently. */
+  onError?: (err: unknown) => void;
 }
 
 /**
@@ -51,6 +53,7 @@ export function useCaptureLoop(cameraRef: React.RefObject<CameraView | null>, op
       }
     } catch (err) {
       console.warn("[perception-spike] capture failed", err);
+      opts.onError?.(err);
     } finally {
       busyRef.current = false;
     }

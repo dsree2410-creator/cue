@@ -113,6 +113,8 @@ export function ExecuTorchScreen({
   // risked a black preview while Android released the previous instance.
   const [camKey, setCamKey] = useState(0);
   const [cameraStatus, setCameraStatus] = useState("starting…");
+  const [frameErrors, setFrameErrors] = useState(0);
+  const [lastError, setLastError] = useState("");
 
   const requestedSize = SIZE_OPTIONS[sizeIdx]!;
   const pictureSize = resolveSize(requestedSize, availableSizes);
@@ -128,6 +130,10 @@ export function ExecuTorchScreen({
 
   const { running, start, stop } = useCaptureLoop(cameraRef, {
     intervalMs: 1000,
+    onError: (err) => {
+      setFrameErrors((n) => n + 1);
+      setLastError(err instanceof Error ? err.message : String(err));
+    },
     onFrame: async (uri, captureMs, info: PhotoInfo) => {
       if (!detector.detectObjects) return;
       const t0 = Date.now();
@@ -201,6 +207,8 @@ export function ExecuTorchScreen({
   }, [modelKey]);
 
   const handleStart = async () => {
+    setFrameErrors(0);
+    setLastError("");
     samplesRef.current = [];
     recentRef.current = [];
     startTimeRef.current = Date.now();
@@ -323,6 +331,11 @@ export function ExecuTorchScreen({
 
         <ScrollView keyboardShouldPersistTaps="handled">
           {note ? <Text style={styles.note}>{note}</Text> : null}
+          {frameErrors > 0 ? (
+            <Text style={styles.error}>
+              {frameErrors} frame(s) failed — last error: {lastError}
+            </Text>
+          ) : null}
           <View style={styles.readoutRow}>
             {previewUri ? <Image source={{ uri: previewUri }} style={styles.preview} resizeMode="contain" /> : null}
             <Text style={[styles.log, styles.flex1]}>{log}</Text>
@@ -388,6 +401,7 @@ const styles = StyleSheet.create({
   heading: { color: "#fff", fontWeight: "700", marginBottom: 6 },
   checklistItem: { color: "#d6e3e8", marginVertical: 8, fontSize: 13 },
   note: { color: "#ffd479", marginBottom: 6, fontSize: 13 },
+  error: { color: "#ff8080", marginBottom: 6, fontSize: 13, fontWeight: "700" },
   row: { flexDirection: "row", gap: 12, marginBottom: 8, alignItems: "center" },
   log: { color: "#fff", fontFamily: "monospace", marginTop: 4, fontSize: 12 },
   preview: { width: 130, height: 130, backgroundColor: "#000" },
