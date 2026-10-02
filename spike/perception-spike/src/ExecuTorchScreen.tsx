@@ -15,7 +15,7 @@ import { CameraView } from "expo-camera";
 import * as Device from "expo-device";
 import { useObjectDetector } from "react-native-executorch";
 import { useCaptureLoop, type PhotoInfo } from "./useCaptureLoop";
-import { decodeJpegToRgba } from "./decodeImage";
+import { decodeJpegToRgba, type RotationMode } from "./decodeImage";
 import { readBatteryPct, summarize, formatSummaryForReport, type CaptureSample } from "./metrics";
 import { buildReport, type FrameSample, type SessionInfo, type Trial } from "./report";
 
@@ -43,6 +43,7 @@ const SIZE_OPTIONS = ["320x240", "640x480", "1280x960", "full"] as const;
 const DEFAULT_SIZE_INDEX = 1;
 const QUICK_OBJECTS = ["person", "chair", "bottle", "laptop", "bed", "table", "cup", "phone", "bag", "sink", "door", "fan"];
 const WINDOW = 5; // frames kept for each recorded trial
+const ROTATION_MODES: RotationMode[] = ["auto", 0, 90, 180, 270];
 
 /** Pick the camera's own 4:3 size nearest the target, so Android doesn't round a 16:9 request down to something tiny. */
 function resolveSize(target: string, available: string[]): string | undefined {
@@ -79,7 +80,9 @@ export function ExecuTorchScreen({
   const samplesRef = useRef<CaptureSample[]>([]);
   const recentRef = useRef<FrameSample[]>([]);
   const startTimeRef = useRef<number>(0);
-  const [rotateFix, setRotateFix] = useState(true);
+  const [rotIdx, setRotIdx] = useState(0);
+  const rotationMode = ROTATION_MODES[rotIdx]!;
+  const [lastApplied, setLastApplied] = useState<number | undefined>(undefined);
   const [sizeIdx, setSizeIdx] = useState(DEFAULT_SIZE_INDEX);
   const [availableSizes, setAvailableSizes] = useState<string[]>([]);
   const [shown, setShown] = useState("");
@@ -102,12 +105,13 @@ export function ExecuTorchScreen({
     onFrame: async (uri, captureMs, info: PhotoInfo) => {
       if (!detector.detectObjects) return;
       const t0 = Date.now();
-      const image = await decodeJpegToRgba(uri, rotateFix && info.width > info.height);
+      const image = await decodeJpegToRgba(uri, rotationMode);
       const decodeMs = Date.now() - t0;
       const t1 = Date.now();
       const detections = await detector.detectObjects(image, { confidenceThreshold: COMPARISON_THRESHOLD });
       const detectMs = Date.now() - t1;
       setPreviewUri(image.previewUri);
+      setLastApplied(image.rotation);
       const ranked = [...detections].sort((a, b) => b.confidence - a.confidence);
       const top = ranked[0];
       samplesRef.current.push({
@@ -128,6 +132,10 @@ export function ExecuTorchScreen({
           photoH: info.height,
           modelW: image.width,
           modelH: image.height,
+          exifOrientation: info.exifOrientation,
+          decodedW: image.srcW,
+          decodedH: image.srcH,
+          rotation: image.rotation,
         },
       ].slice(-WINDOW);
       const topThree = ranked
@@ -138,7 +146,8 @@ export function ExecuTorchScreen({
         `best 3 of ${detections.length}:\n  ${topThree || "none"}\n` +
           `frames: ${samplesRef.current.length}\n` +
           `shutter ${captureMs}ms | decode ${decodeMs}ms | detect ${detectMs}ms\n` +
-          `photo ${info.width}x${info.height} (asked ${pictureSize ?? "full"}), model saw ${image.width}x${image.height}`,
+          `camera said ${info.width}x${info.height} (EXIF ${info.exifOrientation ?? "?"}), decoded ${image.srcW}x${image.srcH}\n` +
+          `rotated ${image.rotation}°, model saw ${image.width}x${image.height}`,
       );
     },
   });
@@ -182,7 +191,8 @@ export function ExecuTorchScreen({
       shown: what,
       modelKey,
       modelLabel,
-      rotateFix,
+      rotateFix: rotationMode !== 0,
+      rotationMode: String(rotationMode),
       requestedSize,
       frames: [...recentRef.current],
     });
@@ -282,10 +292,11 @@ export function ExecuTorchScreen({
           <Text style={styles.checklistItem}>Recorded: {session.shutter}</Text>
 
           <Button
-            title={`Rotate fix: ${rotateFix ? "ON (upright)" : "OFF (sideways)"} — tap to switch`}
-            onPress={() => setRotateFix((v) => !v)}
+            title={`Rotation: ${rotationMode === "auto" ? `auto${lastApplied !== undefined ? ` (applied ${lastApplied}°)` : ""}` : `${rotationMode}°`} — tap for next`}
+            onPress={() => setRotIdx((i) => (i + 1) % ROTATION_MODES.length)}
             disabled={running}
           />
+          <Text style={styles.checklistItem}>Make the thumbnail upright: if it is sideways or upside-down, Stop, tap Rotation until it is, then Start.</Text>
           <View style={styles.gap} />
           <Button
             title={`Photo size: ${requestedSize} → camera gives ${pictureSize ?? "full"} — tap for next`}

@@ -21,37 +21,61 @@ export interface DecodedImage {
   readonly layout: "hwc";
   /** data: URI of exactly the pixels handed to the model, for on-screen inspection. */
   readonly previewUri: string;
+  /** Size of the decoded JPEG before any rotation/scaling. */
+  readonly srcW: number;
+  readonly srcH: number;
+  readonly rotation: 0 | 90 | 180 | 270;
 }
 
+export type RotationMode = "auto" | 0 | 90 | 180 | 270;
+
 /**
- * With `skipProcessing: true` the camera hands back the sensor's native
- * landscape frame and EXIF says "orientation 1" (no rotation), so nothing
- * upstream turns it upright when the phone is held in portrait. Round-1..3
- * results were measured on those sideways images. `rotateClockwise` turns
- * the frame 90° clockwise (verified against the on-screen thumbnail: the
- * unrotated frame is the live view rotated 90° counter-clockwise).
+ * Rotate the decoded pixels so the model sees the scene upright.
+ *
+ * Do NOT decide from the size the camera reports: on the Galaxy A35 the photo's
+ * EXIF said 640x480 while the decoded pixels were portrait, so rotating on the
+ * reported size turned an upright image sideways (report 2026-10-02: "model saw
+ * 480x360"). "auto" therefore looks at the *decoded* pixels: landscape -> 90°
+ * clockwise (the phone is held in portrait), portrait -> leave as is. The
+ * explicit angles exist so the tester can make the thumbnail upright by eye.
  */
-export async function decodeJpegToRgba(uri: string, rotateClockwise = false): Promise<DecodedImage> {
+export function resolveRotation(mode: RotationMode, decodedW: number, decodedH: number): 0 | 90 | 180 | 270 {
+  if (mode !== "auto") return mode;
+  return decodedW > decodedH ? 90 : 0;
+}
+
+export async function decodeJpegToRgba(uri: string, mode: RotationMode = "auto"): Promise<DecodedImage> {
   const encoded = await Skia.Data.fromURI(uri);
   const image = Skia.Image.MakeImageFromEncoded(encoded);
   if (!image) throw new Error("Skia could not decode the capture");
 
-  const scale = Math.min(1, MAX_SIDE / Math.max(image.width(), image.height()));
-  const width = Math.max(1, Math.round(image.width() * scale));
-  const height = Math.max(1, Math.round(image.height() * scale));
+  const srcW = image.width();
+  const srcH = image.height();
+  const rotation = resolveRotation(mode, srcW, srcH);
+  const scale = Math.min(1, MAX_SIDE / Math.max(srcW, srcH));
+  const width = Math.max(1, Math.round(srcW * scale));
+  const height = Math.max(1, Math.round(srcH * scale));
 
-  const outWidth = rotateClockwise ? height : width;
-  const outHeight = rotateClockwise ? width : height;
+  const quarterTurn = rotation === 90 || rotation === 270;
+  const outWidth = quarterTurn ? height : width;
+  const outHeight = quarterTurn ? width : height;
   const surface = Skia.Surface.MakeOffscreen(outWidth, outHeight);
   if (!surface) throw new Error("Skia offscreen surface unavailable");
   const canvas = surface.getCanvas();
-  if (rotateClockwise) {
+  // Skia applies later transforms to points first: p' = translate(rotate(p)).
+  if (rotation === 90) {
     canvas.translate(outWidth, 0);
     canvas.rotate(90, 0, 0);
+  } else if (rotation === 180) {
+    canvas.translate(outWidth, outHeight);
+    canvas.rotate(180, 0, 0);
+  } else if (rotation === 270) {
+    canvas.translate(0, outHeight);
+    canvas.rotate(270, 0, 0);
   }
   canvas.drawImageRect(
     image,
-    Skia.XYWHRect(0, 0, image.width(), image.height()),
+    Skia.XYWHRect(0, 0, srcW, srcH),
     Skia.XYWHRect(0, 0, width, height),
     Skia.Paint(),
   );
@@ -74,5 +98,8 @@ export async function decodeJpegToRgba(uri: string, rotateClockwise = false): Pr
     format: "rgba",
     layout: "hwc",
     previewUri,
+    srcW,
+    srcH,
+    rotation,
   };
 }

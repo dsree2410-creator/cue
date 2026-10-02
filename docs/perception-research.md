@@ -512,6 +512,28 @@ Also noted from expo-camera's source: with `exif: true` the bitmap is *not* rota
 button that produces one plain-text report across all models and settings, with frame-level
 top-1/top-3 match rates and timings per setup. The text-matching logic was unit-tested off-device.
 
+### 3.8 First report from the Record/Share feature (2026-10-02) — and a regression it exposed
+
+SSDLite only, "rotate ON", requested 640×480, 8 objects × 5 frames:
+
+- **Frame-level top-1 2/40 (5%)** — far worse than the sideways 320×240 runs (laptop 97%, sink 97%,
+  refrigerator 98%). Half the objects (door ×3, fan) are outside COCO and can never match; of the
+  in-vocabulary ones, person 2/5, chair 0/5, sink 0/5, laptop 0/5 (laptop → "tv").
+- **Timing at 640×480:** shutter ~350 ms, decode ~35 ms, detect ~136 ms → **~0.52 s per capture**.
+- **Photo size confirmed:** the phone's own list includes 640×480 and the camera returned exactly
+  640×480 — which also confirms the §3.7 explanation for the earlier 320×240 (the old picker chose
+  640×360, a 16:9 size, which CameraX rounded down in a 4:3 list).
+
+**Regression, caused by the spike, not the model:** with rotation on, a landscape 640×480 photo
+should reach the model as 360×480, but the report says **480×360**. That is only possible if the
+decoded pixels were *already portrait* (upright) and the spike then rotated them sideways — because
+it decided to rotate from the size the camera *reported* (EXIF tags, 640×480), not from the pixels
+Skia actually decoded. On this phone the two disagree. Fix: the rotation decision now uses the
+decoded size ("auto": landscape → 90° clockwise, portrait → none), with manual 0/90/180/270 so the
+tester can make the thumbnail upright by eye. The report now records camera-reported size, EXIF
+orientation, decoded size, applied rotation and model input size per trial. The 90/180/270
+transforms were checked numerically off-device. **This 5% result should be discarded.**
+
 
 ---
 

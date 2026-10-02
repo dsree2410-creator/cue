@@ -19,6 +19,10 @@ export interface FrameSample {
   photoH: number;
   modelW: number;
   modelH: number;
+  exifOrientation?: number;
+  decodedW?: number; // what the JPEG actually decoded to (can differ from what the camera reports)
+  decodedH?: number;
+  rotation?: number; // degrees clockwise applied before the model
 }
 
 export interface Trial {
@@ -27,6 +31,7 @@ export interface Trial {
   modelKey: string;
   modelLabel: string;
   rotateFix: boolean;
+  rotationMode?: string; // "auto" | "0" | "90" | "180" | "270"
   requestedSize: string; // "640x480" | "full"
   frames: FrameSample[]; // the last (up to 5) frames before Record was pressed
 }
@@ -99,6 +104,8 @@ export function evaluateTrial(t: Trial): TrialResult {
   };
 }
 
+const rotLabel = (t: Trial) => (t.rotationMode ? `rotation ${t.rotationMode}` : `rotate ${t.rotateFix ? "ON" : "OFF"}`);
+
 const fmtTop = (top: DetectionItem[]) =>
   top.length ? top.map((d) => `${d.label} ${pct(d.confidence)}`).join(", ") : "nothing detected";
 
@@ -117,7 +124,7 @@ export function buildReport(trials: Trial[], info: SessionInfo, now = new Date()
   // Per-setup summary (model + rotate + size), so models and settings can be compared directly.
   const groups = new Map<string, Trial[]>();
   for (const t of trials) {
-    const key = `${t.modelLabel} | rotate ${t.rotateFix ? "ON" : "OFF"} | requested ${t.requestedSize}`;
+    const key = `${t.modelLabel} | ${rotLabel(t)} | requested ${t.requestedSize}`;
     groups.set(key, [...(groups.get(key) ?? []), t]);
   }
   lines.push("SUMMARY BY SETUP (frame-level; auto-match is a rough text match, see notes)");
@@ -143,7 +150,7 @@ export function buildReport(trials: Trial[], info: SessionInfo, now = new Date()
     const r = evaluateTrial(t);
     const f = t.frames[t.frames.length - 1];
     lines.push(
-      `#${i + 1} shown: "${t.shown}" | ${t.modelLabel} | rotate ${t.rotateFix ? "ON" : "OFF"} | requested ${t.requestedSize}`,
+      `#${i + 1} shown: "${t.shown}" | ${t.modelLabel} | ${rotLabel(t)} | requested ${t.requestedSize}`,
     );
     lines.push(`    last frame top-3: ${fmtTop(r.lastTop)}`);
     lines.push(
@@ -151,7 +158,10 @@ export function buildReport(trials: Trial[], info: SessionInfo, now = new Date()
     );
     lines.push(
       `    shutter ${ms(r.avgCapture)}, decode ${ms(r.avgDecode)}, detect ${ms(r.avgDetect)}` +
-        (f ? ` | photo ${f.photoW}x${f.photoH}, model saw ${f.modelW}x${f.modelH}` : ""),
+        (f
+          ? ` | camera said ${f.photoW}x${f.photoH} (EXIF ${f.exifOrientation ?? "?"}), decoded ${f.decodedW ?? "?"}x${f.decodedH ?? "?"},` +
+            ` rotated ${f.rotation ?? "?"}°, model saw ${f.modelW}x${f.modelH}`
+          : ""),
     );
   });
   lines.push("");
