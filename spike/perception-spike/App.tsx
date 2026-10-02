@@ -87,7 +87,7 @@ export default function App() {
         </ScrollView>
         <Text style={styles.note}>{active.note}</Text>
       </View>
-      <ExecuTorchScreen key={active.key} config={active.config} modelKey={active.key} modelLabel={active.label} session={session} />
+      <ExecuTorchScreen config={active.config} modelKey={active.key} modelLabel={active.label} session={session} />
     </View>
   );
 }

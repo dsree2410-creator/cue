@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Button,
   Image,
@@ -109,11 +109,16 @@ export function ExecuTorchScreen({
   const [shown, setShown] = useState("");
   const [note, setNote] = useState("");
   const [reportText, setReportText] = useState("");
+  // One camera for the whole session: remounting it on every model/size change
+  // risked a black preview while Android released the previous instance.
+  const [camKey, setCamKey] = useState(0);
+  const [cameraStatus, setCameraStatus] = useState("starting…");
 
   const requestedSize = SIZE_OPTIONS[sizeIdx]!;
   const pictureSize = resolveSize(requestedSize, availableSizes);
 
   const onCameraReady = async () => {
+    setCameraStatus("ready");
     try {
       setAvailableSizes((await cameraRef.current?.getAvailablePictureSizesAsync()) ?? []);
     } catch {
@@ -185,6 +190,15 @@ export function ExecuTorchScreen({
       );
     },
   });
+
+  // Switching model keeps the same camera; stop any running loop so it never mixes models.
+  useEffect(() => {
+    stop();
+    recentRef.current = [];
+    setPreviewUri(undefined);
+    setLog("Not started.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelKey]);
 
   const handleStart = async () => {
     samplesRef.current = [];
@@ -264,17 +278,20 @@ export function ExecuTorchScreen({
   return (
     <View style={styles.container}>
       <CameraView
-        key={requestedSize}
+        key={camKey}
         ref={cameraRef}
         style={styles.camera}
         facing="back"
         pictureSize={pictureSize}
         onCameraReady={onCameraReady}
-        onMountError={(e) => setNote(`Camera failed to start: ${e.message}. Close the app fully and reopen it.`)}
+        onMountError={(e) => {
+          setCameraStatus(`ERROR: ${e.message}`);
+          setNote(`Camera failed to start: ${e.message}. Tap "Restart camera", or close the app fully and reopen it.`);
+        }}
       />
       <View style={[styles.panel, { height: Math.round(windowHeight * 0.55) }]}>
         <Text style={styles.heading} numberOfLines={2}>
-          {modelLabel} — {status}
+          {modelLabel} — {status} | camera: {cameraStatus}
         </Text>
         <View style={styles.row}>
           <View style={styles.flex1}>
@@ -311,6 +328,15 @@ export function ExecuTorchScreen({
             <Text style={[styles.log, styles.flex1]}>{log}</Text>
           </View>
 
+          <Button
+            title="Restart camera"
+            onPress={() => {
+              stop();
+              setCameraStatus("starting…");
+              setCamKey((k) => k + 1);
+            }}
+          />
+          <View style={styles.gap} />
           <Button title={`Share report (${session.trials.length} recorded)`} onPress={shareReport} />
           <View style={styles.gap} />
           <Button title="Clear all recorded trials" onPress={session.onClear} color="#a33" disabled={session.trials.length === 0} />
