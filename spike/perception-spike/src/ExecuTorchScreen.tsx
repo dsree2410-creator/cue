@@ -39,7 +39,8 @@ const COMPARISON_THRESHOLD = 0.25;
 
 // Photo sizes to compare. Round 3 accidentally ran at 320x240 (see docs §3.6),
 // far below the ~640x480 COCO-style models are trained on.
-const SIZE_OPTIONS = ["320x240", "640x480", "1280x960", "full"] as const;
+// No "full": at 4080x3060 the A35 showed a black preview and full-res decode costs ~440 ms for no benefit.
+const SIZE_OPTIONS = ["320x240", "640x480", "1280x960"] as const;
 const DEFAULT_SIZE_INDEX = 1;
 const QUICK_OBJECTS = ["person", "chair", "bottle", "laptop", "bed", "table", "cup", "phone", "bag", "sink", "door", "fan"];
 const WINDOW = 5; // frames kept for each recorded trial
@@ -269,6 +270,7 @@ export function ExecuTorchScreen({
         facing="back"
         pictureSize={pictureSize}
         onCameraReady={onCameraReady}
+        onMountError={(e) => setNote(`Camera failed to start: ${e.message}. Close the app fully and reopen it.`)}
       />
       <View style={[styles.panel, { height: Math.round(windowHeight * 0.55) }]}>
         <Text style={styles.heading} numberOfLines={2}>
