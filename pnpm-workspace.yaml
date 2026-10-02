@@ -15,6 +15,17 @@ ignoredBuiltDependencies:
 onlyBuiltDependencies:
   - react-native-executorch
 
+# pnpm 11+ replaced onlyBuiltDependencies / ignoredBuiltDependencies with
+# allowBuilds and FAILS the install (ERR_PNPM_IGNORED_BUILDS) when a package
+# with an install script has no decision — that is what broke the first EAS
+# build. Every package that has one needs an entry. The two older settings
+# above stay for pnpm 10, which still reads them and ignores this one.
+allowBuilds:
+  react-native-executorch: true # downloads the native ML runtime libraries
+  esbuild: false # test tooling only; works without its postinstall
+  unrs-resolver: false # optional prebuilt binary is picked up without it
+  sharp: false # Next.js image optimisation; not needed for the web build
+
 # Newer pnpm (12) no longer reads a "pnpm" field in package.json, so
 # overrides live here. Pins the version Expo's Metro tooling resolves
 # (see .npmrc and the Phase 2 Metro notes).
