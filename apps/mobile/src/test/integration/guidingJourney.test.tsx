@@ -10,6 +10,9 @@ import GuidingScreen from "@/app/guiding.tsx";
 import SosScreen from "@/app/sos.tsx";
 import { activityLog } from "@/state/activityLog.ts";
 
+// Simulated demo mode: the real camera needs a phone (see guidingCamera.test.tsx).
+jest.mock("@/features/guiding/loadObstacleCamera.ts", () => ({ loadObstacleCamera: () => null }));
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

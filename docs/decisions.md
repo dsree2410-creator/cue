@@ -1,4 +1,4 @@
-# Cue — Decisions (Phase 1: D1–D15, Phase 2: M1–M19, Phase 3: W1–W20, product scope: PS1)
+# Cue — Decisions (Phase 1: D1–D15, Phase 2: M1–M19, Phase 3: W1–W20, product scope: PS1–PS2)
 
 This document records every open decision from the Phase 1 and Phase 2 prompts, the confirmed
 answer, and any discrepancy found between the design bundle and the master prompt's assumed
@@ -751,3 +751,76 @@ is an unrelated free-text place note). No migration is needed, and the hosted pr
 **If a real classifier is ever built:** revert the PS1 commit to get the screen, contract and tests
 back, then replace `SimulatedCurrencyRecognizer` with a real implementation behind the same
 interface — and decide the website copy at that point, not before.
+
+## PS2 — Real obstacle detection on the Guiding screen with RF-DETR Nano
+
+**Decision (2026-10-02, product owner):** "RF-DETR Nano is the better version for my application —
+continue with it and integrate it in the main application." The spike's numbers are in
+`docs/perception-research.md` §3.11. On the A35 it was not clearly more accurate than SSDLite
+(27% vs 29% top-1, 48% vs 45% top-3), but it was better on several objects that matter, and it is
+Apache-2.0. It is about 7× slower (~1.1 s per frame), which is accepted.
+
+**What it does now (apps/mobile)**
+
+- **Guiding uses the phone's back camera in a Cue development/release build.** It takes a silent
+  still photo about once a second (P3), runs RF-DETR Nano on the phone through
+  react-native-executorch, deletes the photo, and turns what it finds into `obstacle` alerts. These
+  go through the same `formatAlert` → live feed → activity log → speech path as before. No photo
+  leaves the phone. The model file (its size not yet measured) downloads once on first use and is then cached, so the first
+  run needs internet.
+- **Only `obstacle` alerts are real.** In camera mode the scripted demo alerts (path clear, crowded,
+  step down, turn right, arriving) are **not** played. Mixing them in would put made-up alerts next
+  to real ones, and P5 forbids a "path clear" derived from silence. An empty frame says nothing.
+- **Which objects trigger an alert (P6/P8).** `src/services/perception/cocoLabels.ts` holds the
+  class table, rebuilt against the model's real 80 COCO labels (a test asserts it covers exactly
+  those 80). Each label has a spoken name ("dining table" → "Table", "couch" → "Sofa",
+  "cell phone" → "Phone") and a hazard flag. Live alerts are spoken only for walking hazards:
+  people, animals that share a pavement, vehicles, street furniture, furniture, suitcases, fridges.
+  Everything else (bottles, laptops, cups…) is named only when the user asks.
+- **"What's in front of me?"** The Guiding screen's swipe gesture (M3) now answers from the latest
+  camera frame. It names up to three things with their direction, the object covering the centre
+  first (the revised centre rule from §3.11), e.g. "I can see: Bottle, straight ahead; Chair, on
+  your left." If the frame is more than 5 s old it says the camera is still starting, and if
+  nothing is recognised it says so. It never says the way is clear.
+- **When an alert is spoken (P9).** Alerts need confidence ≥ 0.5; the swipe answer uses ≥ 0.35. An
+  object must appear in 2 of the last 3 frames, so a one-frame flicker is ignored at a cost of about
+  a second. The same object in the same direction is not repeated within 10 s, and the same object
+  in a new direction not within 4 s. The biggest hazard box in the frame wins, as a rough "nearest".
+  These are starting values to tune on the device. They are not measured optima.
+- **Direction and distance (P4, P7).** Direction comes from the box's horizontal third (left /
+  ahead / right). `"ahead"` was added to `Direction`, and the §6 "straight ahead" sentences are now
+  in `formatAlert` (golden tests unchanged; new tests added). **No distance is spoken for camera
+  alerts**, because one camera cannot measure it. Camera alerts use new distance-free sentences
+  ("Chair ahead, on your left." / "Chair, left." / "Chair detected ahead, slightly to your left.").
+  These sentences, and the six new Guiding status lines in `copy/main.ts`, are **proposed copy
+  pending the product owner's approval**. Qualitative proximity ("close") is still owed under P7.
+- **Fallbacks.** Expo Go, Jest, or a refused camera permission → the original simulated demo,
+  unchanged (`src/features/guiding/loadObstacleCamera.ts` loads the native code lazily, so the app
+  still runs where it doesn't exist). If the camera or model fails mid-guiding, Cue says "The
+  camera could not start. Use your cane." and shows the error. It does **not** switch to fake alerts.
+- **UI addition (not in the design):** a 160 px camera preview and one status line under the voice
+  status on the Guiding screen. The preview is hidden from TalkBack. It is there so a sighted tester
+  can see what the camera sees. Whether it stays for blind users is open.
+
+**Build changes**
+
+- New dependencies (licences re-checked at install time, P2 — all MIT): `react-native-executorch`
+  0.10.4, `@shopify/react-native-skia` 2.14.0 (JPEG decode), `expo-camera` ~57.0.6,
+  `react-native-worklets` 0.10.4, `react-native-blob-util` ^0.24.0. These are the exact versions
+  that ran on the A35 in the spike. `expo install --check` may prefer Skia 2.6.2 / worklets 0.10.1
+  for SDK 57. Keep the device-proven pair unless a build fails.
+- `pnpm-workspace.yaml` allows react-native-executorch's postinstall (it downloads the native
+  ExecuTorch/XNNPACK/OpenCV libraries; pnpm 10 skips install scripts by default). The root
+  `package.json` limits it to `objectDetection`; in a hoisted workspace the library reads that
+  block from the root manifest.
+- `expo-camera` config plugin added (camera permission text; no audio). `expo-dev-client` moved
+  to `dependencies` so it is autolinked in the EAS build.
+- `apps/mobile/eas.json` (development profile, APK) and an empty `app.json`. `eas init` writes
+  the project ID into `app.json`, which `app.config.ts` now merges into `extra`.
+- **The main app can no longer show real detection in Expo Go.** It needs one EAS development
+  build (one of the free tier's 15 Android builds a month, P1).
+
+**Not done / not verified:** not yet run on a phone. Typecheck, lint, all unit/screen tests and an
+Android Metro export pass in the sandbox, but the native build and on-device behaviour are
+unverified until the EAS build is installed. Screen-off guiding (M2) is unchanged: guiding stops
+when the app backgrounds. The battery cost of running RF-DETR at ~1 frame/s during guiding is unmeasured.

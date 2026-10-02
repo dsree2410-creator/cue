@@ -12,7 +12,8 @@ import type { StatusTone } from "@/components/ds/StatusAlert.tsx";
 import type { AlertDetail } from "@cue/shared";
 
 export type AlertKind = "path-clear" | "obstacle" | "crowded" | "step-down" | "turn-right" | "arriving";
-export type Direction = "left" | "right";
+// P4 (approved): "ahead" for an object in the middle third of the frame.
+export type Direction = "left" | "right" | "ahead";
 
 export interface DetectedAlert {
   kind: AlertKind;
@@ -81,8 +82,18 @@ function sentence(alert: DetectedAlert, detail: AlertDetail): string {
 
     case "obstacle": {
       const label = alert.label ?? "Object";
+      // Real camera detections carry no distance (one camera cannot measure
+      // it — perception-research §4.1/P7), so they get distance-free copy
+      // rather than an invented number.
+      if (alert.distanceMeters === undefined) {
+        const dir = alert.direction ?? "ahead";
+        if (detail === "brief") return `${label}, ${dir}.`;
+        if (detail === "normal") return dir === "ahead" ? `${label} straight ahead.` : `${label} ahead, on your ${dir}.`;
+        return dir === "ahead" ? `${label} detected straight ahead.` : `${label} detected ahead, slightly to your ${dir}.`;
+      }
       if (detail === "brief") return `${label}, ${d} meters.`;
       if (detail === "normal") return `${label} detected ${d} meters ahead.`;
+      if (alert.direction === "ahead") return `${label} detected ${d} meters straight ahead.`;
       return `${label} detected ${d} meters ahead, slightly to your ${alert.direction}.`;
     }
 
@@ -103,6 +114,10 @@ function sentence(alert: DetectedAlert, detail: AlertDetail): string {
 
     case "arriving":
       if (detail === "brief") return "Arrived.";
+      if (alert.direction === "ahead") {
+        if (detail === "normal") return "You have arrived. Entrance is straight ahead.";
+        return `You have arrived. The entrance is straight ahead, ${spellSmallNumber(alert.steps ?? 0)} steps.`;
+      }
       if (detail === "normal") return `You have arrived. Entrance is on your ${alert.direction}.`;
       return `You have arrived. The entrance is on your ${alert.direction}, ${spellSmallNumber(alert.steps ?? 0)} steps ahead.`;
   }

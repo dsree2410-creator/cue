@@ -65,6 +65,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     "expo-router",
+    [
+      // Phase C: real on-device obstacle detection on the Guiding screen.
+      // Photos are analysed on the phone and deleted; nothing is uploaded.
+      "expo-camera",
+      {
+        cameraPermission: "Cue uses the camera to spot obstacles in your path. Photos never leave your phone.",
+        recordAudioAndroid: false,
+      },
+    ],
     "expo-font",
     "expo-secure-store",
     [
@@ -83,6 +92,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
   ],
   extra: {
+    // Keeps whatever app.json contributes — `eas init` writes the EAS
+    // project ID there (extra.eas.projectId), since it can't edit this file.
+    ...config.extra,
     router: {},
     // EXPO_PUBLIC_* vars are the only backend config ever compiled into the
     // app (Section 11) — client-safe by definition, and unused entirely

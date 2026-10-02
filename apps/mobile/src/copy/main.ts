@@ -26,6 +26,19 @@ export const mainCopy = {
   // backgrounding; Android real device behavior requires this line.
   guidingBackgrounded: "Cue moved to the background. Guiding has stopped.",
 
+  // Real camera perception (Phase C) — not in the prototype, whose guiding
+  // was a scripted demo. Only "obstacle" alerts come from the camera; there
+  // is deliberately no "path clear" line (P5: never derived from silence).
+  cameraOn: "Camera on. Cue will name obstacles it can see.",
+  cameraLoading: (percent: number) => `Getting the obstacle model ready, ${percent} percent. The first time needs internet.`,
+  cameraFailed: "The camera could not start. Use your cane.",
+  cameraStarting: "The camera is still starting.",
+  cameraWaitingHint: "Hold the phone upright, camera facing where you walk. Cue speaks when it sees an obstacle.",
+  inView: (items: string[]) => `I can see: ${items.join("; ")}.`,
+  inViewItem: (name: string, direction: "left" | "ahead" | "right") =>
+    `${name}, ${direction === "ahead" ? "straight ahead" : `on your ${direction}`}`,
+  nothingRecognised: "I can't recognise anything in front of the camera.",
+
   alertDetailSet: (level: string, example: string) => `Alert detail set to ${level}. Example: "${example}"`,
   spatialToneOn: "Spatial tone on. A tone plays before each sentence.",
   spatialToneOff: "Spatial tone off.",

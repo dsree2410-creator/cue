@@ -45,3 +45,34 @@ describe("formatAlert generalizes beyond the demo fixture", () => {
     expect(result.sentence).toBe("Bicycle detected 6 meters ahead.");
   });
 });
+
+describe("formatAlert — P4 'ahead' and real-camera (distance-free) obstacles", () => {
+  it("speaks the §6 'straight ahead' copy for demo-style alerts", () => {
+    expect(formatAlert({ kind: "obstacle", distanceMeters: 2, direction: "ahead", label: "Chair" }, "detailed").sentence).toBe(
+      "Chair detected 2 meters straight ahead.",
+    );
+    expect(formatAlert({ kind: "arriving", direction: "ahead", steps: 5 }, "normal").sentence).toBe(
+      "You have arrived. Entrance is straight ahead.",
+    );
+    expect(formatAlert({ kind: "arriving", direction: "ahead", steps: 5 }, "detailed").sentence).toBe(
+      "You have arrived. The entrance is straight ahead, five steps.",
+    );
+  });
+
+  it("never invents a distance when the detection has none", () => {
+    const left = { kind: "obstacle", direction: "left", label: "Chair" } as const;
+    expect(formatAlert(left, "brief").sentence).toBe("Chair, left.");
+    expect(formatAlert(left, "normal").sentence).toBe("Chair ahead, on your left.");
+    expect(formatAlert(left, "detailed").sentence).toBe("Chair detected ahead, slightly to your left.");
+
+    const ahead = { kind: "obstacle", direction: "ahead", label: "Person" } as const;
+    expect(formatAlert(ahead, "brief").sentence).toBe("Person, ahead.");
+    expect(formatAlert(ahead, "normal").sentence).toBe("Person straight ahead.");
+    expect(formatAlert(ahead, "detailed").sentence).toBe("Person detected straight ahead.");
+
+    for (const d of ["brief", "normal", "detailed"] as const) {
+      expect(formatAlert(left, d).sentence).not.toMatch(/meter|\d/);
+    }
+    expect(formatAlert(left, "normal").title).toBe("Obstacle Ahead");
+  });
+});

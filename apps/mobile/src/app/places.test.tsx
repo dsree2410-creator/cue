@@ -4,6 +4,9 @@ import PlacesScreen from "./places.tsx";
 import GuidingScreen from "./guiding.tsx";
 import AddPlaceScreen from "./addPlace.tsx";
 
+// Simulated demo mode: the real camera needs a phone (see guidingCamera.test.tsx).
+jest.mock("@/features/guiding/loadObstacleCamera.ts", () => ({ loadObstacleCamera: () => null }));
+
 function renderPlaces() {
   return renderRoute({ places: PlacesScreen, guiding: GuidingScreen, addPlace: AddPlaceScreen }, { initialUrl: "/places" });
 }

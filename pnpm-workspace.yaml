@@ -8,3 +8,9 @@ packages:
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# react-native-executorch downloads its prebuilt native libraries
+# (ExecuTorch runtime, XNNPACK, OpenCV) in its postinstall script; without
+# this, pnpm skips it and the Android build has nothing to link against.
+onlyBuiltDependencies:
+  - react-native-executorch

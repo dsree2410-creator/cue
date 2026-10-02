@@ -9,13 +9,16 @@ import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import { activityLog, nowClock } from "@/state/activityLog.ts";
-import { formatAlert, type FormattedAlert } from "@/speech/formatAlert.ts";
+import { formatAlert, type DetectedAlert, type FormattedAlert } from "@/speech/formatAlert.ts";
 import type { SavedPlaceRecord } from "@/services/contracts/backend.ts";
 import type { AlertDetail } from "@cue/shared";
 import { placeDetail } from "./places.tsx";
 import { mainCopy, setupCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
+import { loadObstacleCamera } from "@/features/guiding/loadObstacleCamera.ts";
+import type { ObstacleCameraStatus } from "@/features/guiding/ObstacleCamera.tsx";
+import { describeScene, type SeenObject } from "@/services/perception/obstacles.ts";
 
 interface LiveAlert extends FormattedAlert {
   time: string;
@@ -24,6 +27,14 @@ interface LiveAlert extends FormattedAlert {
 const GESTURE_HOLD_MS = 2000;
 const GESTURE_SWIPE_THRESHOLD_PX = 40;
 const KEEP_AWAKE_TAG = "guiding";
+/** A "what's in front of me?" answer older than this would describe a different view. */
+const MAX_FRAME_AGE_MS = 5000;
+const CAMERA_PREVIEW_HEIGHT = 160;
+
+// "camera": real on-device detection (a Cue build with the native model
+// runtime and camera permission). "demo": the scripted prototype alerts —
+// Expo Go, Jest, or no camera permission. "pending": still deciding.
+type GuidingMode = "pending" | "camera" | "demo";
 
 export default function GuidingScreen() {
   const speech = useSpeechController();
@@ -34,6 +45,34 @@ export default function GuidingScreen() {
   const [arrived, setArrived] = useState(false);
   const [glassesOn, setGlassesOn] = useState(services.glasses.getState() === "connected");
   const alertDetailRef = useRef<AlertDetail>("normal");
+  const spatialToneRef = useRef(false);
+  const [ObstacleCamera] = useState(loadObstacleCamera);
+  const [mode, setMode] = useState<GuidingMode>("pending");
+  const modeRef = useRef<GuidingMode>("pending");
+  const [cameraStatus, setCameraStatus] = useState<ObstacleCameraStatus>({ kind: "loading", progress: 0 });
+  const cameraAnnounced = useRef<"ready" | "error" | null>(null);
+  const latestFrame = useRef<{ seen: SeenObject[]; at: number } | null>(null);
+
+  function deliverAlert(detected: DetectedAlert) {
+    const alertDetail = alertDetailRef.current;
+    const formatted = formatAlert(detected, alertDetail);
+    const entry: LiveAlert = { ...formatted, time: nowClock() };
+    setAlerts((prev) => [entry, ...prev].slice(0, 4));
+    activityLog.push({ tone: formatted.tone, title: formatted.title, detail: formatted.sentence, time: entry.time });
+    speech.speakAlert(formatted, alertDetail, { spatialTone: spatialToneRef.current });
+    if (formatted.kind === "arriving") setArrived(true);
+  }
+
+  function onCameraStatus(status: ObstacleCameraStatus) {
+    setCameraStatus(status);
+    if (status.kind === "ready" && cameraAnnounced.current !== "ready") {
+      cameraAnnounced.current = "ready";
+      speech.speak(mainCopy.cameraOn);
+    } else if (status.kind === "error" && cameraAnnounced.current !== "error") {
+      cameraAnnounced.current = "error";
+      speech.speak(mainCopy.cameraFailed, { priority: "danger" });
+    }
+  }
 
   const chrome = useAppChrome("guiding", {
     onStopGuiding: () => services.detection.stopGuiding(),
@@ -50,17 +89,21 @@ export default function GuidingScreen() {
 
       const { alertDetail, spatialTone } = await services.settings.getSettings();
       alertDetailRef.current = alertDetail;
-      services.detection.startGuiding(
-        (detected) => {
-          const formatted = formatAlert(detected, alertDetail);
-          const entry: LiveAlert = { ...formatted, time: nowClock() };
-          setAlerts((prev) => [entry, ...prev].slice(0, 4));
-          activityLog.push({ tone: formatted.tone, title: formatted.title, detail: formatted.sentence, time: entry.time });
-          speech.speakAlert(formatted, alertDetail, { spatialTone });
-          if (formatted.kind === "arriving") setArrived(true);
-        },
-        () => {},
-      );
+      spatialToneRef.current = spatialTone;
+
+      let cameraAllowed = false;
+      if (ObstacleCamera) {
+        const status = await services.permissions.getCameraStatus();
+        cameraAllowed = status === "granted" || (await services.permissions.requestCamera()) === "granted";
+      }
+      if (cancelled) return;
+      const nextMode: GuidingMode = cameraAllowed ? "camera" : "demo";
+      modeRef.current = nextMode;
+      setMode(nextMode);
+      // P5: the camera only ever produces "obstacle" alerts. The scripted
+      // demo (path clear, turn right, arriving...) is not mixed in, so
+      // nothing the user hears in camera mode is made up.
+      if (nextMode === "demo") services.detection.startGuiding(deliverAlert, () => {});
     }
 
     void start();
@@ -71,7 +114,8 @@ export default function GuidingScreen() {
     // losing focus stops it outright rather than letting it run unseen.
     services.keepAwake.activate(KEEP_AWAKE_TAG);
     const unsubscribeLifecycle = services.appLifecycle.addStateListener((state) => {
-      if (state !== "active" && services.detection.isGuiding()) {
+      if (state !== "active" && (services.detection.isGuiding() || modeRef.current === "camera")) {
+        modeRef.current = "pending";
         services.detection.stopGuiding();
         speech.speak(mainCopy.guidingBackgrounded, { priority: "danger" });
         router.replace("/home");
@@ -99,6 +143,18 @@ export default function GuidingScreen() {
   }
 
   function describeAhead() {
+    if (modeRef.current === "camera") {
+      const frame = latestFrame.current;
+      if (!frame || Date.now() - frame.at > MAX_FRAME_AGE_MS) {
+        speech.speak(mainCopy.cameraStarting);
+        return;
+      }
+      const items = describeScene(frame.seen);
+      speech.speak(
+        items.length ? mainCopy.inView(items.map((o) => mainCopy.inViewItem(o.spoken, o.direction))) : mainCopy.nothingRecognised,
+      );
+      return;
+    }
     const formatted = formatAlert(services.detection.describeAhead(), alertDetailRef.current);
     speech.speak(mainCopy.replaying(formatted.title, formatted.sentence));
   }
@@ -108,6 +164,7 @@ export default function GuidingScreen() {
   }
 
   function stopGuiding() {
+    modeRef.current = "pending";
     services.detection.stopGuiding();
     speech.speak(mainCopy.guidingStopped);
     router.replace("/home");
@@ -190,6 +247,30 @@ export default function GuidingScreen() {
           <VoiceStatus state={voiceState} title={voiceTitle} detail={voiceDetail} />
         </View>
 
+        {mode === "camera" && ObstacleCamera ? (
+          <View style={{ gap: 6 }}>
+            <ObstacleCamera
+              active={glassesOn}
+              style={{ height: CAMERA_PREVIEW_HEIGHT }}
+              onObstacle={deliverAlert}
+              onFrame={(seen, at) => {
+                latestFrame.current = { seen, at };
+              }}
+              onStatus={onCameraStatus}
+            />
+            <Text
+              testID="guiding-camera-status"
+              style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}
+            >
+              {cameraStatus.kind === "error"
+                ? `${mainCopy.cameraFailed} (${cameraStatus.message})`
+                : cameraStatus.kind === "loading"
+                  ? mainCopy.cameraLoading(Math.round(cameraStatus.progress * 100))
+                  : mainCopy.cameraOn}
+            </Text>
+          </View>
+        ) : null}
+
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Text
             style={{
@@ -218,7 +299,7 @@ export default function GuidingScreen() {
 
         {alerts.length === 0 ? (
           <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.body, color: colors.text.muted }}>
-            Listening to the path. The first alert arrives in a moment.
+            {mode === "camera" ? mainCopy.cameraWaitingHint : "Listening to the path. The first alert arrives in a moment."}
           </Text>
         ) : null}
 

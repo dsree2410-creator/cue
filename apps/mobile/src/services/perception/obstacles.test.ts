@@ -1,0 +1,171 @@
+import { COCO_CLASS_TABLE, classInfo } from "./cocoLabels.ts";
+import {
+  ObstacleAnnouncer,
+  describeScene,
+  directionOf,
+  pickObstacle,
+  toObstacleAlert,
+  toSeenObjects,
+  type Detection,
+} from "./obstacles.ts";
+
+// The 80 real COCO labels RF-DETR Nano emits (react-native-executorch
+// 0.10.4 COCO_CLASSES minus its "background"/"N/A" padding).
+const COCO_80 = [
+  "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat", "traffic light",
+  "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat", "dog", "horse", "sheep", "cow",
+  "elephant", "bear", "zebra", "giraffe", "backpack", "umbrella", "handbag", "tie", "suitcase", "frisbee",
+  "skis", "snowboard", "sports ball", "kite", "baseball bat", "baseball glove", "skateboard", "surfboard",
+  "tennis racket", "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple",
+  "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair", "couch",
+  "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse", "remote", "keyboard",
+  "cell phone", "microwave", "oven", "toaster", "sink", "refrigerator", "book", "clock", "vase",
+  "scissors", "teddy bear", "hair drier", "toothbrush",
+];
+
+const W = 480;
+const H = 640;
+const det = (label: string, confidence: number, box: Detection["box"]): Detection => ({ label, confidence, box });
+const LEFT = { xmin: 10, ymin: 200, xmax: 110, ymax: 400 };
+const MIDDLE = { xmin: 180, ymin: 250, xmax: 300, ymax: 400 };
+const RIGHT = { xmin: 380, ymin: 200, xmax: 470, ymax: 400 };
+
+describe("COCO class table (P6/P8)", () => {
+  it("covers every one of the 80 labels the model can emit, and nothing else", () => {
+    expect(Object.keys(COCO_CLASS_TABLE).sort()).toEqual([...COCO_80].sort());
+  });
+
+  it("never speaks padding labels or raw model names", () => {
+    expect(classInfo("background")).toBeNull();
+    expect(classInfo("N/A")).toBeNull();
+    expect(classInfo("dining table")?.spoken).toBe("Table");
+    expect(classInfo("cell phone")?.spoken).toBe("Phone");
+    expect(classInfo("couch")?.spoken).toBe("Sofa");
+  });
+
+  it("alerts on walking hazards but not on things merely in view", () => {
+    expect(classInfo("person")?.hazard).toBe(true);
+    expect(classInfo("chair")?.hazard).toBe(true);
+    expect(classInfo("cow")?.hazard).toBe(true);
+    expect(classInfo("bottle")?.hazard).toBe(false);
+    expect(classInfo("laptop")?.hazard).toBe(false);
+  });
+});
+
+describe("directionOf", () => {
+  it("splits the frame into thirds", () => {
+    expect(directionOf(LEFT, W)).toBe("left");
+    expect(directionOf(MIDDLE, W)).toBe("ahead");
+    expect(directionOf(RIGHT, W)).toBe("right");
+  });
+});
+
+describe("toSeenObjects", () => {
+  it("drops low-confidence and unknown labels, sorts by confidence", () => {
+    const seen = toSeenObjects(
+      [det("chair", 0.6, LEFT), det("N/A", 0.9, MIDDLE), det("bottle", 0.2, MIDDLE), det("person", 0.8, RIGHT)],
+      W,
+      H,
+      0.35,
+    );
+    expect(seen.map((s) => s.spoken)).toEqual(["Person", "Chair"]);
+    expect(seen[1]!.direction).toBe("left");
+  });
+
+  it("marks the box covering the frame centre", () => {
+    const [s] = toSeenObjects([det("refrigerator", 0.9, { xmin: 0, ymin: 0, xmax: W, ymax: H })], W, H);
+    expect(s!.coversCentre).toBe(true);
+    expect(s!.areaFraction).toBeCloseTo(1);
+  });
+});
+
+describe("pickObstacle", () => {
+  it("picks the biggest hazard at alert confidence, ignoring non-hazards", () => {
+    const seen = toSeenObjects(
+      [
+        det("chair", 0.7, LEFT),
+        det("person", 0.9, { xmin: 150, ymin: 50, xmax: 330, ymax: 600 }),
+        det("laptop", 0.99, { xmin: 0, ymin: 0, xmax: W, ymax: H }),
+      ],
+      W,
+      H,
+    );
+    expect(pickObstacle(seen)?.spoken).toBe("Person");
+  });
+
+  it("returns nothing below alert confidence — never a 'path clear'", () => {
+    expect(pickObstacle(toSeenObjects([det("chair", 0.45, LEFT)], W, H))).toBeNull();
+    expect(pickObstacle([])).toBeNull();
+  });
+
+  it("builds a distance-free obstacle alert", () => {
+    const o = pickObstacle(toSeenObjects([det("chair", 0.8, LEFT)], W, H))!;
+    expect(toObstacleAlert(o)).toEqual({ kind: "obstacle", label: "Chair", direction: "left" });
+  });
+});
+
+describe("describeScene", () => {
+  it("puts the centre object first even when a smaller thing is more confident", () => {
+    const seen = toSeenObjects(
+      [det("bowl", 0.95, LEFT), det("refrigerator", 0.7, { xmin: 0, ymin: 0, xmax: W, ymax: H }), det("cup", 0.6, RIGHT)],
+      W,
+      H,
+    );
+    expect(describeScene(seen).map((s) => s.spoken)).toEqual(["Fridge", "Bowl", "Cup"]);
+  });
+
+  it("names each kind of thing once and caps the list", () => {
+    const seen = toSeenObjects(
+      [det("chair", 0.9, LEFT), det("chair", 0.8, RIGHT), det("bottle", 0.7, MIDDLE), det("cup", 0.6, LEFT), det("book", 0.5, LEFT)],
+      W,
+      H,
+    );
+    expect(describeScene(seen).map((s) => s.spoken)).toEqual(["Bottle", "Chair", "Cup"]);
+  });
+});
+
+describe("ObstacleAnnouncer", () => {
+  const chairLeft = toSeenObjects([det("chair", 0.8, LEFT)], W, H)[0]!;
+  const chairAhead = toSeenObjects([det("chair", 0.8, MIDDLE)], W, H)[0]!;
+  const person = toSeenObjects([det("person", 0.8, MIDDLE)], W, H)[0]!;
+
+  it("needs the object in 2 of the last 3 frames", () => {
+    const a = new ObstacleAnnouncer();
+    expect(a.push(chairLeft, 0)).toBeNull();
+    expect(a.push(chairLeft, 1000)?.spoken).toBe("Chair");
+  });
+
+  it("ignores a one-frame flicker", () => {
+    const a = new ObstacleAnnouncer();
+    expect(a.push(chairLeft, 0)).toBeNull();
+    expect(a.push(null, 1000)).toBeNull();
+    expect(a.push(null, 2000)).toBeNull();
+    expect(a.push(chairLeft, 3000)).toBeNull();
+  });
+
+  it("does not repeat the same object and direction within 10 s", () => {
+    const a = new ObstacleAnnouncer();
+    a.push(chairLeft, 0);
+    expect(a.push(chairLeft, 1000)).not.toBeNull();
+    expect(a.push(chairLeft, 5000)).toBeNull();
+    expect(a.push(chairLeft, 10_500)).toBeNull();
+    expect(a.push(chairLeft, 11_001)).not.toBeNull();
+  });
+
+  it("re-announces a moved object after the short gap, and a new object right away", () => {
+    const a = new ObstacleAnnouncer();
+    a.push(chairLeft, 0);
+    a.push(chairLeft, 1000);
+    expect(a.push(chairAhead, 2000)).toBeNull();
+    expect(a.push(chairAhead, 5001)?.direction).toBe("ahead");
+    a.push(person, 6000);
+    expect(a.push(person, 7000)?.spoken).toBe("Person");
+  });
+
+  it("reset forgets history", () => {
+    const a = new ObstacleAnnouncer();
+    a.push(chairLeft, 0);
+    a.reset();
+    expect(a.push(chairLeft, 1000)).toBeNull();
+  });
+});

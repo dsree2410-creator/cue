@@ -8,6 +8,10 @@ import { services } from "@/services/container.ts";
 import { mainCopy } from "@/copy/index.ts";
 import { SpeechController } from "@/speech/SpeechController.ts";
 
+// These tests cover the simulated demo mode (Expo Go / no camera); the
+// real-camera mode is covered in guidingCamera.test.tsx.
+jest.mock("@/features/guiding/loadObstacleCamera.ts", () => ({ loadObstacleCamera: () => null }));
+
 function renderGuiding(placeId = "home") {
   return renderRoute({ guiding: GuidingScreen, home: HomeScreen, sos: SosScreen }, { initialUrl: `/guiding?placeId=${placeId}` });
 }

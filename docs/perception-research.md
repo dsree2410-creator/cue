@@ -615,6 +615,14 @@ already-installed development build includes the native LLM runner is unverified
 on screen). Not researched: accuracy, latency and memory on the A35 — the next measurement.
 
 
+### 3.12 Product-owner decision (2026-10-02): RF-DETR Nano goes into the app
+
+Having seen the numbers above, the product owner chose RF-DETR Nano and asked for it to be
+integrated into the main app. It is now used on the Guiding screen. Decision **PS2** in
+`docs/decisions.md` records what is real and what is not, the class table, the alert rules and the
+build changes. The VLM screen remains in the spike, unmeasured, as a possible later step for
+objects COCO cannot name (door, fan, washing machine).
+
 ---
 
 ## 4. R4 — The hard questions
@@ -835,7 +843,7 @@ asserting no network-request-issuing code path exists in the capture/inference m
 
 ## 5. R5 — Decisions (P1–P10) — **approved 2026-09-28, two corrected**
 
-**Nothing perception-related is implemented in `apps/mobile` yet.** P2 and P3 carry corrections
+*(Update 2026-10-02: RF-DETR Nano is now integrated into the Guiding screen — decision **PS2** in `docs/decisions.md`. The note below was true when this section was written.)* **Nothing perception-related is implemented in `apps/mobile` yet.** P2 and P3 carry corrections
 from the user's review, folded into §2/§3 above; every other decision is approved as originally
 proposed. Recorded here as the final, current state of each decision — not the original proposal.
 
@@ -920,7 +928,7 @@ monthly.
 
 ---
 
-## 6. Proposed copy for P4 — "ahead" direction (for approval, not yet written into the code)
+## 6. Proposed copy for P4 — "ahead" direction (written into `formatAlert` with PS2; still awaiting approval)
 
 Re-read `formatAlert.ts` directly for this (not from memory) to get the exact current wording —
 worth flagging that my own R1 table (§1) said `arriving` doesn't currently vary by direction; that

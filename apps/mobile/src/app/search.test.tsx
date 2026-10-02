@@ -3,6 +3,9 @@ import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import SearchScreen from "./search.tsx";
 import GuidingScreen from "./guiding.tsx";
 
+// Simulated demo mode: the real camera needs a phone (see guidingCamera.test.tsx).
+jest.mock("@/features/guiding/loadObstacleCamera.ts", () => ({ loadObstacleCamera: () => null }));
+
 function renderSearch() {
   return renderRoute({ search: SearchScreen, guiding: GuidingScreen }, { initialUrl: "/search" });
 }
