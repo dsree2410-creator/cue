@@ -15,9 +15,9 @@ import { CameraView } from "expo-camera";
 import * as Device from "expo-device";
 import { useObjectDetector } from "react-native-executorch";
 import { useCaptureLoop, type PhotoInfo } from "./useCaptureLoop";
-import { decodeJpegToRgba, type RotationMode } from "./decodeImage";
+import { annotate, decodeJpegToRgba, type RotationMode } from "./decodeImage";
 import { readBatteryPct, summarize, formatSummaryForReport, type CaptureSample } from "./metrics";
-import { buildReport, type FrameSample, type SessionInfo, type Trial } from "./report";
+import { buildReport, pickCenter, type DetectionItem, type FrameSample, type SessionInfo, type Trial } from "./report";
 
 export type DetectorConfig = Parameters<typeof useObjectDetector>[0];
 
@@ -44,6 +44,26 @@ const DEFAULT_SIZE_INDEX = 1;
 const QUICK_OBJECTS = ["person", "chair", "bottle", "laptop", "bed", "table", "cup", "phone", "bag", "sink", "door", "fan"];
 const WINDOW = 5; // frames kept for each recorded trial
 const ROTATION_MODES: RotationMode[] = ["auto", 0, 90, 180, 270];
+const RANK_COLORS = ["#ff4d4d", "#ffd23f", "#3fd0ff"]; // 1st / 2nd / 3rd most confident
+const RANK_NAMES = ["red", "yellow", "blue"];
+const CENTER_COLOR = "#36e27a";
+
+type AnyBox =
+  | { format: "xyxy"; xmin: number; ymin: number; xmax: number; ymax: number }
+  | { format: "xywh"; xmin: number; ymin: number; w: number; h: number }
+  | { format: "cxcywh"; cx: number; cy: number; w: number; h: number };
+
+/** All three models here return xyxy, but the type allows any format — convert rather than cast. */
+function toXyxy(b: AnyBox): { xmin: number; ymin: number; xmax: number; ymax: number } {
+  switch (b.format) {
+    case "xyxy":
+      return { xmin: b.xmin, ymin: b.ymin, xmax: b.xmax, ymax: b.ymax };
+    case "xywh":
+      return { xmin: b.xmin, ymin: b.ymin, xmax: b.xmin + b.w, ymax: b.ymin + b.h };
+    case "cxcywh":
+      return { xmin: b.cx - b.w / 2, ymin: b.cy - b.h / 2, xmax: b.cx + b.w / 2, ymax: b.cy + b.h / 2 };
+  }
+}
 
 /** Pick the camera's own 4:3 size nearest the target, so Android doesn't round a 16:9 request down to something tiny. */
 function resolveSize(target: string, available: string[]): string | undefined {
@@ -110,9 +130,20 @@ export function ExecuTorchScreen({
       const t1 = Date.now();
       const detections = await detector.detectObjects(image, { confidenceThreshold: COMPARISON_THRESHOLD });
       const detectMs = Date.now() - t1;
-      setPreviewUri(image.previewUri);
       setLastApplied(image.rotation);
       const ranked = [...detections].sort((a, b) => b.confidence - a.confidence);
+      const items: DetectionItem[] = ranked.map((d) => ({
+        label: String(d.label),
+        confidence: d.confidence,
+        box: toXyxy(d.box),
+      }));
+      const center = pickCenter(items, image.width, image.height);
+      setPreviewUri(
+        annotate(image.skImage, [
+          ...items.slice(0, 3).map((d, i) => ({ ...d.box!, color: RANK_COLORS[i]!, width: 2 })),
+          ...(center ? [{ ...center.box!, color: CENTER_COLOR, width: 5 }] : []),
+        ]) || image.previewUri,
+      );
       const top = ranked[0];
       samplesRef.current.push({
         captureMs,
@@ -124,7 +155,8 @@ export function ExecuTorchScreen({
       recentRef.current = [
         ...recentRef.current,
         {
-          top: ranked.slice(0, 3).map((d) => ({ label: String(d.label), confidence: d.confidence })),
+          top: items.slice(0, 3),
+          center,
           captureMs,
           decodeMs,
           detectMs,
@@ -138,12 +170,13 @@ export function ExecuTorchScreen({
           rotation: image.rotation,
         },
       ].slice(-WINDOW);
-      const topThree = ranked
+      const topThree = items
         .slice(0, 3)
-        .map((d) => `${String(d.label)} ${(d.confidence * 100).toFixed(0)}%`)
+        .map((d, i) => `${RANK_NAMES[i]}: ${d.label} ${(d.confidence * 100).toFixed(0)}%`)
         .join("\n  ");
       setLog(
-        `best 3 of ${detections.length}:\n  ${topThree || "none"}\n` +
+        `CENTRE (green): ${center ? `${center.label} ${(center.confidence * 100).toFixed(0)}% ${center.direction}` : "nothing"}\n` +
+          `best 3 of ${detections.length}:\n  ${topThree || "none"}\n` +
           `frames: ${samplesRef.current.length}\n` +
           `shutter ${captureMs}ms | decode ${decodeMs}ms | detect ${detectMs}ms\n` +
           `camera said ${info.width}x${info.height} (EXIF ${info.exifOrientation ?? "?"}), decoded ${image.srcW}x${image.srcH}\n` +
@@ -329,7 +362,7 @@ const styles = StyleSheet.create({
   note: { color: "#ffd479", marginBottom: 6, fontSize: 13 },
   row: { flexDirection: "row", gap: 12, marginBottom: 8, alignItems: "center" },
   log: { color: "#fff", fontFamily: "monospace", marginTop: 4, fontSize: 12 },
-  preview: { width: 100, height: 100, backgroundColor: "#000" },
+  preview: { width: 130, height: 130, backgroundColor: "#000" },
   chips: { flexGrow: 0, marginBottom: 8 },
   chip: { backgroundColor: "#1d3560", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, marginRight: 6 },
   chipOn: { backgroundColor: "#2f6fd6" },

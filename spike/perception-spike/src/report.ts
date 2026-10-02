@@ -5,9 +5,52 @@
  * timings. The report is plain text meant to be pasted back for analysis.
  */
 
+export interface Box {
+  xmin: number;
+  ymin: number;
+  xmax: number;
+  ymax: number;
+}
+
 export interface DetectionItem {
   label: string;
   confidence: number;
+  box?: Box; // in model-input pixels
+}
+
+export type Direction = "left" | "ahead" | "right";
+
+export interface CenterPick extends DetectionItem {
+  direction: Direction;
+}
+
+/**
+ * "What am I pointing at" = the object in the middle of the frame, which is also
+ * what Cue should announce (it is in the walking path). Rule: among boxes that
+ * contain the image centre, take the smallest (a bottle on a table beats the
+ * table); if none contains the centre, take the box whose centre is nearest,
+ * provided it is within 20% of the frame. Direction comes from the box centre's
+ * horizontal third.
+ */
+export function pickCenter(dets: DetectionItem[], width: number, height: number): CenterPick | null {
+  const cx = width / 2;
+  const cy = height / 2;
+  const withBox = dets.filter((d): d is DetectionItem & { box: Box } => !!d.box);
+  const area = (b: Box) => Math.max(0, b.xmax - b.xmin) * Math.max(0, b.ymax - b.ymin);
+  const containing = withBox.filter((d) => d.box.xmin <= cx && cx <= d.box.xmax && d.box.ymin <= cy && cy <= d.box.ymax);
+  let chosen: (DetectionItem & { box: Box }) | undefined;
+  if (containing.length) {
+    chosen = [...containing].sort((a, b) => area(a.box) - area(b.box) || b.confidence - a.confidence)[0];
+  } else {
+    const limit = 0.2 * Math.min(width, height) + 0.2 * Math.max(width, height);
+    const dist = (b: Box) => Math.hypot((b.xmin + b.xmax) / 2 - cx, (b.ymin + b.ymax) / 2 - cy);
+    const near = withBox.filter((d) => dist(d.box) <= limit).sort((a, b) => dist(a.box) - dist(b.box));
+    chosen = near[0];
+  }
+  if (!chosen) return null;
+  const mid = (chosen.box.xmin + chosen.box.xmax) / 2;
+  const direction: Direction = mid < width / 3 ? "left" : mid > (2 * width) / 3 ? "right" : "ahead";
+  return { ...chosen, direction };
 }
 
 export interface FrameSample {
@@ -23,6 +66,7 @@ export interface FrameSample {
   decodedW?: number; // what the JPEG actually decoded to (can differ from what the camera reports)
   decodedH?: number;
   rotation?: number; // degrees clockwise applied before the model
+  center?: CenterPick | null; // object in the middle of the frame
 }
 
 export interface Trial {
@@ -85,6 +129,7 @@ export interface TrialResult {
   frames: number;
   top1Frames: number;
   top3Frames: number;
+  centerFrames: number;
   avgCapture: number;
   avgDecode: number;
   avgDetect: number;
@@ -97,6 +142,7 @@ export function evaluateTrial(t: Trial): TrialResult {
     frames: frames.length,
     top1Frames: frames.filter((f) => f.top[0] && matchesLabel(t.shown, f.top[0].label)).length,
     top3Frames: frames.filter((f) => f.top.some((d) => matchesLabel(t.shown, d.label))).length,
+    centerFrames: frames.filter((f) => f.center && matchesLabel(t.shown, f.center.label)).length,
     avgCapture: mean(frames.map((f) => f.captureMs)),
     avgDecode: mean(frames.map((f) => f.decodeMs)),
     avgDetect: mean(frames.map((f) => f.detectMs)),
@@ -133,13 +179,15 @@ export function buildReport(trials: Trial[], info: SessionInfo, now = new Date()
     const frames = r.reduce((p, c) => p + c.frames, 0);
     const top1 = r.reduce((p, c) => p + c.top1Frames, 0);
     const top3 = r.reduce((p, c) => p + c.top3Frames, 0);
+    const ctr = r.reduce((p, c) => p + c.centerFrames, 0);
     const cap = mean(r.map((x) => x.avgCapture));
     const dec = mean(r.map((x) => x.avgDecode));
     const det = mean(r.map((x) => x.avgDetect));
     lines.push(
       `- ${key}: ${plural(ts.length, "object")}, ${plural(frames, "frame")} | top-1 right ${top1}/${frames}` +
         ` (${frames ? Math.round((top1 / frames) * 100) : 0}%) | right label in top-3 ${top3}/${frames}` +
-        ` (${frames ? Math.round((top3 / frames) * 100) : 0}%) | shutter ${ms(cap)}, decode ${ms(dec)}, detect ${ms(det)},` +
+        ` (${frames ? Math.round((top3 / frames) * 100) : 0}%) | CENTRE object right ${ctr}/${frames}` +
+        ` (${frames ? Math.round((ctr / frames) * 100) : 0}%) | shutter ${ms(cap)}, decode ${ms(dec)}, detect ${ms(det)},` +
         ` total ${ms(cap + dec + det)}`,
     );
   }
@@ -154,7 +202,10 @@ export function buildReport(trials: Trial[], info: SessionInfo, now = new Date()
     );
     lines.push(`    last frame top-3: ${fmtTop(r.lastTop)}`);
     lines.push(
-      `    over ${plural(r.frames, "frame")}: top-1 matched ${r.top1Frames}/${r.frames}, in top-3 ${r.top3Frames}/${r.frames}`,
+      `    last frame centre object: ${f?.center ? `${f.center.label} ${pct(f.center.confidence)} (${f.center.direction})` : "none"}`,
+    );
+    lines.push(
+      `    over ${plural(r.frames, "frame")}: top-1 matched ${r.top1Frames}/${r.frames}, in top-3 ${r.top3Frames}/${r.frames}, centre object matched ${r.centerFrames}/${r.frames}`,
     );
     lines.push(
       `    shutter ${ms(r.avgCapture)}, decode ${ms(r.avgDecode)}, detect ${ms(r.avgDetect)}` +
@@ -168,6 +219,7 @@ export function buildReport(trials: Trial[], info: SessionInfo, now = new Date()
   lines.push("NOTES");
   lines.push("- 'shown' is typed by the tester; auto-match = case-insensitive text match plus a few synonyms (human=person, fridge=refrigerator, ...).");
   lines.push("- Objects outside the model's 80 COCO classes (door, washing machine, fan, wall, pole, stairs) can never auto-match.");
+  lines.push("- 'centre object' = the detected box covering the middle of the frame (smallest one if several), i.e. what Cue would announce; top-1 often names another object in view (the table under the bottle).");
   lines.push("- 'shutter' = time takePictureAsync took. 'decode' = JPEG to pixels. 'detect' = model inference.");
   return lines.join("\n");
 }

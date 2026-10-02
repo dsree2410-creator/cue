@@ -1,4 +1,4 @@
-import { AlphaType, ColorType, ImageFormat, Skia } from "@shopify/react-native-skia";
+import { AlphaType, ColorType, ImageFormat, PaintStyle, Skia, type SkImage } from "@shopify/react-native-skia";
 
 /**
  * react-native-executorch's current API takes raw pixels, not a file URI
@@ -25,6 +25,34 @@ export interface DecodedImage {
   readonly srcW: number;
   readonly srcH: number;
   readonly rotation: 0 | 90 | 180 | 270;
+  /** The exact upright image given to the model, for drawing boxes on afterwards. */
+  readonly skImage: SkImage;
+}
+
+export interface BoxToDraw {
+  xmin: number;
+  ymin: number;
+  xmax: number;
+  ymax: number;
+  color: string;
+  width: number;
+}
+
+/** Thumbnail with detection boxes drawn on it, as a data: URI. */
+export function annotate(image: SkImage, boxes: BoxToDraw[]): string {
+  const surface = Skia.Surface.MakeOffscreen(image.width(), image.height());
+  if (!surface) return "";
+  const canvas = surface.getCanvas();
+  canvas.drawImage(image, 0, 0);
+  for (const b of boxes) {
+    const paint = Skia.Paint();
+    paint.setStyle(PaintStyle.Stroke);
+    paint.setStrokeWidth(b.width);
+    paint.setColor(Skia.Color(b.color));
+    canvas.drawRect(Skia.XYWHRect(b.xmin, b.ymin, b.xmax - b.xmin, b.ymax - b.ymin), paint);
+  }
+  surface.flush();
+  return `data:image/jpeg;base64,${surface.makeImageSnapshot().encodeToBase64(ImageFormat.JPEG, 60)}`;
 }
 
 export type RotationMode = "auto" | 0 | 90 | 180 | 270;
@@ -101,5 +129,6 @@ export async function decodeJpegToRgba(uri: string, mode: RotationMode = "auto")
     srcW,
     srcH,
     rotation,
+    skImage: snapshot,
   };
 }

@@ -534,6 +534,34 @@ tester can make the thumbnail upright by eye. The report now records camera-repo
 orientation, decoded size, applied rotation and model input size per trial. The 90/180/270
 transforms were checked numerically off-device. **This 5% result should be discarded.**
 
+### 3.9 First valid run: SSDLite, upright, 640×480 (2026-10-02)
+
+Geometry is now right: the camera reports 640×480 with **EXIF orientation 6**, Skia applies the EXIF
+tag when decoding (decoded 480×640, portrait), "auto" rotation correctly adds nothing, and the model
+receives an upright 360×480 image. (At the old 320×240 size the camera reported EXIF 1 with landscape
+pixels, which is why those runs were sideways — the camera's behaviour differs by photo size; "auto"
+now handles both cases because it decides from the decoded pixels.)
+
+SSDLite, 10 objects × 5 frames (door excluded below as out-of-vocabulary):
+
+| | In-vocabulary frames | Top-1 right | Right label in top 3 |
+|---|---|---|---|
+| SSDLite, upright, 640×480 | 45 | 14 (31%) | 25 (56%) |
+
+Per object: laptop 5/5 (97%); person top-1 2/5, top-3 4/5 (97% when found); sink 2/5, top-3 3/5;
+chair ×3 runs 2/5, 0/5 (top-3 5/5), 2/5; bed 1/5; bottle ×2 0/5 (top-3 2/5 and 0/5).
+Timing: shutter ~305 ms, decode ~29 ms, detect ~110 ms → **~0.45 s per capture**.
+
+**The misses are mostly other real objects in the same picture, not hallucinations:** bottle →
+"dining table 95%" (bottle 63% third), bottle → "refrigerator 100%", chair → "vase 63%" (chair 41%
+second). The report's top-1 metric asks "is the most confident label what I was pointing at?", which
+is the wrong question in a cluttered scene — and the wrong rule for Cue, which should announce what
+is in the middle of the frame (the walking path). The spike now computes a **centre object** (the
+smallest detected box covering the frame centre, else the nearest box within ~20% of the frame, with
+left/ahead/right from its horizontal third), draws all boxes on the thumbnail (red/yellow/blue for
+ranks 1–3, thick green for the centre object), and reports a centre-object match rate. Logic
+unit-tested off-device. RF-DETR Nano has not been run yet on upright input.
+
 
 ---
 
