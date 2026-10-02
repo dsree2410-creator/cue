@@ -486,6 +486,32 @@ capture with the small photo size (two readouts):
 **Also fixed:** the spike's panels were drawn under the Android status and navigation bars (React
 Native's `SafeAreaView` is iOS-only and Android 16 draws edge-to-edge); Start/Stop are now pinned.
 
+### 3.7 Why accuracy felt low — causes found in the spike itself (2026-10-02)
+
+The product owner tested three models and judged the accuracy too low. Before blaming the models,
+three defects in the spike's own input were found:
+
+1. **Sideways input** (§3.6) — fixed with a switchable rotation.
+2. **A 320×240 photo.** The model-input thumbnail and readout showed `photo 320x240`. expo-camera's
+   Android source (`buildResolutionSelector`) applies the requested size with
+   `FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER`; the spike's picker chose a 16:9 size, which a 4:3
+   camera list then rounded *down* to 320×240. (Inference from the source, not yet confirmed on the
+   device.) COCO images average ~640×480, so this halves the detail the models were trained on, and
+   it upscales for the 384/512 px models. The spike now picks the camera's own 4:3 size nearest a
+   target, offers 320×240 / 640×480 / 1280×960 / full, defaults to 640×480, and prints what the
+   camera actually returned.
+3. **Mixed settings in one session.** Models, rotation and photo size changed between readings, so
+   results could not be compared. Each recorded trial now stores the model, rotation, requested and
+   actual size, and the per-model summary groups by those settings.
+
+Also noted from expo-camera's source: with `exif: true` the bitmap is *not* rotated even when
+`skipProcessing` is false, so rotating in the spike (rather than relying on the camera) is correct.
+
+**Report button.** The spike now has a "Record" step (type or tap what is being pointed at; the last
+5 frames' top-3 labels, confidences, shutter/decode/detect times are stored) and a "Share report"
+button that produces one plain-text report across all models and settings, with frame-level
+top-1/top-3 match rates and timings per setup. The text-matching logic was unit-tested off-device.
+
 
 ---
 

@@ -3,7 +3,8 @@ import { Button, Platform, SafeAreaView, ScrollView, StatusBar as RNStatusBar, S
 import { useCameraPermissions } from "expo-camera";
 import { StatusBar } from "expo-status-bar";
 import { models } from "react-native-executorch";
-import { ExecuTorchScreen, type DetectorConfig } from "./src/ExecuTorchScreen";
+import { ExecuTorchScreen, type DetectorConfig, type Session } from "./src/ExecuTorchScreen";
+import type { Trial } from "./src/report";
 
 // Each model downloads on first use (RF-DETR / YOLO are much larger than SSDLite),
 // so the first tap on a new model needs internet and a wait.
@@ -43,6 +44,19 @@ const BOTTOM_INSET = Platform.OS === "android" ? 56 : 0;
 export default function App() {
   const [permission, requestPermission] = useCameraPermissions();
   const [modelKey, setModelKey] = useState(MODELS[0]!.key);
+  // Lives here (not in the screen) so switching models keeps every recorded trial in one report.
+  const [trials, setTrials] = useState<Trial[]>([]);
+  const [shutter, setShutter] = useState<Session["shutter"]>("not recorded");
+  const [batteryStartPct, setBatteryStartPct] = useState<number | null>(null);
+  const session: Session = {
+    trials,
+    shutter,
+    batteryStartPct,
+    onRecord: (t) => setTrials((prev) => [...prev, t]),
+    onClear: () => setTrials([]),
+    onShutter: setShutter,
+    onBatteryStart: setBatteryStartPct,
+  };
   const active = MODELS.find((m) => m.key === modelKey) ?? MODELS[0]!;
 
   if (!permission) {
@@ -72,7 +86,7 @@ export default function App() {
         </ScrollView>
         <Text style={styles.note}>{active.note}</Text>
       </View>
-      <ExecuTorchScreen key={active.key} config={active.config} modelLabel={active.label} />
+      <ExecuTorchScreen key={active.key} config={active.config} modelKey={active.key} modelLabel={active.label} session={session} />
     </View>
   );
 }
