@@ -815,8 +815,8 @@ Apache-2.0. It is about 7× slower (~1.1 s per frame), which is accepted.
   block from the root manifest.
 - `expo-camera` config plugin added (camera permission text; no audio). `expo-dev-client` moved
   to `dependencies` so it is autolinked in the EAS build.
-- `apps/mobile/eas.json` (development profile, APK) and an empty `app.json`. `eas init` writes
-  the project ID into `app.json`, which `app.config.ts` now merges into `extra`.
+- `apps/mobile/eas.json` (development profile, APK). The EAS project ID is set by hand in
+  `app.config.ts` (`extra.eas.projectId`), because `eas init` cannot write into a dynamic config.
 - **The main app can no longer show real detection in Expo Go.** It needs one EAS development
   build (one of the free tier's 15 Android builds a month, P1).
 

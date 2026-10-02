@@ -92,10 +92,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
   ],
   extra: {
-    // Keeps whatever app.json contributes — `eas init` writes the EAS
-    // project ID there (extra.eas.projectId), since it can't edit this file.
-    ...config.extra,
     router: {},
+    // EAS project @d_sree2410/cue (created with `eas init`, which cannot
+    // write into a dynamic config). Not a secret: it identifies the project
+    // for builds and updates and ships inside every app anyway.
+    eas: { projectId: "6dd0bd98-1f34-4fc4-b9e0-9830b7861da7" },
     // EXPO_PUBLIC_* vars are the only backend config ever compiled into the
     // app (Section 11) — client-safe by definition, and unused entirely
     // while mock services are selected.

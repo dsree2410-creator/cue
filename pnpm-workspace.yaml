@@ -14,3 +14,9 @@ ignoredBuiltDependencies:
 # this, pnpm skips it and the Android build has nothing to link against.
 onlyBuiltDependencies:
   - react-native-executorch
+
+# Newer pnpm (12) no longer reads a "pnpm" field in package.json, so
+# overrides live here. Pins the version Expo's Metro tooling resolves
+# (see .npmrc and the Phase 2 Metro notes).
+overrides:
+  "@expo/log-box": "57.0.4"
