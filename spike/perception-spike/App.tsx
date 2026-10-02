@@ -11,8 +11,8 @@ import type { Trial } from "./src/report";
 const MODELS: { key: string; label: string; note: string; config: DetectorConfig }[] = [
   {
     key: "ssdlite",
-    label: "SSDLite (current)",
-    note: "COCO mAP 21.3 — baseline you already tested",
+    label: "SSDLite (ruled out)",
+    note: "COCO mAP 21.3 — measured on your phone: ~23% top-1, ruled out",
     config: models.objectDetection.SSDLITE320_MOBILENET_V3_LARGE.DEFAULT,
   },
   {
@@ -43,7 +43,8 @@ const BOTTOM_INSET = Platform.OS === "android" ? 56 : 0;
 
 export default function App() {
   const [permission, requestPermission] = useCameraPermissions();
-  const [modelKey, setModelKey] = useState(MODELS[0]!.key);
+  // RF-DETR Nano first: SSDLite was measured and ruled out (docs §3.10).
+  const [modelKey, setModelKey] = useState("rfdetr-nano");
   // Lives here (not in the screen) so switching models keeps every recorded trial in one report.
   const [trials, setTrials] = useState<Trial[]>([]);
   const [shutter, setShutter] = useState<Session["shutter"]>("not recorded");

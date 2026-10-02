@@ -562,6 +562,17 @@ left/ahead/right from its horizontal third), draws all boxes on the thumbnail (r
 ranks 1–3, thick green for the centre object), and reports a centre-object match rate. Logic
 unit-tested off-device. RF-DETR Nano has not been run yet on upright input.
 
+### 3.10 SSDLite ruled out (2026-10-02)
+
+Second clean SSDLite run (upright, 640×480, centre-object metric on). In-vocabulary objects only
+(door and fan excluded): top-1 right 4/32 frames, right label in top 3 8/32, centre object right
+4/32; misses such as chair → vase/bench/bottle, table → sink/bed, sink → tv. Timing ~0.43 s.
+
+Combined with §3.9: **top-1 right 18/77 frames (23%), right label in top 3 33/77 (43%)**. That is
+consistent with SSDLite's low benchmark score (21.3 COCO mAP) and is not good enough to speak object
+names. **SSDLite is ruled out as Cue's detector.** RF-DETR Nano (48.4 mAP, Apache-2.0) is now the
+spike's default and the next measurement; YOLO26 remains comparison-only (AGPL-3.0).
+
 
 ---
 
