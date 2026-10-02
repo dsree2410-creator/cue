@@ -806,10 +806,12 @@ Apache-2.0. It is about 7× slower (~1.1 s per frame), which is accepted.
 
 - New dependencies (licences re-checked at install time, P2 — all MIT): `react-native-executorch`
   0.10.4, `@shopify/react-native-skia` 2.14.0 (JPEG decode), `expo-camera` ~57.0.6,
-  `react-native-worklets` 0.10.4, `react-native-blob-util` ^0.24.0. These are the exact versions
-  that ran on the A35 in the spike. `expo install --check` may prefer Skia 2.6.2 / worklets 0.10.1
-  for SDK 57. Keep the device-proven pair unless a build fails.
-- `pnpm-workspace.yaml` allows react-native-executorch's postinstall (it downloads the native
+  `react-native-worklets` 0.12.2, `react-native-blob-util` ^0.24.0. The spike ran Worklets 0.10.4,
+  but the app already contains Reanimated 4.6.0 (via Expo Router), whose Android build refuses
+  anything below Worklets 0.12 (first EAS build failed on exactly that). ExecuTorch accepts
+  0.10.0 up to, but not including, 0.13.0, so 0.12.2 is allowed — **but that exact combination was
+  not run on the A35**; if detection misbehaves on the phone, this is the first thing to suspect.
+- `pnpm-workspace.yaml` allows react-native-executorch's postinstall (`allowBuilds` for pnpm 11+, the older `onlyBuiltDependencies` for pnpm 10) (it downloads the native
   ExecuTorch/XNNPACK/OpenCV libraries; pnpm 10 skips install scripts by default). The root
   `package.json` limits it to `objectDetection`; in a hoisted workspace the library reads that
   block from the root manifest.
