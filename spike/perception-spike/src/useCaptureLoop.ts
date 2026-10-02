@@ -1,12 +1,20 @@
 import { useCallback, useRef, useState } from "react";
 import type { CameraView } from "expo-camera";
 
+/** What the camera says about the file it just wrote — used to check whether
+ * photos arrive rotated (EXIF orientation 6/8 means "sensor is sideways"). */
+export interface PhotoInfo {
+  width: number;
+  height: number;
+  exifOrientation: number | undefined;
+}
+
 export interface CaptureLoopOptions {
   /** Poll interval — start conservative (P3/P9 both note the real ceiling
    * is unknown until measured); 1000ms is the starting point to measure
    * against, not a claim about what's achievable. */
   intervalMs?: number;
-  onFrame: (uri: string, captureMs: number) => void | Promise<void>;
+  onFrame: (uri: string, captureMs: number, info: PhotoInfo) => void | Promise<void>;
 }
 
 /**
@@ -30,10 +38,16 @@ export function useCaptureLoop(cameraRef: React.RefObject<CameraView | null>, op
         shutterSound: false,
         skipProcessing: true,
         quality: 0.5,
+        exif: true,
       });
       const captureMs = Date.now() - start;
       if (photo?.uri) {
-        await opts.onFrame(photo.uri, captureMs);
+        const exif = photo.exif as { Orientation?: number } | undefined;
+        await opts.onFrame(photo.uri, captureMs, {
+          width: photo.width,
+          height: photo.height,
+          exifOrientation: exif?.Orientation,
+        });
       }
     } catch (err) {
       console.warn("[perception-spike] capture failed", err);

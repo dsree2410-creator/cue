@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
-import { Button, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Button, Image, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CameraView } from "expo-camera";
 import * as Device from "expo-device";
-import { models, useObjectDetector } from "react-native-executorch";
-import { useCaptureLoop } from "./useCaptureLoop";
+import { useObjectDetector } from "react-native-executorch";
+import { useCaptureLoop, type PhotoInfo } from "./useCaptureLoop";
 import { decodeJpegToRgba } from "./decodeImage";
 import { readBatteryPct, summarize, formatSummaryForReport, type CaptureSample } from "./metrics";
 
@@ -16,9 +16,17 @@ import { readBatteryPct, summarize, formatSummaryForReport, type CaptureSample }
  *
  * NOT RUN on a device. Whatever this screen measures is the real finding.
  */
-export function ExecuTorchScreen() {
+export type DetectorConfig = Parameters<typeof useObjectDetector>[0];
+
+// Same threshold for every model so the comparison is fair (each model ships
+// with a different default: 0.5 / 0.5 / 0.25). Low on purpose, so the top-3
+// readout can show runner-up labels instead of hiding them.
+const COMPARISON_THRESHOLD = 0.25;
+
+export function ExecuTorchScreen({ config, modelLabel }: { config: DetectorConfig; modelLabel: string }) {
   const cameraRef = useRef<CameraView>(null);
-  const detector = useObjectDetector(models.objectDetection.SSDLITE320_MOBILENET_V3_LARGE.DEFAULT);
+  const detector = useObjectDetector(config);
+  const [previewUri, setPreviewUri] = useState<string | undefined>(undefined);
   const [log, setLog] = useState<string>("Not started.");
   const samplesRef = useRef<CaptureSample[]>([]);
   const startTimeRef = useRef<number>(0);
@@ -49,13 +57,16 @@ export function ExecuTorchScreen() {
 
   const { running, start, stop } = useCaptureLoop(cameraRef, {
     intervalMs: 1000,
-    onFrame: async (uri, captureMs) => {
+    onFrame: async (uri, captureMs, info: PhotoInfo) => {
       if (!detector.detectObjects) return;
       const inferenceStart = Date.now();
       const image = await decodeJpegToRgba(uri);
       const decodeMs = Date.now() - inferenceStart;
-      const detections = await detector.detectObjects(image);
+      const detectStart = Date.now();
+      const detections = await detector.detectObjects(image, { confidenceThreshold: COMPARISON_THRESHOLD });
+      const detectMs = Date.now() - detectStart;
       const inferenceMs = Date.now() - inferenceStart;
+      setPreviewUri(image.previewUri);
       const ranked = [...detections].sort((a, b) => b.confidence - a.confidence);
       const top = ranked[0];
       samplesRef.current.push({
@@ -72,7 +83,8 @@ export function ExecuTorchScreen() {
       setLog(
         `detections (${detections.length}), best 3:\n  ${topThree || "none"}\n` +
           `samples: ${samplesRef.current.length}\n` +
-          `capture: ${captureMs}ms, decode: ${decodeMs}ms, decode+inference: ${inferenceMs}ms`,
+          `capture ${captureMs}ms | decode ${decodeMs}ms | detect ${detectMs}ms\n` +
+          `photo ${info.width}x${info.height}, EXIF orientation ${info.exifOrientation ?? "?"}, model saw ${image.width}x${image.height}`,
       );
     },
   });
@@ -110,7 +122,8 @@ export function ExecuTorchScreen() {
     <View style={styles.container}>
       <CameraView key={sizeMode} ref={cameraRef} style={styles.camera} facing="back" pictureSize={pictureSize} onCameraReady={pickSmallSize} />
       <ScrollView style={styles.panel}>
-        <Text style={styles.heading}>ExecuTorch SSDLite-MobileNetV3 — {status}</Text>
+        <Text style={styles.heading}>{modelLabel} — {status}</Text>
+        {previewUri ? <Image source={{ uri: previewUri }} style={styles.preview} resizeMode="contain" /> : null}
         <Text style={styles.log}>{log}</Text>
         <Text style={styles.checklistItem}>
           1) Shutter silence first: tap Start, listen for any click on each capture, then record what you heard.
@@ -146,4 +159,5 @@ const styles = StyleSheet.create({
   checklistItem: { color: "#d6e3e8", marginBottom: 8, fontSize: 13 },
   row: { flexDirection: "row", gap: 12, marginBottom: 8 },
   log: { color: "#fff", fontFamily: "monospace", marginTop: 8 },
+  preview: { width: 120, height: 120, marginBottom: 8, backgroundColor: "#000" },
 });

@@ -419,6 +419,38 @@ Small, non-random sample — these are counts, not accuracy rates. What the patt
    segmentation model (its only segmentation model is for selfies), so seeing unclassified
    obstacles would need a custom exported model — an unresearched, separate workstream.
 
+### 3.5 Product-owner direction (2026-10-02) and the model options it opens
+
+**Decisions recorded.**
+- Spoken names should be the real object names ("chair", "bottle"), not a generic "object ahead".
+  This **supersedes** the earlier recommendation (name only "person") — but it is only acceptable if
+  accuracy improves, which is why the model is being re-examined. A wrong confident name ("chair"
+  for a bottle) is worse than a generic line, so the naming policy must be revisited with the
+  measured accuracy of whichever model is chosen.
+- Reported timing for the still-capture route: **1–2 s per shutter** (this build, small photo size).
+  That misses the §1 budget regardless of model; the live-frame route is now the likely direction,
+  pending the diagnostic readout (capture / decode / detect shown separately).
+
+**Can the existing detector be improved, or should another model be used?** Both, in this order:
+
+| Lever | Expected effect | Cost / risk |
+|---|---|---|
+| Stronger COCO model, same library | SSDLite320-MobileNetV3 scores **21.3** COCO mAP; **RF-DETR Nano 48.4** (Apache-2.0); YOLO26n 40.9 / YOLO26s 48.6 (**AGPL-3.0**). Roughly 2× the benchmark accuracy for RF-DETR Nano. | Already in ExecuTorch 0.10.4's catalogue — a one-line change, no new build. Benchmark ≠ phone: on-device latency and real accuracy must be measured (a DINOv2 transformer may be slow on a mid-range CPU). |
+| Multi-frame voting | Suppresses one-off wrong labels (bottle→chair 95% in a single frame) | Adds latency; needs a faster capture path first |
+| Check orientation / input | Sideways or mis-scaled input silently hurts any model | Spike now shows the exact pixels the model receives, plus photo size and EXIF orientation |
+| A model with a larger or custom vocabulary | The only way to name door, washing machine, fan, stairs, pole, kerb | Real workstream: fine-tune on labelled images of Cue's target classes (RF-DETR is fine-tunable under Apache-2.0) and export to ExecuTorch; or evaluate a larger-vocabulary pretrained detector. Not researched in depth yet. |
+
+**Licence flag (brief §R2).** Ultralytics YOLO26 is **AGPL-3.0**: shipping it in a closed-source
+commercial app requires open-sourcing the whole app or buying an Ultralytics enterprise licence.
+It is included in the spike **for comparison only**. RF-DETR Nano–Large are Apache-2.0.
+Sources: Ultralytics licence page and Roboflow RF-DETR announcement (searched 2026-10-02);
+torchvision model docs for the SSDLite figure.
+
+**Spike now supports:** switching between SSDLite / RF-DETR Nano / YOLO26 nano / YOLO26 small on the
+same live scene, a uniform 0.25 confidence threshold across models (their defaults differ), a
+thumbnail of the decoded image, photo size and EXIF orientation, and capture / decode / detect times
+reported separately.
+
 
 ---
 

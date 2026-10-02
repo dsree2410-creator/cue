@@ -1,4 +1,4 @@
-import { AlphaType, ColorType, Skia } from "@shopify/react-native-skia";
+import { AlphaType, ColorType, ImageFormat, Skia } from "@shopify/react-native-skia";
 
 /**
  * react-native-executorch's current API takes raw pixels, not a file URI
@@ -19,6 +19,8 @@ export interface DecodedImage {
   readonly height: number;
   readonly format: "rgba";
   readonly layout: "hwc";
+  /** data: URI of exactly the pixels handed to the model, for on-screen inspection. */
+  readonly previewUri: string;
 }
 
 export async function decodeJpegToRgba(uri: string): Promise<DecodedImage> {
@@ -40,7 +42,9 @@ export async function decodeJpegToRgba(uri: string): Promise<DecodedImage> {
   );
   surface.flush();
 
-  const pixels = surface.makeImageSnapshot().readPixels(0, 0, {
+  const snapshot = surface.makeImageSnapshot();
+  const previewUri = `data:image/jpeg;base64,${snapshot.encodeToBase64(ImageFormat.JPEG, 50)}`;
+  const pixels = snapshot.readPixels(0, 0, {
     width,
     height,
     colorType: ColorType.RGBA_8888,
@@ -54,5 +58,6 @@ export async function decodeJpegToRgba(uri: string): Promise<DecodedImage> {
     height,
     format: "rgba",
     layout: "hwc",
+    previewUri,
   };
 }
