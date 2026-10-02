@@ -573,6 +573,13 @@ consistent with SSDLite's low benchmark score (21.3 COCO mAP) and is not good en
 names. **SSDLite is ruled out as Cue's detector.** RF-DETR Nano (48.4 mAP, Apache-2.0) is now the
 spike's default and the next measurement; YOLO26 remains comparison-only (AGPL-3.0).
 
+Third clean SSDLite run (all objects COCO classes; 11 objects, 52 frames): top-1 19/52 (37%), right
+label in top 3 25/52 (48%), centre object 20/52 (38%); strong on laptop (100%), cell phone (98%),
+sink (76%); confusions within similar categories (oven → microwave 91%, refrigerator → suitcase).
+**SSDLite across three clean runs: top-1 37/129 frames (29%), top 3 58/129 (45%).** Verdict unchanged.
+The tester's spike was still running a pre-`d9158c2` `App.tsx` (old model label), which remounts the
+camera on model switch — the likely cause of the black preview seen on RF-DETR.
+
 
 ---
 
