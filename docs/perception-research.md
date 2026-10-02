@@ -351,6 +351,38 @@ now prints the top 3.
    reading is coarse (1% steps, unmeasured duration) and inflated by screen-on and a dev build, so
    treat it as an order of magnitude, not a figure.
 
+### 3.3 Round 2 (2026-10-02) — same device, spike now shows the top 3 detections
+
+| Shown | Result | Note |
+|---|---|---|
+| Laptop | laptop 90% | correct |
+| Washing machine | refrigerator 96% | not a COCO class → forced into the nearest one, at the highest confidence seen so far |
+| Bed | bed 54% | correct, low confidence |
+| Water bottle | dining table 80%, **bottle 69%** | the correct class *was* detected, ranked second (a table was likely also in view) |
+| Person | person 100% | correct |
+| Door | nothing detected | not a COCO class; silence |
+
+Battery 41% → 35% over ~6–10 min (≈0.6–1 %/min). Combined with round 1 the range is ≈0.6–1.7 %/min,
+i.e. roughly 1–2.5 hours of continuous screen-on use on a dev build; still a coarse figure.
+
+**Reading across both rounds (9 in-vocabulary trials, 3 out-of-vocabulary):**
+- The model names in-vocabulary objects correctly at top-1 in 6 of 9 trials; in the bottle case the
+  right label was present but ranked below a plausible scene object. Too few trials for rates.
+- All 3 out-of-vocabulary trials (door ×2, washing machine) were wrong: two confident wrong labels
+  ("refrigerator" at 76% and 96%) and one silence. COCO's 80 classes exclude doors, walls, poles,
+  kerbs and stairs, so **a class-based detector cannot be Cue's obstacle detector on its own** — it
+  recognises some things, it does not sense obstacles. A generic "object ahead" line can only be
+  produced for things the detector already sees. Covering walls/doors/poles needs a different kind
+  of model (e.g. monocular depth / free-space estimation), which has not been researched.
+- Silence must never be read as "clear" (P5): the door produced silence.
+
+**Correction to §3.2 point 1.** I attributed the slow cycle to the still-capture route in general and
+concluded the live-frame route was needed. That was premature: the spike never set a photo size, so
+it captured and decoded the phone's **full-resolution** JPEG (decode ~440 ms) only to shrink it to
+480 px. A small `pictureSize` should cut decode (and likely capture) time sharply, at no build cost.
+The spike now captures at the smallest size ≥ 480 px and has a switch to compare against full size.
+The live-frame (Vision Camera) route should be decided only after that measurement.
+
 
 ---
 

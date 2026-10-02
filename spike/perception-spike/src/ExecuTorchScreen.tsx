@@ -24,6 +24,28 @@ export function ExecuTorchScreen() {
   const startTimeRef = useRef<number>(0);
   const batteryStartRef = useRef<number | null>(null);
   const [shutterSilent, setShutterSilent] = useState<boolean | null>(null);
+  const [sizeMode, setSizeMode] = useState<"small" | "full">("small");
+  const [smallSize, setSmallSize] = useState<string | undefined>(undefined);
+
+  // Round 1 captured the phone's full-resolution JPEG (decode ~440 ms). Ask the
+  // camera for its smallest size that is still >= 480 px on the long side —
+  // SSDLite resizes to 320 anyway, so extra pixels are pure cost.
+  const pickSmallSize = async () => {
+    try {
+      const sizes = (await cameraRef.current?.getAvailablePictureSizesAsync()) ?? [];
+      const parsed = sizes
+        .map((s) => {
+          const [w, h] = s.split("x").map(Number);
+          return { s, w: w ?? 0, h: h ?? 0 };
+        })
+        .filter((x) => Math.max(x.w, x.h) >= 480)
+        .sort((a, b) => a.w * a.h - b.w * b.h);
+      setSmallSize(parsed[0]?.s);
+    } catch {
+      setSmallSize(undefined);
+    }
+  };
+  const pictureSize = sizeMode === "small" ? smallSize : undefined;
 
   const { running, start, stop } = useCaptureLoop(cameraRef, {
     intervalMs: 1000,
@@ -86,7 +108,7 @@ export function ExecuTorchScreen() {
 
   return (
     <View style={styles.container}>
-      <CameraView ref={cameraRef} style={styles.camera} facing="back" />
+      <CameraView key={sizeMode} ref={cameraRef} style={styles.camera} facing="back" pictureSize={pictureSize} onCameraReady={pickSmallSize} />
       <ScrollView style={styles.panel}>
         <Text style={styles.heading}>ExecuTorch SSDLite-MobileNetV3 — {status}</Text>
         <Text style={styles.log}>{log}</Text>
@@ -100,6 +122,13 @@ export function ExecuTorchScreen() {
         <Text style={styles.checklistItem}>
           Recorded: {shutterSilent === null ? "not yet" : shutterSilent ? "SILENT" : "AUDIBLE CLICK"}
         </Text>
+        <View style={styles.row}>
+          <Button
+            title={`Photo size: ${sizeMode === "small" ? `small (${smallSize ?? "default"})` : "full"} — tap to switch`}
+            onPress={() => setSizeMode((m) => (m === "small" ? "full" : "small"))}
+            disabled={running}
+          />
+        </View>
         <View style={styles.row}>
           <Button title={running ? "Running..." : "Start"} onPress={handleStart} disabled={running || !detector.isReady} />
           <Button title="Stop & summarize" onPress={handleStop} disabled={!running} />
