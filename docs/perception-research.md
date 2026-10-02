@@ -383,6 +383,42 @@ it captured and decoded the phone's **full-resolution** JPEG (decode ~440 ms) on
 The spike now captures at the smallest size ≥ 480 px and has a switch to compare against full size.
 The live-frame (Vision Camera) route should be decided only after that measurement.
 
+### 3.4 Round 3 (2026-10-02) — 16 more trials; cumulative picture
+
+Round 3 (small photo size, top-3 readout). Timings were **not reported**, so the decode/capture
+question from §3.3 is still open. Battery 34% → 31% (duration not stated).
+
+| Shown | Top-1 | Verdict |
+|---|---|---|
+| Bottle | chair 95% (vase 72%; bottle not in top 3) | wrong, in-vocabulary |
+| Bottle near the screen | bottle 95% | correct |
+| Laptop / sink / chair / oven / refrigerator / suitcase / books | laptop 97, sink 97, chair 88, oven 54, refrigerator 98, suitcase 81, books 76 | correct |
+| Bed | bed 60% / dining table 51% (second try) | 1 correct, 1 wrong |
+| TV | microwave | wrong, in-vocabulary |
+| Washing machine | refrigerator 68% | wrong, out-of-vocabulary |
+| Door | nothing / suitcase 74% | out-of-vocabulary |
+| Fan | clock 51% | wrong, out-of-vocabulary |
+
+**Cumulative over rounds 1–3 (28 hand-picked trials, one phone, one tester, top-1 only):**
+
+| | Trials | Top-1 correct | Notes |
+|---|---|---|---|
+| In COCO's 80 classes | 21 | 15 | wrong ones were a bottle→chair at 95%, TV→microwave, bed→dining table, chair→wine glass, bottle→dining table ×2 |
+| Not in COCO (door ×4, washing machine ×2, fan) | 7 | 0 | 5 confident wrong labels (up to 96%), 2 silences |
+
+Small, non-random sample — these are counts, not accuracy rates. What the pattern does support:
+
+1. **Out-of-vocabulary objects are always wrong or silent**, and the wrong labels are confident.
+2. **Confidence is not a usable filter.** Wrong labels scored up to 96%; correct ones as low as 54%.
+   No threshold separates them.
+3. **Position/background changes the answer** for the same object (bottle: bottle 95% in one spot,
+   chair 95% in another).
+4. **Only "person" has been reliable** (every trial correct at ~100%).
+5. **Object detection is not obstacle detection.** Doors, walls, poles, kerbs and stairs are not in
+   the model's vocabulary. ExecuTorch 0.10.4's catalogue has no depth-estimation or scene-
+   segmentation model (its only segmentation model is for selfies), so seeing unclassified
+   obstacles would need a custom exported model — an unresearched, separate workstream.
+
 
 ---
 
