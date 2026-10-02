@@ -336,7 +336,7 @@ now prints the top 3.
 
 **What this establishes, and what it does not**
 
-1. **Latency misses the §1 budget.** ~0.9 s per cycle against a <500 ms target for objects inside
+1. **[Superseded by §3.6 — timings were wrong.]** Latency misses the §1 budget. ~0.9 s per cycle against a <500 ms target for objects inside
    ~3 m, before any speech time. Decode (~440 ms) costs more than detection (~190 ms), and capture
    adds ~310 ms. The live-frame route removes both; still-capture cannot reach the target as built.
 2. **Confidence cannot be used to filter wrong labels.** Three wrong labels scored 76–86% while two
@@ -406,6 +406,8 @@ question from §3.3 is still open. Battery 34% → 31% (duration not stated).
 | In COCO's 80 classes | 21 | 15 | wrong ones were a bottle→chair at 95%, TV→microwave, bed→dining table, chair→wine glass, bottle→dining table ×2 |
 | Not in COCO (door ×4, washing machine ×2, fan) | 7 | 0 | 5 confident wrong labels (up to 96%), 2 silences |
 
+**All results in §3.2–§3.4 were measured on sideways images (see §3.6) — the accuracy findings below must be re-measured.**
+
 Small, non-random sample — these are counts, not accuracy rates. What the pattern does support:
 
 1. **Out-of-vocabulary objects are always wrong or silent**, and the wrong labels are confident.
@@ -450,6 +452,39 @@ torchvision model docs for the SSDLite figure.
 same live scene, a uniform 0.25 confidence threshold across models (their defaults differ), a
 thumbnail of the decoded image, photo size and EXIF orientation, and capture / decode / detect times
 reported separately.
+
+### 3.6 Corrections from the model-input thumbnail (2026-10-02)
+
+Two phone screenshots of the new readout (SSDLite, small photo size) exposed two errors in my
+earlier analysis.
+
+**1. The model was receiving sideways images.** The thumbnail of the exact pixels given to the model
+shows the keyboard rotated 90° counter-clockwise relative to the live preview. The photo is 320×240
+(landscape), `EXIF orientation 1` (= "no rotation needed"), because `skipProcessing: true` returns the
+sensor's native frame and nothing turns it upright. **Every accuracy result in §3.2–§3.4 was therefore
+measured on sideways input**, which plausibly explains some of the odd wrong labels and makes
+the model comparison in §3.5 premature. Fix added to the spike (rotate 90° clockwise before
+inference, switchable on/off for an A/B comparison). Accuracy must be re-measured upright.
+
+**2. The "1–2 s per shutter" was the spike's own 1-second timer, not the work.** Measured per
+capture with the small photo size (two readouts):
+
+| | Capture | Decode | Detect (SSDLite) | Total |
+|---|---|---|---|---|
+| Readout 1 | 297 ms | 8 ms | 106 ms | ~411 ms |
+| Readout 2 | 287 ms | 16 ms | 184 ms | ~487 ms |
+
+- Decode fell from ~440 ms to 8–16 ms once the photo was requested at 320×240 — confirming the
+  full-resolution-JPEG explanation in §3.3.
+- A still-capture cycle is therefore ~0.4–0.5 s for the SSDLite model, i.e. about at the §1 budget
+  (<0.5 s to speech start excluding speech time), not 0.9–2 s. The spike's `setInterval(1000)` caps it
+  at one detection per second; running back-to-back would allow ~2 per second.
+- This **reverses the §3.2/§3.3 conclusion** that the live-frame (Vision Camera) route was needed on
+  latency grounds. It may still be worth it (capture is ~290 ms of the ~410), but it is no longer
+  forced by latency. Heavier models (RF-DETR, YOLO26) will add to the detect time — to be measured.
+
+**Also fixed:** the spike's panels were drawn under the Android status and navigation bars (React
+Native's `SafeAreaView` is iOS-only and Android 16 draws edge-to-edge); Start/Stop are now pinned.
 
 
 ---

@@ -23,7 +23,15 @@ export interface DecodedImage {
   readonly previewUri: string;
 }
 
-export async function decodeJpegToRgba(uri: string): Promise<DecodedImage> {
+/**
+ * With `skipProcessing: true` the camera hands back the sensor's native
+ * landscape frame and EXIF says "orientation 1" (no rotation), so nothing
+ * upstream turns it upright when the phone is held in portrait. Round-1..3
+ * results were measured on those sideways images. `rotateClockwise` turns
+ * the frame 90° clockwise (verified against the on-screen thumbnail: the
+ * unrotated frame is the live view rotated 90° counter-clockwise).
+ */
+export async function decodeJpegToRgba(uri: string, rotateClockwise = false): Promise<DecodedImage> {
   const encoded = await Skia.Data.fromURI(uri);
   const image = Skia.Image.MakeImageFromEncoded(encoded);
   if (!image) throw new Error("Skia could not decode the capture");
@@ -32,9 +40,16 @@ export async function decodeJpegToRgba(uri: string): Promise<DecodedImage> {
   const width = Math.max(1, Math.round(image.width() * scale));
   const height = Math.max(1, Math.round(image.height() * scale));
 
-  const surface = Skia.Surface.MakeOffscreen(width, height);
+  const outWidth = rotateClockwise ? height : width;
+  const outHeight = rotateClockwise ? width : height;
+  const surface = Skia.Surface.MakeOffscreen(outWidth, outHeight);
   if (!surface) throw new Error("Skia offscreen surface unavailable");
-  surface.getCanvas().drawImageRect(
+  const canvas = surface.getCanvas();
+  if (rotateClockwise) {
+    canvas.translate(outWidth, 0);
+    canvas.rotate(90, 0, 0);
+  }
+  canvas.drawImageRect(
     image,
     Skia.XYWHRect(0, 0, image.width(), image.height()),
     Skia.XYWHRect(0, 0, width, height),
@@ -45,8 +60,8 @@ export async function decodeJpegToRgba(uri: string): Promise<DecodedImage> {
   const snapshot = surface.makeImageSnapshot();
   const previewUri = `data:image/jpeg;base64,${snapshot.encodeToBase64(ImageFormat.JPEG, 50)}`;
   const pixels = snapshot.readPixels(0, 0, {
-    width,
-    height,
+    width: outWidth,
+    height: outHeight,
     colorType: ColorType.RGBA_8888,
     alphaType: AlphaType.Unpremul,
   });
@@ -54,8 +69,8 @@ export async function decodeJpegToRgba(uri: string): Promise<DecodedImage> {
 
   return {
     data: pixels instanceof Uint8Array ? pixels : new Uint8Array(pixels.buffer),
-    width,
-    height,
+    width: outWidth,
+    height: outHeight,
     format: "rgba",
     layout: "hwc",
     previewUri,

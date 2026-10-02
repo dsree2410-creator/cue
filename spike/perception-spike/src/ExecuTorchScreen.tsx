@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button, Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Button, Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { CameraView } from "expo-camera";
 import * as Device from "expo-device";
 import { useObjectDetector } from "react-native-executorch";
@@ -25,6 +25,7 @@ const COMPARISON_THRESHOLD = 0.25;
 
 export function ExecuTorchScreen({ config, modelLabel }: { config: DetectorConfig; modelLabel: string }) {
   const cameraRef = useRef<CameraView>(null);
+  const { height: windowHeight } = useWindowDimensions();
   const detector = useObjectDetector(config);
   const [previewUri, setPreviewUri] = useState<string | undefined>(undefined);
   const [log, setLog] = useState<string>("Not started.");
@@ -33,6 +34,7 @@ export function ExecuTorchScreen({ config, modelLabel }: { config: DetectorConfi
   const batteryStartRef = useRef<number | null>(null);
   const [shutterSilent, setShutterSilent] = useState<boolean | null>(null);
   const [sizeMode, setSizeMode] = useState<"small" | "full">("small");
+  const [rotateFix, setRotateFix] = useState(true);
   const [smallSize, setSmallSize] = useState<string | undefined>(undefined);
 
   // Round 1 captured the phone's full-resolution JPEG (decode ~440 ms). Ask the
@@ -60,7 +62,7 @@ export function ExecuTorchScreen({ config, modelLabel }: { config: DetectorConfi
     onFrame: async (uri, captureMs, info: PhotoInfo) => {
       if (!detector.detectObjects) return;
       const inferenceStart = Date.now();
-      const image = await decodeJpegToRgba(uri);
+      const image = await decodeJpegToRgba(uri, rotateFix && info.width > info.height);
       const decodeMs = Date.now() - inferenceStart;
       const detectStart = Date.now();
       const detections = await detector.detectObjects(image, { confidenceThreshold: COMPARISON_THRESHOLD });
@@ -121,43 +123,60 @@ export function ExecuTorchScreen({ config, modelLabel }: { config: DetectorConfi
   return (
     <View style={styles.container}>
       <CameraView key={sizeMode} ref={cameraRef} style={styles.camera} facing="back" pictureSize={pictureSize} onCameraReady={pickSmallSize} />
-      <ScrollView style={styles.panel}>
-        <Text style={styles.heading}>{modelLabel} — {status}</Text>
-        {previewUri ? <Image source={{ uri: previewUri }} style={styles.preview} resizeMode="contain" /> : null}
-        <Text style={styles.log}>{log}</Text>
-        <Text style={styles.checklistItem}>
-          1) Shutter silence first: tap Start, listen for any click on each capture, then record what you heard.
-        </Text>
+      <View style={[styles.panel, { height: Math.round(windowHeight * 0.5) }]}>
+        <Text style={styles.heading} numberOfLines={2}>{modelLabel} — {status}</Text>
         <View style={styles.row}>
-          <Button title="Heard a click" onPress={() => setShutterSilent(false)} />
-          <Button title="Silent" onPress={() => setShutterSilent(true)} />
+          <View style={styles.flex1}>
+            <Button title={running ? "Running..." : "Start"} onPress={handleStart} disabled={running || !detector.isReady} />
+          </View>
+          <View style={styles.flex1}>
+            <Button title="Stop & summarize" onPress={handleStop} disabled={!running} />
+          </View>
         </View>
-        <Text style={styles.checklistItem}>
-          Recorded: {shutterSilent === null ? "not yet" : shutterSilent ? "SILENT" : "AUDIBLE CLICK"}
-        </Text>
-        <View style={styles.row}>
+        <ScrollView>
+          <View style={styles.readoutRow}>
+            {previewUri ? <Image source={{ uri: previewUri }} style={styles.preview} resizeMode="contain" /> : null}
+            <Text style={[styles.log, styles.flex1]}>{log}</Text>
+          </View>
+          <Text style={styles.checklistItem}>Shutter check: listen while it runs, then tap what you heard.</Text>
+          <View style={styles.row}>
+            <View style={styles.flex1}>
+              <Button title="Heard a click" onPress={() => setShutterSilent(false)} />
+            </View>
+            <View style={styles.flex1}>
+              <Button title="Silent" onPress={() => setShutterSilent(true)} />
+            </View>
+          </View>
+          <Text style={styles.checklistItem}>
+            Recorded: {shutterSilent === null ? "not yet" : shutterSilent ? "SILENT" : "AUDIBLE CLICK"}
+          </Text>
+          <Button
+            title={`Rotate fix: ${rotateFix ? "ON (upright)" : "OFF (sideways, as before)"} — tap to switch`}
+            onPress={() => setRotateFix((v) => !v)}
+            disabled={running}
+          />
+          <View style={styles.gap} />
           <Button
             title={`Photo size: ${sizeMode === "small" ? `small (${smallSize ?? "default"})` : "full"} — tap to switch`}
             onPress={() => setSizeMode((m) => (m === "small" ? "full" : "small"))}
             disabled={running}
           />
-        </View>
-        <View style={styles.row}>
-          <Button title={running ? "Running..." : "Start"} onPress={handleStart} disabled={running || !detector.isReady} />
-          <Button title="Stop & summarize" onPress={handleStop} disabled={!running} />
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  camera: { flex: 1 },
-  panel: { maxHeight: 340, backgroundColor: "#0F1F3D", padding: 12 },
+  camera: { flex: 1, minHeight: 120 },
+  panel: { backgroundColor: "#0F1F3D", padding: 12 },
+  flex1: { flex: 1 },
+  gap: { height: 8 },
+  readoutRow: { flexDirection: "row", gap: 10, marginBottom: 8 },
   heading: { color: "#fff", fontWeight: "700", marginBottom: 8 },
   checklistItem: { color: "#d6e3e8", marginBottom: 8, fontSize: 13 },
   row: { flexDirection: "row", gap: 12, marginBottom: 8 },
   log: { color: "#fff", fontFamily: "monospace", marginTop: 8 },
-  preview: { width: 120, height: 120, marginBottom: 8, backgroundColor: "#000" },
+  preview: { width: 110, height: 110, backgroundColor: "#000" },
 });

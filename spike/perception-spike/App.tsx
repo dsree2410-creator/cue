@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Button, Platform, SafeAreaView, ScrollView, StatusBar as RNStatusBar, StyleSheet, Text, View } from "react-native";
 import { useCameraPermissions } from "expo-camera";
 import { StatusBar } from "expo-status-bar";
 import { models } from "react-native-executorch";
@@ -34,6 +34,12 @@ const MODELS: { key: string; label: string; note: string; config: DetectorConfig
   },
 ];
 
+// RN's SafeAreaView is iOS-only, and Android 15+ draws apps edge-to-edge, so the
+// status bar and the 3-button/gesture bar overlap the UI. Fixed insets are enough
+// for this throwaway spike (no safe-area library is installed in the dev build).
+const TOP_INSET = Platform.OS === "android" ? (RNStatusBar.currentHeight ?? 28) + 4 : 0;
+const BOTTOM_INSET = Platform.OS === "android" ? 56 : 0;
+
 export default function App() {
   const [permission, requestPermission] = useCameraPermissions();
   const [modelKey, setModelKey] = useState(MODELS[0]!.key);
@@ -54,7 +60,7 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={styles.root}>
+    <View style={styles.root}>
       <StatusBar style="light" />
       <View style={styles.models}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -67,12 +73,12 @@ export default function App() {
         <Text style={styles.note}>{active.note}</Text>
       </View>
       <ExecuTorchScreen key={active.key} config={active.config} modelLabel={active.label} />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#000" },
+  root: { flex: 1, backgroundColor: "#000", paddingTop: TOP_INSET, paddingBottom: BOTTOM_INSET },
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, gap: 16 },
   centerText: { textAlign: "center" },
   models: { backgroundColor: "#0F1F3D", paddingVertical: 6, paddingHorizontal: 8 },
