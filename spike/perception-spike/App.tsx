@@ -4,34 +4,57 @@ import { useCameraPermissions } from "expo-camera";
 import { StatusBar } from "expo-status-bar";
 import { models } from "react-native-executorch";
 import { ExecuTorchScreen, type DetectorConfig, type Session } from "./src/ExecuTorchScreen";
+import { VlmScreen, type VlmConfig } from "./src/VlmScreen";
 import type { Trial } from "./src/report";
 
 // Each model downloads on first use (RF-DETR / YOLO are much larger than SSDLite),
 // so the first tap on a new model needs internet and a wait.
-const MODELS: { key: string; label: string; note: string; config: DetectorConfig }[] = [
+type ModelEntry =
+  | { kind: "detector"; key: string; label: string; note: string; config: DetectorConfig }
+  | { kind: "vlm"; key: string; label: string; note: string; config: VlmConfig };
+
+const MODELS: ModelEntry[] = [
   {
+    kind: "detector",
     key: "ssdlite",
     label: "SSDLite (ruled out)",
     note: "COCO mAP 21.3 — measured on your phone: ~23% top-1, ruled out",
     config: models.objectDetection.SSDLITE320_MOBILENET_V3_LARGE.DEFAULT,
   },
   {
+    kind: "detector",
     key: "rfdetr-nano",
     label: "RF-DETR Nano",
     note: "COCO mAP 48.4 — Apache-2.0 (shippable)",
     config: models.objectDetection.RFDETR_NANO.DEFAULT,
   },
   {
+    kind: "detector",
     key: "yolo26n-384",
     label: "YOLO26 nano 384",
     note: "COCO mAP ~40.9 — AGPL-3.0: TEST ONLY, cannot ship without a paid licence",
     config: models.objectDetection.YOLO26.NANO.SIZE_384.DEFAULT,
   },
   {
+    kind: "detector",
     key: "yolo26s-384",
     label: "YOLO26 small 384",
     note: "COCO mAP ~48.6 — AGPL-3.0: TEST ONLY",
     config: models.objectDetection.YOLO26.SMALL.SIZE_384.DEFAULT,
+  },
+  {
+    kind: "vlm",
+    key: "lfm-vl-450m",
+    label: "VLM 450M (any object)",
+    note: "On-device vision-language model: names anything (door, fan…), photo stays on phone. Slow: seconds. LFM licence: free under $10M revenue.",
+    config: models.llm.LFM2_5_VL_450M.XNNPACK_8DA4W,
+  },
+  {
+    kind: "vlm",
+    key: "lfm-vl-1.6b",
+    label: "VLM 1.6B (any object, slower)",
+    note: "Bigger, more accurate on-device VLM. Large download (Wi-Fi). May be too heavy for the phone — that is a finding too.",
+    config: models.llm.LFM2_5_VL_1_6B.XNNPACK_8DA4W,
   },
 ];
 
@@ -87,7 +110,11 @@ export default function App() {
         </ScrollView>
         <Text style={styles.note}>{active.note}</Text>
       </View>
-      <ExecuTorchScreen config={active.config} modelKey={active.key} modelLabel={active.label} session={session} />
+      {active.kind === "detector" ? (
+        <ExecuTorchScreen config={active.config} modelKey={active.key} modelLabel={active.label} session={session} />
+      ) : (
+        <VlmScreen key={active.key} config={active.config} modelKey={active.key} modelLabel={active.label} session={session} />
+      )}
     </View>
   );
 }

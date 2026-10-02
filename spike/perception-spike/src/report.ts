@@ -110,14 +110,30 @@ const SYNONYMS: Record<string, string[]> = {
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/[_-]+/g, " ");
 
-/** True when what the tester typed plausibly names the detected label. */
+/** All the names a typed word could go by: itself, its synonyms, and any label it is a synonym of. */
+function expand(word: string): string[] {
+  const out = new Set([word]);
+  for (const [key, syns] of Object.entries(SYNONYMS)) {
+    if (key === word || syns.includes(word)) {
+      out.add(key);
+      syns.forEach((x) => out.add(x));
+    }
+  }
+  return [...out];
+}
+
+/**
+ * True when what the tester typed plausibly names the detected label. Works for
+ * both a detector's class name ("dining table") and a VLM's free-text answer
+ * ("a white washing machine"): substring match either way, over synonyms.
+ */
 export function matchesLabel(shown: string, label: string): boolean {
   const a = norm(shown);
   const b = norm(label);
   if (!a || !b) return false;
-  if (a === b || a.includes(b) || b.includes(a)) return true;
-  const syn = SYNONYMS[b] ?? [];
-  return syn.some((x) => a === x || a.includes(x) || x.includes(a));
+  const as = expand(a);
+  const bs = expand(b);
+  return as.some((x) => bs.some((y) => x === y || y.includes(x) || x.includes(y)));
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((p, c) => p + c, 0) / xs.length : 0);

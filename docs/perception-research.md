@@ -580,6 +580,40 @@ sink (76%); confusions within similar categories (oven → microwave 91%, refrig
 The tester's spike was still running a pre-`d9158c2` `App.tsx` (old model label), which remounts the
 camera on model switch — the likely cause of the black preview seen on RF-DETR.
 
+### 3.11 RF-DETR Nano measured (2026-10-02) — and an open-vocabulary option
+
+First valid RF-DETR Nano run (upright, 640×480; 13 objects, 62 frames; report truncated after #9):
+
+| | SSDLite (3 runs, 129 frames) | RF-DETR Nano (62 frames) |
+|---|---|---|
+| Top-1 right | 29% | 27% |
+| Right label in top 3 | 45% | 48% |
+| Detect time | ~110 ms | **~760 ms** |
+| Total per capture | ~0.44 s | **~1.08 s** |
+
+Per object, RF-DETR was clearly better on some things (bottle 87% top-1, where SSDLite rarely found
+bottles; laptop 5/5; person 4/5; suitcase 94% when found), and it tends to find *more* objects in
+the scene (refrigerator 91% *and* microwave 90%), which the top-1 metric then counts as a miss. On
+this informal, non-identical object mix it is **not clearly more accurate overall and is ~7× slower**.
+The roughly 2× benchmark gain (21.3 → 48.4 COCO mAP) did not show up as a 2× gain here.
+
+Also learned: the centre-object rule ("smallest box covering the centre") was worse than top-1 for
+RF-DETR (16%) because large targets (refrigerator, microwave) lose to small objects in front of
+them. The rule needs revising (e.g. highest confidence among boxes covering the centre).
+
+**Conclusion so far:** generic 80-class COCO detectors on a phone camera give roughly one-in-two
+"right object somewhere in the top 3" and cannot name doors, fans or washing machines at all. That
+does not meet the product owner's goal of reliably naming objects.
+
+**Open-vocabulary option found in the same library:** ExecuTorch 0.10.4 ships Liquid AI's
+**LFM2.5-VL** vision-language models (450M and 1.6B parameters, 8-bit/4-bit quantised for XNNPACK).
+A VLM answers "what is the main object in the centre?" in free text, so it is not limited to 80
+classes, and the photo still never leaves the phone. Expected cost: seconds per answer (one-shot,
+not continuous), large download, high memory. Licence: LFM Open License — free commercial use below
+US$10M annual revenue, paid licence above. The spike now has a one-shot VLM screen; whether the
+already-installed development build includes the native LLM runner is unverified (errors will show
+on screen). Not researched: accuracy, latency and memory on the A35 — the next measurement.
+
 
 ---
 
