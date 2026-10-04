@@ -126,9 +126,20 @@ describe("pickObstacle", () => {
     expect(pickObstacle([])).toBeNull();
   });
 
-  it("builds a distance-free obstacle alert", () => {
+  it("carries the estimated distance and sidestep into the alert", () => {
     const o = pickObstacle(toSeenObjects([det("chair", 0.8, LEFT)], W, H))!;
-    expect(toObstacleAlert(o)).toEqual({ kind: "obstacle", label: "Chair", direction: "left" });
+    expect(toObstacleAlert(o)).toEqual({
+      kind: "obstacle",
+      label: "Chair",
+      direction: "left",
+      guidance: { kind: "beside", distanceFeet: 7 },
+    });
+  });
+
+  it("builds a distance-free alert when the box is cut off too much to measure", () => {
+    const o = pickObstacle(toSeenObjects([det("couch", 0.8, { xmin: 0, ymin: 0, xmax: W, ymax: H })], W, H))!;
+    expect(o.distanceFeet).toBeNull();
+    expect(toObstacleAlert(o)).toEqual({ kind: "obstacle", label: "Sofa", direction: "ahead" });
   });
 });
 

@@ -152,7 +152,7 @@ export default function GuidingScreen() {
       }
       const items = describeScene(frame.seen);
       speech.speak(
-        items.length ? mainCopy.inView(items.map((o) => mainCopy.inViewItem(o.spoken, o.direction))) : mainCopy.nothingRecognised,
+        items.length ? mainCopy.inView(items.map((o) => mainCopy.inViewItem(o.spoken, o.direction, o.distanceFeet))) : mainCopy.nothingRecognised,
       );
       return;
     }
@@ -259,7 +259,7 @@ export default function GuidingScreen() {
                 const items = describeScene(seen);
                 setSeenLine(
                   items.length
-                    ? mainCopy.cameraSees(items.map((o) => mainCopy.inViewItem(o.spoken, o.direction)))
+                    ? mainCopy.cameraSees(items.map((o) => mainCopy.inViewItem(o.spoken, o.direction, o.distanceFeet)))
                     : mainCopy.cameraSeesNothing,
                 );
               }}

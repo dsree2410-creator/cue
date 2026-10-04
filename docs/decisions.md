@@ -919,3 +919,36 @@ in front of the user also reaches the bottom of the frame and will be spoken.
 (photo, decode or model). The Worklets 0.12.2 / ExecuTorch pairing noted under PS2 is still untested on the A35.
 These are JavaScript-only changes, so a Metro reload of the existing development build picks them up.
 No new EAS build is needed.
+
+## PS5 — Camera obstacles measured in feet, with a sidestep (2026-10-04) — revises P7
+
+**Product-owner direction:** "The model has to measure objects in feet. If a sofa is ahead and it's a
+hazard, Cue must say 'Sofa ahead, move three feet right'." This replaces P7 (qualitative proximity only,
+no spoken distance) for camera alerts.
+
+**How it is measured** (`src/services/perception/geometry.ts`). The phone has no depth sensor, so this
+is the bounding-box method from `perception-research.md` §4.1: each of the 80 classes now has a typical
+real-world height and width (`cocoLabels.ts`), and distance ≈ real size × focal length ÷ box size in
+pixels. The focal length is read once from the photo's EXIF (`FocalLengthIn35mmFilm`; 26 mm, a typical
+phone main camera, if missing). Height is used first (it changes least with which way the object is
+turned); width if the top or bottom of the box is cut off by the frame; no distance at all if both are.
+The object's left and right edges then come from where the box sits horizontally.
+
+**What Cue says** (`formatAlert.ts`, alert detail "normal"; brief and detailed variants are tested):
+- In the way, with a clear side: "Sofa ahead, move three feet right." The sidestep takes the user's
+  centre line past the object's nearer edge plus 0.45 m (half a body plus room). It never points to a
+  side the frame cuts off, because the object may continue past the edge of the photo.
+- In the way, both sides cut off: "Sofa ahead, about four feet, blocking the way."
+- A hazard kind that is not in the way: "Chair on your left, about six feet away."
+- No measurable distance: the earlier distance-free sentence ("Sofa straight ahead.").
+- The swipe answer and the on-screen "Camera sees" line now include "about N feet" for each object.
+
+**Accuracy: read before relying on it.** Expect ±20–40% for people and worse for chairs, tables,
+plants and other things whose size varies widely. A small armchair taken for an average "chair" will
+read further away than it is. To lean the safe way, distances round **down** and sidesteps round
+**up**, and distance is capped at 9 m (about 30 ft). The size table and the 0.45 m clearance are starting values. Check them
+with a tape measure using the "Camera sees" line before any user relies on the numbers.
+
+Unchanged: which objects are spoken (PS4), alert gating, and the 10 s no-repeat rule. As the user
+walks closer, the same object in the same direction is not re-announced with updated feet within
+those 10 s.

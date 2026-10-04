@@ -87,7 +87,7 @@ describe("GuidingScreen with the real camera", () => {
     );
     await act(async () => cameraProps!.onFrame?.(seen, Date.now()));
     await fireAccessibilityAction("describeAhead");
-    expect(speakSpy).toHaveBeenLastCalledWith("I can see: Bottle, straight ahead; Chair, on your left.");
+    expect(speakSpy).toHaveBeenLastCalledWith("I can see: Bottle, straight ahead, about 2 feet; Chair, on your left, about 7 feet.");
 
     await act(async () => cameraProps!.onFrame?.([], Date.now()));
     await fireAccessibilityAction("describeAhead");
@@ -102,7 +102,7 @@ describe("GuidingScreen with the real camera", () => {
 
     const seen = toSeenObjects([{ label: "laptop", confidence: 0.8, box: { xmin: 400, ymin: 100, xmax: 470, ymax: 200 } }], 480, 640);
     await act(async () => cameraProps!.onFrame?.(seen, Date.now()));
-    expect(screen.getByText("Camera sees: Laptop, on your right.")).toBeTruthy();
+    expect(screen.getByText("Camera sees: Laptop, on your right, about 3 feet.")).toBeTruthy();
 
     await act(async () => cameraProps!.onFrame?.([], Date.now()));
     expect(screen.getByText(mainCopy.cameraSeesNothing)).toBeTruthy();

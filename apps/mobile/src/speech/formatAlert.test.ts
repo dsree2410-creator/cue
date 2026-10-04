@@ -76,3 +76,35 @@ describe("formatAlert — P4 'ahead' and real-camera (distance-free) obstacles",
     expect(formatAlert(left, "normal").title).toBe("Obstacle Ahead");
   });
 });
+
+describe("formatAlert — camera obstacles measured in feet", () => {
+  const sofa = (guidance: import("./formatAlert.ts").ObstacleGuidance) =>
+    ({ kind: "obstacle", direction: "ahead", label: "Sofa", guidance }) as const;
+
+  it("tells the user which way to step and how far (the product owner's example)", () => {
+    const g = { kind: "sidestep", side: "right", feet: 3, distanceFeet: 8 } as const;
+    expect(formatAlert(sofa(g), "normal").sentence).toBe("Sofa ahead, move three feet right.");
+    expect(formatAlert(sofa(g), "brief").sentence).toBe("Sofa, move three feet right.");
+    expect(formatAlert(sofa(g), "detailed").sentence).toBe("Sofa about eight feet ahead. Move three feet right to pass it.");
+    expect(formatAlert(sofa(g), "normal").title).toBe("Obstacle Ahead");
+  });
+
+  it("says 'one foot' and uses digits from ten up", () => {
+    const g = { kind: "sidestep", side: "left", feet: 1, distanceFeet: 12 } as const;
+    expect(formatAlert(sofa(g), "normal").sentence).toBe("Sofa ahead, move one foot left.");
+    expect(formatAlert(sofa(g), "detailed").sentence).toBe("Sofa about 12 feet ahead. Move one foot left to pass it.");
+  });
+
+  it("warns when there is no measurable way around", () => {
+    const g = { kind: "blocked", distanceFeet: 4 } as const;
+    expect(formatAlert(sofa(g), "normal").sentence).toBe("Sofa ahead, about four feet, blocking the way.");
+    expect(formatAlert(sofa(g), "detailed").sentence).toBe("Sofa about four feet ahead, blocking the way. Stop and find a way around.");
+  });
+
+  it("gives distance and side for a hazard that is not in the way", () => {
+    const chair = { kind: "obstacle", direction: "left", label: "Chair", guidance: { kind: "beside", distanceFeet: 6 } } as const;
+    expect(formatAlert(chair, "brief").sentence).toBe("Chair, left, six feet.");
+    expect(formatAlert(chair, "normal").sentence).toBe("Chair on your left, about six feet away.");
+    expect(formatAlert(chair, "detailed").sentence).toBe("Chair about six feet away, on your left. It is not in your way.");
+  });
+});

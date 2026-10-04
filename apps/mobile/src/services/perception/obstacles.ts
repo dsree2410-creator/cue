@@ -5,8 +5,9 @@
 // What this deliberately does NOT do (P5, docs/perception-research.md §5):
 // derive "path clear" from an empty frame. A frame with no detections only
 // ever means "nothing to say", never "safe to walk".
-import type { DetectedAlert, Direction } from "@/speech/formatAlert.ts";
+import type { DetectedAlert, Direction, ObstacleGuidance } from "@/speech/formatAlert.ts";
 import { classInfo } from "./cocoLabels.ts";
+import { GEOMETRY, distanceFeet, estimateGeometry, guidanceFor } from "./geometry.ts";
 
 export interface Box {
   xmin: number;
@@ -33,6 +34,10 @@ export interface SeenObject {
   /** Box area as a fraction of the frame (0–1); a rough "how big / how near" proxy. */
   areaFraction: number;
   coversCentre: boolean;
+  /** Estimated distance, feet (rounded down); null when the box is cut off too much to measure. */
+  distanceFeet: number | null;
+  /** How far, and which way to step if it is in the way; null with no distance. */
+  guidance: ObstacleGuidance | null;
 }
 
 /** Thresholds. P9: start conservative — fewer false alarms — and tune on-device. */
@@ -73,6 +78,8 @@ export function toSeenObjects(
   frameWidth: number,
   frameHeight: number,
   minConfidence: number = PERCEPTION_THRESHOLDS.describe,
+  /** The photo's 35 mm-equivalent focal length (EXIF), for distances. */
+  focal35mm: number = GEOMETRY.defaultFocal35mm,
 ): SeenObject[] {
   const frameArea = Math.max(1, frameWidth * frameHeight);
   const cx = frameWidth / 2;
@@ -88,6 +95,7 @@ export function toSeenObjects(
     const inCorridor =
       d.box.xmax >= frameWidth * PATH_RULE.corridorFrom && d.box.xmin <= frameWidth * PATH_RULE.corridorTo;
     const near = d.box.ymax >= frameHeight * PATH_RULE.nearBottom || areaFraction >= PATH_RULE.nearArea;
+    const geometry = estimateGeometry(d.box, frameWidth, frameHeight, info, focal35mm);
     out.push({
       label: d.label,
       spoken: info.spoken,
@@ -97,6 +105,8 @@ export function toSeenObjects(
       direction: directionOf(d.box, frameWidth),
       areaFraction,
       coversCentre: d.box.xmin <= cx && cx <= d.box.xmax && d.box.ymin <= cy && cy <= d.box.ymax,
+      distanceFeet: geometry.distanceM === null ? null : distanceFeet(geometry.distanceM),
+      guidance: guidanceFor(geometry),
     });
   }
   return out.sort((a, b) => b.confidence - a.confidence);
@@ -140,9 +150,12 @@ export function describeScene(seen: SeenObject[], max = 3): SeenObject[] {
 }
 
 export function toObstacleAlert(obstacle: SeenObject): DetectedAlert {
-  // No distanceMeters: one phone camera cannot measure it (§4.1, P7), and
-  // formatAlert speaks a distance-free sentence when none is given.
-  return { kind: "obstacle", label: obstacle.spoken, direction: obstacle.direction };
+  // Distances are estimates in feet (geometry.ts), never distanceMeters,
+  // which is the scripted demo's. With no estimate, formatAlert speaks a
+  // distance-free sentence.
+  const alert: DetectedAlert = { kind: "obstacle", label: obstacle.spoken, direction: obstacle.direction };
+  if (obstacle.guidance) alert.guidance = obstacle.guidance;
+  return alert;
 }
 
 export interface AnnouncerOptions {

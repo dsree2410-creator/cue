@@ -897,6 +897,7 @@ table in §4.3 was built against a placeholder in mind; once P2's correction lan
 those real labels (not ML Kit's categories, which no longer apply) before any code reads from it.
 
 **P7 — Approved.** Qualitative proximity language for the MVP, not a fabricated meter count.
+*(Superseded 2026-10-04 by `docs/decisions.md` PS5: camera alerts now speak estimated feet and a sidestep, at the product owner's request.)*
 Proposed copy is owed to you **together with the spike's measured accuracy numbers**, so you can
 judge how conservative the wording needs to be from real evidence rather than a guess — this
 follows the spike (§3), not this document.

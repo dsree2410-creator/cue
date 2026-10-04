@@ -15,8 +15,19 @@ export type AlertKind = "path-clear" | "obstacle" | "crowded" | "step-down" | "t
 // P4 (approved): "ahead" for an object in the middle third of the frame.
 export type Direction = "left" | "right" | "ahead";
 
+/**
+ * A camera obstacle's estimated distance and, when it is in the way, the
+ * sidestep that clears it (src/services/perception/geometry.ts). Feet,
+ * already rounded the safe way.
+ */
+export type ObstacleGuidance =
+  | { kind: "sidestep"; side: "left" | "right"; feet: number; distanceFeet: number }
+  | { kind: "blocked"; distanceFeet: number }
+  | { kind: "beside"; distanceFeet: number };
+
 export interface DetectedAlert {
   kind: AlertKind;
+  guidance?: ObstacleGuidance;
   distanceMeters?: number;
   approxDistanceMeters?: number;
   direction?: Direction;
@@ -72,6 +83,31 @@ function spellSmallNumber(n: number): string {
   return n >= 0 && n < SMALL_NUMBER_WORDS.length ? SMALL_NUMBER_WORDS[n]! : String(n);
 }
 
+/** "one foot", "three feet", "12 feet". */
+function feet(n: number): string {
+  return `${spellSmallNumber(n)} ${n === 1 ? "foot" : "feet"}`;
+}
+
+function guidedObstacle(label: string, dir: Direction, g: ObstacleGuidance, detail: AlertDetail): string {
+  const away = feet(g.distanceFeet);
+  switch (g.kind) {
+    case "sidestep":
+      if (detail === "brief") return `${label}, move ${feet(g.feet)} ${g.side}.`;
+      if (detail === "normal") return `${label} ahead, move ${feet(g.feet)} ${g.side}.`;
+      return `${label} about ${away} ahead. Move ${feet(g.feet)} ${g.side} to pass it.`;
+    case "blocked":
+      if (detail === "brief") return `${label}, ${away}, blocking the way.`;
+      if (detail === "normal") return `${label} ahead, about ${away}, blocking the way.`;
+      return `${label} about ${away} ahead, blocking the way. Stop and find a way around.`;
+    case "beside": {
+      const where = dir === "ahead" ? "ahead" : `on your ${dir}`;
+      if (detail === "brief") return `${label}, ${dir}, ${away}.`;
+      if (detail === "normal") return `${label} ${where}, about ${away} away.`;
+      return `${label} about ${away} away, ${where}. It is not in your way.`;
+    }
+  }
+}
+
 function sentence(alert: DetectedAlert, detail: AlertDetail): string {
   const d = alert.distanceMeters ?? 0;
   switch (alert.kind) {
@@ -82,9 +118,9 @@ function sentence(alert: DetectedAlert, detail: AlertDetail): string {
 
     case "obstacle": {
       const label = alert.label ?? "Object";
-      // Real camera detections carry no distance (one camera cannot measure
-      // it — perception-research §4.1/P7), so they get distance-free copy
-      // rather than an invented number.
+      if (alert.guidance) return guidedObstacle(label, alert.direction ?? "ahead", alert.guidance, detail);
+      // A camera obstacle whose distance could not be estimated (box cut
+      // off by the frame) gets distance-free copy, never an invented number.
       if (alert.distanceMeters === undefined) {
         const dir = alert.direction ?? "ahead";
         if (detail === "brief") return `${label}, ${dir}.`;

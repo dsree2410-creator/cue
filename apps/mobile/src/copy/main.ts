@@ -35,8 +35,9 @@ export const mainCopy = {
   cameraStarting: "The camera is still starting.",
   cameraWaitingHint: "Hold the phone upright, camera facing where you walk. Cue speaks when it sees an obstacle.",
   inView: (items: string[]) => `I can see: ${items.join("; ")}.`,
-  inViewItem: (name: string, direction: "left" | "ahead" | "right") =>
-    `${name}, ${direction === "ahead" ? "straight ahead" : `on your ${direction}`}`,
+  inViewItem: (name: string, direction: "left" | "ahead" | "right", feet?: number | null) =>
+    `${name}, ${direction === "ahead" ? "straight ahead" : `on your ${direction}`}` +
+    (feet ? `, about ${feet} ${feet === 1 ? "foot" : "feet"}` : ""),
   nothingRecognised: "I can't recognise anything in front of the camera.",
   // On-screen only (not spoken): what the latest frame contained, so a
   // tester can see detection is running even when nothing is a hazard.

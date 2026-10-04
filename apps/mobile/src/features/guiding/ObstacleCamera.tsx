@@ -5,6 +5,7 @@ import { File } from "expo-file-system";
 import { models, useObjectDetector } from "react-native-executorch";
 import type { DetectedAlert } from "@/speech/formatAlert.ts";
 import { decodeJpegToRgba } from "@/services/perception/decodeImage.ts";
+import { GEOMETRY } from "@/services/perception/geometry.ts";
 import {
   ObstacleAnnouncer,
   PERCEPTION_THRESHOLDS,
@@ -146,6 +147,9 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, style }:
     let stopped = false;
     let busy = false;
     let consecutiveErrors = 0;
+    // The camera's 35 mm-equivalent focal length, read once from a photo's
+    // EXIF; distances use a typical phone value until then.
+    let focal35mm: number | undefined;
     announcer.reset();
 
     const tick = async () => {
@@ -155,12 +159,16 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, style }:
       let uri: string | undefined;
       try {
         const photo = await withTimeout(
-          camera.takePictureAsync({ shutterSound: false, skipProcessing: true, quality: 0.5 }),
+          camera.takePictureAsync({ shutterSound: false, skipProcessing: true, quality: 0.5, exif: focal35mm === undefined }),
           CAPTURE_TIMEOUT_MS,
           "Taking a photo",
         );
         uri = photo?.uri;
         if (stopped || !uri) return;
+        if (focal35mm === undefined) {
+          const reported = Number((photo.exif as Record<string, unknown> | undefined)?.FocalLengthIn35mmFilm);
+          focal35mm = reported > 0 ? reported : GEOMETRY.defaultFocal35mm;
+        }
         const image = await decodeJpegToRgba(uri);
         const detections = await detect(image, { confidenceThreshold: PERCEPTION_THRESHOLDS.describe });
         if (stopped) return;
@@ -168,6 +176,8 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, style }:
           detections.map((d) => ({ label: String(d.label), confidence: d.confidence, box: toXyxy(d.box as AnyBox) })),
           image.width,
           image.height,
+          PERCEPTION_THRESHOLDS.describe,
+          focal35mm,
         );
         const now = Date.now();
         setCameraError(null); // a good frame clears an earlier failure (no re-render if already null)
