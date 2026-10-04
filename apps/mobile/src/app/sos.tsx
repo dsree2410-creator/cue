@@ -8,7 +8,16 @@ import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { useReducedMotion } from "@/theme/useReducedMotion.ts";
 import { services } from "@/services/container.ts";
 import type { EmergencyContactRecord } from "@/services/contracts/backend.ts";
-import { DOUBLE_TAP_MS, cancelToArmed, holdMsFor, nextContactIndex, startCountdown, tickCountdown, type SosPhase } from "@/state/sosMachine.ts";
+import {
+  DOUBLE_TAP_MS,
+  cancelToArmed,
+  holdMsFor,
+  nextContactIndex,
+  nextSelectionIndex,
+  startCountdown,
+  tickCountdown,
+  type SosPhase,
+} from "@/state/sosMachine.ts";
 import { sosCopy } from "@/copy/index.ts";
 import type { Destination } from "@/copy/sos.ts";
 import { typography } from "@/theme/typography.ts";
@@ -32,12 +41,17 @@ export default function SosScreen() {
   // else (Home's emergency button) → Home.
   const destination: Destination = placeId ? "navigation" : "home";
 
-  // Highest priority first (PS7). `contact` is the one SOS starts with.
+  // Highest priority first (PS7). `contact` is priority 1 (null: none set).
+  // `callIndex` is who will be called, or is being called: priority 1 to
+  // start, moved on by a double-tap before the call (PS8) or during it.
   const [contacts, setContacts] = useState<EmergencyContactRecord[] | undefined>(undefined);
   const contact = contacts === undefined ? undefined : (contacts[0] ?? null);
   const [callIndex, setCallIndex] = useState(0);
   const callIndexRef = useRef(0);
   const lastTapAt = useRef(0);
+  // Releasing a completed hold also fires a "press"; it must not count as a tap.
+  const holdFired = useRef(false);
+  const ignoreTapsUntil = useRef(0);
   const [phase, setPhase] = useState<SosPhase>({ kind: "armed" });
   const [scale] = useState(() => new Animated.Value(1));
   const [opacity] = useState(() => new Animated.Value(0.5));
@@ -78,6 +92,18 @@ export default function SosScreen() {
     else callContact(next);
   }
 
+  /** Double-tap before any call (PS8): switch who will be called. */
+  function selectNext() {
+    const next = nextSelectionIndex(callIndexRef.current, contacts?.length ?? 0);
+    if (next === null || !contacts) {
+      speech.speak(sosCopy.spokenOnlyOne, { priority: "emergency" });
+      return;
+    }
+    setCallIndex(next);
+    callIndexRef.current = next;
+    speech.speak(sosCopy.spokenSelected(contacts[next]!.name, next + 1), { priority: "emergency" });
+  }
+
   /** 3-second hold while calling: leave the emergency screen. */
   function leave() {
     speech.speak(sosCopy.spokenLeaving(destination), { priority: "emergency" });
@@ -108,7 +134,9 @@ export default function SosScreen() {
       clearTimeout(fallback);
       const from = sosCopy.lowVision.countdownStart;
       setPhase((current) => (current.kind === "armed" ? startCountdown(from) : current));
-      speech.speak(sosCopy.lowVision.spokenCountdown(contact.name, from), { priority: "emergency" });
+      // The user may have switched contact while the warning played.
+      const chosen = contacts?.[callIndexRef.current] ?? contact;
+      speech.speak(sosCopy.lowVision.spokenCountdown(chosen.name, from), { priority: "emergency" });
     };
     const fallback = setTimeout(begin, LOW_VISION_WARNING_MAX_MS);
     speech.speak(sosCopy.lowVision.spokenWarning(contact.name), { priority: "emergency", onDone: begin });
@@ -159,11 +187,14 @@ export default function SosScreen() {
     };
   }, [phase.kind]);
 
-  // The countdown ended: call priority 1 (callIndex is still 0 here).
+  // The countdown ended: call whoever is selected (priority 1 unless the
+  // user switched with a double-tap first).
   useEffect(() => {
     if (phase.kind !== "calling" || !contact) return;
-    speech.speak(sosCopy.spokenCalling(contact.name), { priority: "emergency" });
-    void services.dialer.callNumber(contact.phoneE164);
+    const i = callIndexRef.current;
+    const chosen = contacts?.[i] ?? contact;
+    speech.speak(i === 0 ? sosCopy.spokenCalling(chosen.name) : sosCopy.spokenCallingPriority(chosen.name, i + 1), { priority: "emergency" });
+    void services.dialer.callNumber(chosen.phoneE164);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase.kind]);
 
@@ -179,11 +210,13 @@ export default function SosScreen() {
   }, [contacts, destination]);
 
   function handlePress() {
-    if (phase.kind !== "calling") return;
+    if (!contact) return;
     const now = Date.now();
+    if (now < ignoreTapsUntil.current) return;
     if (now - lastTapAt.current <= DOUBLE_TAP_MS) {
       lastTapAt.current = 0;
-      callNext();
+      if (phase.kind === "calling") callNext();
+      else selectNext();
     } else {
       lastTapAt.current = now;
     }
@@ -193,6 +226,8 @@ export default function SosScreen() {
     if (!contact) return;
     const atPress = phase;
     holdTimer.current = setTimeout(() => {
+      holdFired.current = true;
+      lastTapAt.current = 0;
       const current = phaseRef.current;
       if (current.kind === "calling") {
         // Only a hold that began after the call started means "leave".
@@ -205,7 +240,7 @@ export default function SosScreen() {
       }
       if (phase.kind === "armed") {
         setPhase(startCountdown());
-        speech.speak(sosCopy.spokenArmCountdown(contact.name), { priority: "emergency" });
+        speech.speak(sosCopy.spokenArmCountdown((contacts?.[callIndexRef.current] ?? contact).name), { priority: "emergency" });
       } else if (phase.kind === "counting") {
         setPhase(cancelToArmed());
         speech.speak(sosCopy.spokenCancelled);
@@ -218,10 +253,21 @@ export default function SosScreen() {
       clearTimeout(holdTimer.current);
       holdTimer.current = null;
     }
+    if (holdFired.current) {
+      holdFired.current = false;
+      // The press event that follows this release is not a tap.
+      ignoreTapsUntil.current = Date.now() + 150;
+    }
   }
 
-  const contactName = contact?.name ?? "your contact";
-  const calledName = contacts?.[callIndex]?.name ?? contactName;
+  const calledName = contacts?.[callIndex]?.name ?? contact?.name ?? "your contact";
+  // Before the call, the headline names whoever is selected (PS8).
+  const contactName = calledName;
+  const selectionIndex = nextSelectionIndex(callIndex, contacts?.length ?? 0);
+  const selectionLine =
+    phase.kind !== "calling" && selectionIndex !== null && contacts
+      ? sosCopy.selection.line(callIndex + 1, contacts.length, contacts[selectionIndex]!.name)
+      : null;
   const nextIndex = nextContactIndex(callIndex, contacts?.length ?? 0);
   const nextName = nextIndex === null ? null : (contacts?.[nextIndex]?.name ?? null);
   const headline =
@@ -271,7 +317,7 @@ export default function SosScreen() {
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         accessibilityRole="button"
-        accessibilityLabel={`${headline}. ${detail}`}
+        accessibilityLabel={`${headline}. ${detail}${selectionLine ? ` ${selectionLine}` : ""}`}
         // With TalkBack on, a double-tap is how anything is pressed, so the
         // calling-phase gestures are also offered as actions.
         accessibilityActions={
@@ -280,13 +326,15 @@ export default function SosScreen() {
                 ...(nextName ? [{ name: "callNext", label: sosCopy.calling.actionNext(nextName) }] : []),
                 { name: "leave", label: sosCopy.calling.actionLeave(destination) },
               ]
-            : lowVision
-              ? [{ name: "cancel", label: sosCopy.lowVision.holdLabel }]
-              : undefined
+            : [
+                ...(selectionIndex !== null && contacts ? [{ name: "nextContact", label: sosCopy.selection.action(contacts[selectionIndex]!.name) }] : []),
+                ...(lowVision ? [{ name: "cancel", label: sosCopy.lowVision.holdLabel }] : []),
+              ]
         }
         onAccessibilityAction={(event) => {
           const action = event.nativeEvent.actionName;
           if (action === "callNext") callNext();
+          else if (action === "nextContact" && phaseRef.current.kind !== "calling") selectNext();
           else if (action === "leave") leave();
           else if (action === "cancel" && phaseRef.current.kind !== "calling") cancelLowVisionCall();
         }}
@@ -324,6 +372,11 @@ export default function SosScreen() {
           </View>
           <Text style={{ fontFamily: typography.fontFamily.heading, fontSize: 26, lineHeight: 26 * 1.2, color: SOS_TEXT, textAlign: "center" }}>{headline}</Text>
           <Text style={{ fontFamily: typography.fontFamily.body, fontSize: 17, color: SOS_TEXT, textAlign: "center" }}>{detail}</Text>
+          {selectionLine ? (
+            <Text testID="sos-selection" style={{ fontFamily: typography.fontFamily.body, fontSize: 15, color: SOS_TEXT, textAlign: "center" }}>
+              {selectionLine}
+            </Text>
+          ) : null}
         </View>
 
         <View style={{ width: "100%", gap: 12 }}>

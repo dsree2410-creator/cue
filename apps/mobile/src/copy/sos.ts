@@ -46,6 +46,13 @@ export const sosCopy = {
     actionNext: (name: string) => `Call ${name}`,
     actionLeave: (destination: Destination) => `Go back to ${destination}`,
   },
+  // PS8: before any call, a double-tap switches who will be called.
+  selection: {
+    line: (priority: number, total: number, nextName: string) => `Priority ${priority} of ${total}. Double-tap to switch to ${nextName}.`,
+    action: (name: string) => `Switch to ${name}`,
+  },
+  spokenSelected: (contactName: string, priority: number) => `${contactName}, priority ${priority}.`,
+  spokenOnlyOne: "You have one emergency contact.",
   spokenCallingPriority: (contactName: string, priority: number) => `Calling ${contactName}, priority ${priority}, now.`,
   spokenBackInCue: (next: string | null, destination: Destination) =>
     `${next ? `Double-tap to call ${next} next, or hold` : "Hold"} for three seconds to go back to ${destination}.`,

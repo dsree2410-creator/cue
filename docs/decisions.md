@@ -1033,3 +1033,21 @@ for TalkBack ("Move Ravi up"). Every change saves at once. The add form hides at
 installing an app build with this change. The new app reads `priority` and calls
 `set_emergency_contacts`, and both fail against the old schema. Older app builds' single-contact
 upsert (`onConflict: user_id`) stops working once the migration is applied.
+
+## PS8 — Switch emergency contact before calling (2026-10-04)
+
+**Product-owner direction:** on the emergency screen, even before any call, a double-tap moves from the
+high-priority contact to the next one.
+
+- Before the call (while it says "Hold to call …", or during the countdown, including the low-vision
+  auto-call), a **double-tap switches who will be called** to the next priority. It says "Ravi, priority 2."
+  The headline and countdown name that contact, and nothing is dialled. When the countdown ends, or
+  the user holds to arm, that contact is the one called.
+- It **wraps back to priority 1** after the last contact. Nothing has been dialled yet, so cycling round is
+  harmless, and it lets someone who went one too far get back. During a call, a double-tap still calls the
+  next contact and stops at the last (PS7).
+- An on-screen line shows the position: "Priority 1 of 3. Double-tap to switch to Ravi." TalkBack users get
+  a "Switch to Ravi" accessibility action, because TalkBack uses double-tap itself.
+- Lifting the finger after a completed 2- or 3-second hold also produces a "press" event, which is not
+  counted as a tap. Otherwise a hold followed quickly by a tap could switch contact by accident.
+- With one contact, a double-tap says "You have one emergency contact."

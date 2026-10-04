@@ -21,7 +21,7 @@ export const addPlaceCopy = {
 export const emergencyContactCopy = {
   title: "Emergency contacts",
   intro:
-    "Cue calls these people in order when you use SOS. Priority 1 is called first. During a call, double-tap the screen to call the next one.",
+    "Cue calls these people in order when you use SOS. Priority 1 is called first. On the emergency screen, double-tap to switch to the next one before calling, or to call the next one during a call.",
   nameLabel: "Name",
   relationshipLabel: "Relationship",
   phoneLabel: "Phone number",

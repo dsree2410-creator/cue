@@ -48,3 +48,12 @@ export const DOUBLE_TAP_MS = 400;
 export function nextContactIndex(current: number, contactCount: number): number | null {
   return current + 1 < contactCount ? current + 1 : null;
 }
+
+/**
+ * Before any call (PS8): a double-tap moves the contact that will be called
+ * to the next priority, wrapping back to priority 1 after the last, since
+ * nothing has been dialled yet. null when there is only one contact.
+ */
+export function nextSelectionIndex(current: number, contactCount: number): number | null {
+  return contactCount < 2 ? null : (current + 1) % contactCount;
+}

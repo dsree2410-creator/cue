@@ -150,6 +150,59 @@ describe("SosScreen", () => {
       expect(speakSpy).toHaveBeenLastCalledWith(sosCopy.spokenNoMore("home"), { priority: "emergency" });
     }, 15000);
 
+    it("before any call, a double-tap switches who will be called, without dialling (PS8)", async () => {
+      await renderRoute({ sos: SosScreen, home: HomeStub, guiding: GuidingStub }, { initialUrl: "/sos" });
+      await waitFor(() => expect(screen.getByText("Hold to call Priya")).toBeTruthy());
+      expect(screen.getByText(sosCopy.selection.line(1, 2, "Ravi"))).toBeTruthy();
+
+      await doubleTap();
+      await waitFor(() => expect(screen.getByText("Hold to call Ravi")).toBeTruthy());
+      expect(speakSpy).toHaveBeenLastCalledWith(sosCopy.spokenSelected("Ravi", 2), { priority: "emergency" });
+      expect(screen.getByText(sosCopy.selection.line(2, 2, "Priya"))).toBeTruthy();
+      expect(dialSpy).not.toHaveBeenCalled();
+
+      // Arming now calls Ravi, not priority 1.
+      await holdFor(sosCopy.holdDurationMs + 50);
+      await releaseHold();
+      await waitFor(() => expect(screen.getByText("Calling Ravi in 3")).toBeTruthy());
+      await waitFor(() => expect(dialSpy).toHaveBeenCalledWith(ravi.phoneE164), { timeout: 5000 });
+      expect(dialSpy).toHaveBeenCalledTimes(1);
+      // Ravi was the last contact, so during the call there is no "next".
+      expect(screen.getByText(`${sosCopy.calling.noMore} ${sosCopy.calling.leave("home")}`)).toBeTruthy();
+    }, 15000);
+
+    it("switching wraps back to priority 1 after the last contact", async () => {
+      await renderRoute({ sos: SosScreen, home: HomeStub, guiding: GuidingStub }, { initialUrl: "/sos" });
+      await waitFor(() => expect(screen.getByText("Hold to call Priya")).toBeTruthy());
+      await doubleTap();
+      await waitFor(() => expect(screen.getByText("Hold to call Ravi")).toBeTruthy());
+      await sleep(500);
+      await doubleTap();
+      await waitFor(() => expect(screen.getByText("Hold to call Priya")).toBeTruthy());
+    });
+
+    it("lifting the finger after a completed hold is not a tap", async () => {
+      await renderRoute({ sos: SosScreen, home: HomeStub, guiding: GuidingStub }, { initialUrl: "/sos" });
+      await waitFor(() => expect(screen.getByText("Hold to call Priya")).toBeTruthy());
+      await holdFor(sosCopy.holdDurationMs + 50);
+      await releaseHold();
+      // The press that follows the release, then one real tap: not a double-tap.
+      const target = screen.getByTestId("sos-target");
+      await fireEvent.press(target);
+      await fireEvent.press(target);
+      expect(screen.getByText(/Calling Priya in [123]/)).toBeTruthy();
+    }, 10000);
+
+    it("offers 'switch to the next contact' as a screen-reader action before the call", async () => {
+      await renderRoute({ sos: SosScreen, home: HomeStub, guiding: GuidingStub }, { initialUrl: "/sos" });
+      await waitFor(() => expect(screen.getByText("Hold to call Priya")).toBeTruthy());
+      const target = screen.getByTestId("sos-target");
+      expect(target.props.accessibilityActions).toEqual([{ name: "nextContact", label: sosCopy.selection.action("Ravi") }]);
+      await fireEvent(target, "accessibilityAction", { nativeEvent: { actionName: "nextContact" } });
+      await waitFor(() => expect(screen.getByText("Hold to call Ravi")).toBeTruthy());
+      expect(dialSpy).not.toHaveBeenCalled();
+    });
+
     it("single taps far apart do not call the next contact", async () => {
       await reachCalling();
       const target = screen.getByTestId("sos-target");
