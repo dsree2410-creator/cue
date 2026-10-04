@@ -47,8 +47,11 @@ export interface ObstacleCameraProps {
 
 const CAPTURE_INTERVAL_MS = 1000;
 const TARGET_SIZE = { w: 640, h: 480 }; // measured on the A35: ~25 ms decode, correct orientation
+const TARGET_PICTURE_SIZE = `${TARGET_SIZE.w}x${TARGET_SIZE.h}`;
 /** Consecutive failed frames before the screen is told the camera is broken. */
 const MAX_CONSECUTIVE_ERRORS = 3;
+/** A capture that never settles (camera rebinding, released) must not stall the loop for good. */
+const CAPTURE_TIMEOUT_MS = 5000;
 
 type AnyBox =
   | { format: "xyxy"; xmin: number; ymin: number; xmax: number; ymax: number }
@@ -80,9 +83,25 @@ function pickPictureSize(available: string[]): string | undefined {
     .filter((x) => x.w > 0 && x.h > 0);
   const fourThree = parsed.filter((x) => Math.abs(x.w / x.h - 4 / 3) < 0.03);
   const pool = fourThree.length ? fourThree : parsed;
-  if (!pool.length) return `${TARGET_SIZE.w}x${TARGET_SIZE.h}`;
+  if (!pool.length) return TARGET_PICTURE_SIZE;
   const cost = (x: { w: number; h: number }) => Math.abs(x.w - TARGET_SIZE.w) + Math.abs(x.h - TARGET_SIZE.h);
   return [...pool].sort((a, b) => cost(a) - cost(b))[0]!.s;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms} ms`)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
 }
 
 function deletePhoto(uri: string) {
@@ -97,7 +116,11 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, style }:
   const cameraRef = useRef<CameraView>(null);
   const detector = useObjectDetector(models.objectDetection.RFDETR_NANO.DEFAULT);
   const [cameraReady, setCameraReady] = useState(false);
-  const [pictureSize, setPictureSize] = useState<string | undefined>(undefined);
+  // Start at the target size, as the spike did. Starting with no size made
+  // CameraX open at full resolution, then rebind to 640×480 just as the
+  // capture loop began, so the first frames failed against a closing camera.
+  const [pictureSize, setPictureSize] = useState(TARGET_PICTURE_SIZE);
+  const sizeChecked = useRef(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [announcer] = useState(() => new ObstacleAnnouncer());
 
@@ -107,7 +130,8 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, style }:
     callbacks.current = { onObstacle, onFrame, onStatus };
   });
 
-  const progress = detector.downloadProgress ?? 0;
+  // The library reports download progress as 0–100; the status is a 0–1 fraction.
+  const progress = Math.min(1, Math.max(0, (detector.downloadProgress ?? 0) / 100));
   const modelError = detector.error ? String(detector.error.message ?? detector.error) : null;
   useEffect(() => {
     const error = cameraError ?? modelError;
@@ -130,7 +154,11 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, style }:
       busy = true;
       let uri: string | undefined;
       try {
-        const photo = await camera.takePictureAsync({ shutterSound: false, skipProcessing: true, quality: 0.5 });
+        const photo = await withTimeout(
+          camera.takePictureAsync({ shutterSound: false, skipProcessing: true, quality: 0.5 }),
+          CAPTURE_TIMEOUT_MS,
+          "Taking a photo",
+        );
         uri = photo?.uri;
         if (stopped || !uri) return;
         const image = await decodeJpegToRgba(uri);
@@ -142,15 +170,20 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, style }:
           image.height,
         );
         const now = Date.now();
+        setCameraError(null); // a good frame clears an earlier failure (no re-render if already null)
         consecutiveErrors = 0;
         callbacks.current.onFrame?.(seen, now);
         const announce = announcer.push(pickObstacle(seen), now);
         if (announce) callbacks.current.onObstacle(toObstacleAlert(announce));
       } catch (err) {
+        if (stopped) return;
         consecutiveErrors += 1;
-        if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS && !stopped) {
-          setCameraError(err instanceof Error ? err.message : String(err));
-        }
+        const message = err instanceof Error ? err.message : String(err);
+        // Every failed frame is logged: a silent failure here looks to the
+        // tester exactly like "the camera runs but nothing is detected".
+        // eslint-disable-next-line no-console
+        console.warn(`[cue] Obstacle frame failed (${consecutiveErrors} in a row):`, message);
+        if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) setCameraError(message);
       } finally {
         if (uri) deletePhoto(uri);
         busy = false;
@@ -172,12 +205,19 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, style }:
         style={StyleSheet.absoluteFill}
         facing="back"
         pictureSize={pictureSize}
+        // Without this, expo-camera flashes the preview white on every
+        // capture — once a second here, which reads as a stuttering camera.
+        animateShutter={false}
         onCameraReady={async () => {
-          if (!pictureSize) {
+          if (!sizeChecked.current) {
+            sizeChecked.current = true;
             try {
-              setPictureSize(pickPictureSize((await cameraRef.current?.getAvailablePictureSizesAsync()) ?? []));
+              // Only changes on a phone without 640×480. The rebind that
+              // follows may fail a frame or two; the loop shrugs those off.
+              const best = pickPictureSize((await cameraRef.current?.getAvailablePictureSizesAsync()) ?? []);
+              if (best) setPictureSize(best);
             } catch {
-              setPictureSize(`${TARGET_SIZE.w}x${TARGET_SIZE.h}`);
+              // Keep the target size; CameraX picks the closest it has.
             }
           }
           setCameraReady(true);

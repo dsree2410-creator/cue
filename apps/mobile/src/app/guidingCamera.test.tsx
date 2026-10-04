@@ -94,6 +94,20 @@ describe("GuidingScreen with the real camera", () => {
     expect(speakSpy).toHaveBeenLastCalledWith(mainCopy.nothingRecognised);
   });
 
+  it("shows what the camera sees on every frame, hazard or not", async () => {
+    await renderGuiding();
+    await waitFor(() => expect(cameraProps).not.toBeNull());
+    await act(async () => cameraProps!.onStatus?.({ kind: "ready" }));
+    expect(screen.queryByTestId("guiding-camera-seen")).toBeNull();
+
+    const seen = toSeenObjects([{ label: "laptop", confidence: 0.8, box: { xmin: 400, ymin: 100, xmax: 470, ymax: 200 } }], 480, 640);
+    await act(async () => cameraProps!.onFrame?.(seen, Date.now()));
+    expect(screen.getByText("Camera sees: Laptop, on your right.")).toBeTruthy();
+
+    await act(async () => cameraProps!.onFrame?.([], Date.now()));
+    expect(screen.getByText(mainCopy.cameraSeesNothing)).toBeTruthy();
+  });
+
   it("tells the user to use their cane if the camera fails", async () => {
     const speakSpy = jest.spyOn(SpeechController.prototype, "speak");
     await renderGuiding();

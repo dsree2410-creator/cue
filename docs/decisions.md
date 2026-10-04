@@ -869,3 +869,40 @@ as do four copy-catalogue lines. Waiting on the product owner's answer to item 2
 **Not done, awaiting confirmation:** item 2 (Earphones) and item 3 (direct emergency call; adds the
 `CALL_PHONE` permission, so it needs a new EAS build). The "location has been sent as a message" copy is
 **not** present: it was removed under M7 (`copy/sos.ts`, `docs/decisions.md`).
+
+## PS4 — Guiding camera: shutter flash, startup rebind, hidden frame errors (2026-10-04)
+
+**Report from the first device run:** on Guiding (from a saved place), the camera preview "shutters" but
+no obstacle is detected and nothing is spoken.
+
+**Found and fixed (`src/features/guiding/ObstacleCamera.tsx`, `src/app/guiding.tsx`):**
+
+- **The "shuttering" was expo-camera's capture animation.** `animateShutter` defaults to `true`, which
+  paints the preview white on every `takePictureAsync` (Android `ExpoCameraView.takePicture`). Guiding
+  captures once a second, so the preview flashed once a second. Now `animateShutter={false}`.
+- **The camera opened at full resolution, then rebound.** `pictureSize` started `undefined`
+  (CameraX `HIGHEST_AVAILABLE_STRATEGY`) and was only set to 640×480 inside `onCameraReady`, the same
+  moment the capture loop started, so the first captures raced a camera that was reconfiguring. It
+  now starts at 640×480, as the spike did, and only changes on a phone that doesn't list that size.
+- **Frame failures were silent and, once reported, permanent.** Errors were swallowed until three in a
+  row, then the status stuck on "could not start" even if later frames worked. Every failed frame is
+  now logged (`[cue] Obstacle frame failed …` in Metro / logcat), the error clears on the next good
+  frame (Cue then says "Camera on" again), and a capture that never settles times out after 5 s
+  instead of stalling the loop for good.
+- **Download progress was multiplied by 100 twice.** react-native-executorch reports 0–100; the status
+  line now shows the right percentage.
+- **New, on-screen only:** a "Camera sees: …" line under the camera status, updated every frame with
+  up to three recognised objects and their direction (hazard or not), or "Camera sees nothing it
+  recognises." It is not spoken. It shows whether detection is running, separately from whether
+  there was anything worth an alert.
+
+**Unchanged, and the likely reason for "no voice alerts" once detection runs:** only the hazard classes
+in `cocoLabels.ts` (people, animals, vehicles, furniture, street furniture) are spoken unprompted, at
+≥ 0.5 confidence in 2 of the last 3 frames, and the same object is not repeated within 10 s. A laptop,
+bottle, cup, TV or phone is never alerted (P6/P8); the swipe gesture names them. Whether to speak
+non-hazard objects in the centre of the frame is a product decision, not changed here.
+
+**Not verified on a device.** If frames still fail, the logged message usually shows which step failed
+(photo, decode or model). The Worklets 0.12.2 / ExecuTorch pairing noted under PS2 is still untested on the A35.
+These are JavaScript-only changes, so a Metro reload of the existing development build picks them up.
+No new EAS build is needed.

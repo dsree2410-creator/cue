@@ -38,6 +38,10 @@ export const mainCopy = {
   inViewItem: (name: string, direction: "left" | "ahead" | "right") =>
     `${name}, ${direction === "ahead" ? "straight ahead" : `on your ${direction}`}`,
   nothingRecognised: "I can't recognise anything in front of the camera.",
+  // On-screen only (not spoken): what the latest frame contained, so a
+  // tester can see detection is running even when nothing is a hazard.
+  cameraSees: (items: string[]) => `Camera sees: ${items.join("; ")}.`,
+  cameraSeesNothing: "Camera sees nothing it recognises.",
 
   alertDetailSet: (level: string, example: string) => `Alert detail set to ${level}. Example: "${example}"`,
   spatialToneOn: "Spatial tone on. A tone plays before each sentence.",

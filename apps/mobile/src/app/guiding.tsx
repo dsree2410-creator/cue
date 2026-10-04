@@ -52,6 +52,7 @@ export default function GuidingScreen() {
   const [cameraStatus, setCameraStatus] = useState<ObstacleCameraStatus>({ kind: "loading", progress: 0 });
   const cameraAnnounced = useRef<"ready" | "error" | null>(null);
   const latestFrame = useRef<{ seen: SeenObject[]; at: number } | null>(null);
+  const [seenLine, setSeenLine] = useState<string | null>(null);
 
   function deliverAlert(detected: DetectedAlert) {
     const alertDetail = alertDetailRef.current;
@@ -255,6 +256,12 @@ export default function GuidingScreen() {
               onObstacle={deliverAlert}
               onFrame={(seen, at) => {
                 latestFrame.current = { seen, at };
+                const items = describeScene(seen);
+                setSeenLine(
+                  items.length
+                    ? mainCopy.cameraSees(items.map((o) => mainCopy.inViewItem(o.spoken, o.direction)))
+                    : mainCopy.cameraSeesNothing,
+                );
               }}
               onStatus={onCameraStatus}
             />
@@ -268,6 +275,14 @@ export default function GuidingScreen() {
                   ? mainCopy.cameraLoading(Math.round(cameraStatus.progress * 100))
                   : mainCopy.cameraOn}
             </Text>
+            {seenLine && cameraStatus.kind === "ready" ? (
+              <Text
+                testID="guiding-camera-seen"
+                style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}
+              >
+                {seenLine}
+              </Text>
+            ) : null}
           </View>
         ) : null}
 
