@@ -952,3 +952,37 @@ with a tape measure using the "Camera sees" line before any user relies on the n
 Unchanged: which objects are spoken (PS4), alert gating, and the 10 s no-repeat rule. As the user
 walks closer, the same object in the same direction is not re-announced with updated feet within
 those 10 s.
+
+## PS6 — Low camera vision: warn, then emergency call with hold-to-cancel (2026-10-04)
+
+**Product-owner direction:** when the light is dim and objects are not clear, when there is no light, or
+when the camera's view is interrupted, warn the user that camera vision is low and object detection may
+vary, then take them to the emergency call. Holding anywhere for 2 seconds cancels the call and returns
+them to navigation.
+
+**Detecting it** (`src/services/perception/visibility.ts`, pure, unit-tested). Every decoded frame's
+brightness is sampled (~2,500 pixels): average ≤ 25 of 255 is **dark**, a near-uniform frame (spread ≤ 9)
+is **blocked** (lens covered, pocket, surface against it), average ≤ 55 is **dim**. Phone cameras brighten
+dim rooms automatically, so "dim" is not set very low. All three are starting values to tune in real
+rooms (P9). A single bad frame only shows "Camera vision is low. Object detection may vary." on the
+Guiding screen. **Four bad frames in a row** (a few seconds) trigger the handover, which rides out a blink, a turn or a shadow.
+Camera *failures* (the photo or model erroring) keep the existing "The camera could not start. Use
+your cane." and do not call anyone: a failed first-time model download must not dial the contact.
+
+**The flow.**
+1. Guiding stops and opens SOS (`/sos?reason=low-vision&placeId=…`).
+2. SOS speaks: "Camera vision is low. Object detection may vary. Calling Priya for help." It waits for
+   that sentence to finish (new `onDone` on `SpeechController.speak`; 12 s fallback), then starts the
+   countdown and says "Calling Priya in 10 seconds. Hold anywhere for two seconds to cancel."
+3. **The countdown is 10 seconds, not the usual 3.** The user did not ask for this call. A 2-second hold
+   must begin within the first second of a 3-second countdown, which is not a fair chance.
+4. A 2-second hold anywhere on the red panel (during the warning or the countdown) cancels: "Call cancelled. Back to navigation.",
+   and Guiding reopens for the same place. A tap does nothing (the existing "taps happen in pockets" rule).
+5. After a cancel, the low-vision handover is **snoozed for 2 minutes**. Otherwise a dark room would send
+   the user straight back to SOS. The on-screen note still shows meanwhile.
+6. No emergency contact set: Cue says vision is low, that it cannot call, and to use the cane, then
+   returns to navigation (also snoozed).
+
+The user-started SOS (hold on Guiding, or the Emergency screen) is unchanged: hold to arm, 3-2-1, hold to cancel.
+Not verified on a device: the thresholds especially need checking in a dim room, a dark room and with a
+hand over the lens.

@@ -2,6 +2,8 @@ import { act, screen, waitFor, fireEvent } from "@testing-library/react-native";
 import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import GuidingScreen from "./guiding.tsx";
 import HomeScreen from "./home.tsx";
+import SosScreen from "./sos.tsx";
+import { resetLowVisionSnooze, snoozeLowVisionWarnings } from "@/services/perception/visibility.ts";
 import { activityLog } from "@/state/activityLog.ts";
 import { services } from "@/services/container.ts";
 import { mainCopy } from "@/copy/index.ts";
@@ -106,6 +108,44 @@ describe("GuidingScreen with the real camera", () => {
 
     await act(async () => cameraProps!.onFrame?.([], Date.now()));
     expect(screen.getByText(mainCopy.cameraSeesNothing)).toBeTruthy();
+  });
+
+  describe("when the camera can't see (PS6)", () => {
+    const dark = { visibility: "dark", meanLuma: 8, spread: 3 } as const;
+    const ok = { visibility: "ok", meanLuma: 120, spread: 40 } as const;
+    beforeEach(() => resetLowVisionSnooze());
+
+    async function renderWithSos() {
+      const utils = await renderRoute({ guiding: GuidingScreen, home: HomeScreen, sos: SosScreen }, { initialUrl: "/guiding?placeId=home" });
+      await waitFor(() => expect(cameraProps).not.toBeNull());
+      await act(async () => cameraProps!.onStatus?.({ kind: "ready" }));
+      return utils;
+    }
+
+    it("shows a low-vision note at once, and clears it when the view recovers", async () => {
+      await renderWithSos();
+      await act(async () => cameraProps!.onVisibility?.(dark, 1000));
+      expect(screen.getByText(mainCopy.cameraVisionLow)).toBeTruthy();
+      await act(async () => cameraProps!.onVisibility?.(ok, 2000));
+      expect(screen.queryByText(mainCopy.cameraVisionLow)).toBeNull();
+    });
+
+    it("hands over to the emergency call after several dark frames in a row", async () => {
+      const utils = await renderWithSos();
+      for (let i = 1; i <= 3; i++) await act(async () => cameraProps!.onVisibility?.(dark, i * 1000));
+      expect(utils.getPathname()).toBe("/guiding");
+      await act(async () => cameraProps!.onVisibility?.(dark, 4000));
+      await waitFor(() => expect(utils.getPathname()).toBe("/sos"));
+      expect(utils.getSearchParams()).toMatchObject({ reason: "low-vision", placeId: "home" });
+    });
+
+    it("stays on navigation while snoozed after the user declined", async () => {
+      snoozeLowVisionWarnings();
+      const utils = await renderWithSos();
+      for (let i = 1; i <= 6; i++) await act(async () => cameraProps!.onVisibility?.(dark, Date.now()));
+      expect(utils.getPathname()).toBe("/guiding");
+      expect(screen.getByText(mainCopy.cameraVisionLow)).toBeTruthy();
+    });
   });
 
   it("tells the user to use their cane if the camera fails", async () => {

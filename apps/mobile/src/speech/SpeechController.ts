@@ -11,6 +11,11 @@ export interface SpeakOptions {
    * rather than read late (Section 7) — meant for guiding alerts, which
    * arrive on a fixed cadence and go stale if TTS falls behind. */
   maxAgeMs?: number;
+  /** Called once this sentence has been spoken (or stopped). Not called if
+   * it is dropped unspoken: a later emergency line clears the queue, or it
+   * went stale (maxAgeMs). Callers that must move on regardless need their
+   * own fallback timer. */
+  onDone?: () => void;
 }
 
 interface QueueItem {
@@ -18,6 +23,7 @@ interface QueueItem {
   priority: SpeechPriority;
   createdAt: number;
   maxAgeMs?: number;
+  onDone?: () => void;
 }
 
 export interface SpeechEngine {
@@ -94,7 +100,7 @@ export class SpeechController {
    * confirmations, status lines. */
   speak(text: string, options: SpeakOptions = {}): void {
     const priority = options.priority ?? "routine";
-    const item: QueueItem = { text, priority, createdAt: Date.now(), maxAgeMs: options.maxAgeMs };
+    const item: QueueItem = { text, priority, createdAt: Date.now(), maxAgeMs: options.maxAgeMs, onDone: options.onDone };
 
     if (priority === "emergency") {
       this.queue = [];
@@ -159,9 +165,13 @@ export class SpeechController {
     this.lastSpoken = item.text;
     this.listeners.forEach((l) => l(item.text));
 
+    let finished = false;
     const finish = () => {
+      if (finished) return;
+      finished = true;
       this.speaking = false;
       this.currentPriority = null;
+      item.onDone?.();
       this.pump();
     };
 

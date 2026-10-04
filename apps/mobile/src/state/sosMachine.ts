@@ -19,8 +19,8 @@ export type SosPhase = { kind: "armed" } | { kind: "counting"; count: number } |
 
 export const SOS_COUNTDOWN_START = 3;
 
-export function startCountdown(): SosPhase {
-  return { kind: "counting", count: SOS_COUNTDOWN_START };
+export function startCountdown(from: number = SOS_COUNTDOWN_START): SosPhase {
+  return { kind: "counting", count: from };
 }
 
 /** One second of the 3-2-1 countdown elapsing. No-op outside "counting". */

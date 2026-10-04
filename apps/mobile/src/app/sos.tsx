@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
 import { Icon } from "@/components/ds/Icon.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
@@ -12,12 +13,19 @@ import { sosCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { duration } from "@/theme/motion.ts";
 import { SOS_FOCUS_INNER, SOS_FOCUS_OUTER, SOS_PANEL_BG, SOS_TEXT } from "@/features/sos/sosTheme.ts";
+import { snoozeLowVisionWarnings } from "@/services/perception/visibility.ts";
 
 const COUNTDOWN_TICK_MS = 1000;
+/** If the warning's end is never reported (TTS failure), start the countdown anyway after this long. */
+const LOW_VISION_WARNING_MAX_MS = 12_000;
 
 export default function SosScreen() {
   const speech = useSpeechController();
   const reducedMotion = useReducedMotion();
+  // PS6: opened by Guiding because the camera can't see. The call then
+  // starts on its own, and a 2-second hold cancels back to navigation.
+  const { reason, placeId } = useLocalSearchParams<{ reason?: string; placeId?: string }>();
+  const lowVision = reason === "low-vision";
 
   const [contact, setContact] = useState<EmergencyContactRecord | null | undefined>(undefined);
   const [phase, setPhase] = useState<SosPhase>({ kind: "armed" });
@@ -26,6 +34,10 @@ export default function SosScreen() {
   const [focused, setFocused] = useState(false);
 
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const phaseRef = useRef<SosPhase>(phase);
+  useEffect(() => {
+    phaseRef.current = phase;
+  });
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const chrome = useAppChrome("sos", { sosState: phase.kind });
@@ -33,6 +45,46 @@ export default function SosScreen() {
   useEffect(() => {
     services.emergencyContact.getContact().then(setContact);
   }, []);
+
+  function backToNavigation() {
+    if (placeId) router.replace({ pathname: "/guiding", params: { placeId } });
+    else router.replace("/home");
+  }
+
+  function cancelLowVisionCall() {
+    // Declined: don't ask again for a while, or a dark room would loop the
+    // user straight back here.
+    snoozeLowVisionWarnings();
+    speech.speak(sosCopy.lowVision.spokenCancelled, { priority: "emergency" });
+    backToNavigation();
+  }
+
+  // Low-vision entry: speak the warning first, then start the countdown.
+  useEffect(() => {
+    if (!lowVision || contact === undefined) return;
+    if (contact === null) {
+      snoozeLowVisionWarnings();
+      speech.speak(sosCopy.lowVision.spokenNoContact, { priority: "emergency" });
+      backToNavigation();
+      return;
+    }
+    let done = false;
+    const begin = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(fallback);
+      const from = sosCopy.lowVision.countdownStart;
+      setPhase((current) => (current.kind === "armed" ? startCountdown(from) : current));
+      speech.speak(sosCopy.lowVision.spokenCountdown(contact.name, from), { priority: "emergency" });
+    };
+    const fallback = setTimeout(begin, LOW_VISION_WARNING_MAX_MS);
+    speech.speak(sosCopy.lowVision.spokenWarning(contact.name), { priority: "emergency", onDone: begin });
+    return () => {
+      done = true;
+      clearTimeout(fallback);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lowVision, contact]);
 
   useEffect(() => {
     if (reducedMotion) {
@@ -84,6 +136,10 @@ export default function SosScreen() {
   function handlePressIn() {
     if (!contact || !canHoldInteract(phase)) return;
     holdTimer.current = setTimeout(() => {
+      if (lowVision) {
+        if (phaseRef.current.kind !== "calling") cancelLowVisionCall();
+        return;
+      }
       if (phase.kind === "armed") {
         setPhase(startCountdown());
         speech.speak(sosCopy.spokenArmCountdown(contact.name), { priority: "emergency" });
@@ -103,9 +159,29 @@ export default function SosScreen() {
 
   const contactName = contact?.name ?? "your contact";
   const headline =
-    phase.kind === "calling" ? sosCopy.headline.calling(contactName) : phase.kind === "counting" ? sosCopy.headline.counting(contactName, phase.count) : sosCopy.headline.idle(contactName);
-  const detail = phase.kind === "calling" ? sosCopy.detail.calling : phase.kind === "counting" ? sosCopy.detail.counting : sosCopy.detail.idle;
-  const holdLabel = phase.kind === "calling" ? sosCopy.holdLabel.calling : phase.kind === "counting" ? sosCopy.holdLabel.counting : sosCopy.holdLabel.idleOrArmed;
+    phase.kind === "calling"
+      ? sosCopy.headline.calling(contactName)
+      : phase.kind === "counting"
+        ? sosCopy.headline.counting(contactName, phase.count)
+        : lowVision
+          ? sosCopy.lowVision.headline
+          : sosCopy.headline.idle(contactName);
+  const detail =
+    phase.kind === "calling"
+      ? sosCopy.detail.calling
+      : phase.kind === "counting"
+        ? sosCopy.detail.counting
+        : lowVision
+          ? sosCopy.lowVision.detail(contactName)
+          : sosCopy.detail.idle;
+  const holdLabel =
+    phase.kind === "calling"
+      ? sosCopy.holdLabel.calling
+      : phase.kind === "counting"
+        ? sosCopy.holdLabel.counting
+        : lowVision
+          ? sosCopy.lowVision.holdLabel
+          : sosCopy.holdLabel.idleOrArmed;
 
   if (contact === null) {
     return (

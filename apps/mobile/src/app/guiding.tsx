@@ -19,6 +19,7 @@ import { colors } from "@/theme/colors.ts";
 import { loadObstacleCamera } from "@/features/guiding/loadObstacleCamera.ts";
 import type { ObstacleCameraStatus } from "@/features/guiding/ObstacleCamera.tsx";
 import { describeScene, type SeenObject } from "@/services/perception/obstacles.ts";
+import { VisibilityMonitor } from "@/services/perception/visibility.ts";
 
 interface LiveAlert extends FormattedAlert {
   time: string;
@@ -53,6 +54,8 @@ export default function GuidingScreen() {
   const cameraAnnounced = useRef<"ready" | "error" | null>(null);
   const latestFrame = useRef<{ seen: SeenObject[]; at: number } | null>(null);
   const [seenLine, setSeenLine] = useState<string | null>(null);
+  const [visibilityMonitor] = useState(() => new VisibilityMonitor());
+  const [visionLow, setVisionLow] = useState(false);
 
   function deliverAlert(detected: DetectedAlert) {
     const alertDetail = alertDetailRef.current;
@@ -62,6 +65,17 @@ export default function GuidingScreen() {
     activityLog.push({ tone: formatted.tone, title: formatted.title, detail: formatted.sentence, time: entry.time });
     speech.speakAlert(formatted, alertDetail, { spatialTone: spatialToneRef.current });
     if (formatted.kind === "arriving") setArrived(true);
+  }
+
+  // PS6: the camera has been too dark, dim or blocked for several frames.
+  // Detection can't be trusted, so hand over to SOS: it speaks the warning,
+  // counts down to calling the emergency contact, and a 2-second hold
+  // there cancels and brings the user back here.
+  function onLowVision() {
+    if (modeRef.current !== "camera") return;
+    modeRef.current = "pending";
+    services.detection.stopGuiding();
+    router.replace({ pathname: "/sos", params: { reason: "low-vision", placeId: placeId ?? "" } });
   }
 
   function onCameraStatus(status: ObstacleCameraStatus) {
@@ -264,6 +278,11 @@ export default function GuidingScreen() {
                 );
               }}
               onStatus={onCameraStatus}
+              onVisibility={(reading, at) => {
+                const warn = visibilityMonitor.push(reading.visibility, at);
+                setVisionLow(visibilityMonitor.low);
+                if (warn) onLowVision();
+              }}
             />
             <Text
               testID="guiding-camera-status"
@@ -275,6 +294,14 @@ export default function GuidingScreen() {
                   ? mainCopy.cameraLoading(Math.round(cameraStatus.progress * 100))
                   : mainCopy.cameraOn}
             </Text>
+            {visionLow && cameraStatus.kind === "ready" ? (
+              <Text
+                testID="guiding-camera-vision-low"
+                style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold, color: colors.text.muted }}
+              >
+                {mainCopy.cameraVisionLow}
+              </Text>
+            ) : null}
             {seenLine && cameraStatus.kind === "ready" ? (
               <Text
                 testID="guiding-camera-seen"

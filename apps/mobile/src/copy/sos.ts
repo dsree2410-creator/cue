@@ -38,4 +38,22 @@ export const sosCopy = {
   spokenCalling: (contactName: string) => `Calling ${contactName} now.`,
 
   noContactExplanation: "You don't have an emergency contact yet. Add one to use SOS.",
+
+  // PS6: Guiding opens SOS on its own when the camera cannot see (dark, dim
+  // or blocked). The warning is spoken first, then the countdown starts;
+  // holding anywhere for two seconds cancels and returns to navigation.
+  // The countdown is longer than the user-started one (10 s, not 3): the
+  // user did not ask for this call and needs time to hear it and cancel.
+  lowVision: {
+    countdownStart: 10,
+    spokenWarning: (contactName: string) =>
+      `Camera vision is low. Object detection may vary. Calling ${contactName} for help.`,
+    spokenCountdown: (contactName: string, count: number) =>
+      `Calling ${contactName} in ${count} seconds. Hold anywhere for two seconds to cancel.`,
+    spokenCancelled: "Call cancelled. Back to navigation.",
+    spokenNoContact: "Camera vision is low. Object detection may vary. No emergency contact is set, so Cue cannot call for help. Use your cane.",
+    headline: "Camera vision is low",
+    detail: (contactName: string) => `Object detection may vary. Cue will call ${contactName}.`,
+    holdLabel: "Hold anywhere to cancel",
+  },
 } as const;

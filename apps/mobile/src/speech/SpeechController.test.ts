@@ -113,6 +113,18 @@ describe("SpeechController priorities", () => {
     expect(spoken[0]).toBe('"Path Clear. You can continue straight."');
   });
 
+  it("calls onDone once the sentence has been spoken, and lets it speak next", () => {
+    const { engine, spoken, finishCurrent } = makeFakeEngine();
+    const controller = new SpeechController(engine);
+    const onDone = jest.fn(() => controller.speak("Then this", { priority: "emergency" }));
+
+    controller.speak("Warning first", { priority: "emergency", onDone });
+    expect(onDone).not.toHaveBeenCalled();
+    finishCurrent();
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(spoken).toEqual(["Warning first", "Then this"]);
+  });
+
   it("notifies subscribers of the spoken-line strip with each new sentence", () => {
     const { engine } = makeFakeEngine();
     const controller = new SpeechController(engine);

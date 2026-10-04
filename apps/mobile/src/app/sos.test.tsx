@@ -4,7 +4,16 @@ import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import SosScreen from "./sos.tsx";
 import { services } from "@/services/container.ts";
 import { sosCopy } from "@/copy/index.ts";
+import { SpeechController } from "@/speech/SpeechController.ts";
+import { lowVisionSnoozed, resetLowVisionSnooze } from "@/services/perception/visibility.ts";
 import { SOS_FOCUS_INNER, SOS_FOCUS_OUTER, SOS_PANEL_BG, SOS_TEXT, contrastRatio } from "@/features/sos/sosTheme.ts";
+
+function GuidingStub() {
+  return null;
+}
+function HomeStub() {
+  return null;
+}
 
 function renderSos() {
   return renderRoute({ sos: SosScreen }, { initialUrl: "/sos" });
@@ -95,6 +104,57 @@ describe("SosScreen", () => {
     await renderSos();
     await waitFor(() => expect(screen.getByText(sosCopy.noContactExplanation)).toBeTruthy());
     jest.spyOn(services.emergencyContact, "getContact").mockResolvedValue(original);
+  });
+
+  describe("opened by Guiding because the camera can't see (PS6)", () => {
+    function renderLowVision() {
+      return renderRoute({ sos: SosScreen, guiding: GuidingStub, home: HomeStub }, { initialUrl: "/sos?reason=low-vision&placeId=home" });
+    }
+
+    let speakSpy: jest.SpyInstance;
+    beforeEach(() => {
+      resetLowVisionSnooze();
+      // The test speech engine never reports "finished"; finish each line at once.
+      speakSpy = jest.spyOn(SpeechController.prototype, "speak").mockImplementation((_text, options) => options?.onDone?.());
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it("warns first, then counts down to calling the contact on its own", async () => {
+      await renderLowVision();
+      await waitFor(() => expect(screen.getByText("Calling Priya in 10")).toBeTruthy());
+      const spoken = speakSpy.mock.calls.map(([text]) => text);
+      expect(spoken).toEqual([sosCopy.lowVision.spokenWarning("Priya"), sosCopy.lowVision.spokenCountdown("Priya", 10)]);
+      expect(screen.getByText(sosCopy.holdLabel.counting)).toBeTruthy();
+    });
+
+    it("a 2-second hold anywhere cancels the call and returns to navigation", async () => {
+      const callSpy = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+      const utils = await renderLowVision();
+      await waitFor(() => expect(screen.getByText("Calling Priya in 10")).toBeTruthy());
+      // Cancels as soon as the 2 seconds are up, while the finger is still down.
+      await holdFor(sosCopy.holdDurationMs + 50);
+      await waitFor(() => expect(utils.getPathname()).toBe("/guiding"));
+      expect(utils.getSearchParams()).toMatchObject({ placeId: "home" });
+      expect(speakSpy).toHaveBeenCalledWith(sosCopy.lowVision.spokenCancelled, { priority: "emergency" });
+      expect(lowVisionSnoozed()).toBe(true);
+      expect(callSpy).not.toHaveBeenCalled();
+    }, 10000);
+
+    it("a quick tap does not cancel", async () => {
+      const utils = await renderLowVision();
+      await waitFor(() => expect(screen.getByText("Calling Priya in 10")).toBeTruthy());
+      await holdFor(200);
+      await releaseHold();
+      await sleep(300);
+      expect(utils.getPathname()).toBe("/sos");
+    });
+
+    it("with no emergency contact, says so and goes back to navigation", async () => {
+      jest.spyOn(services.emergencyContact, "getContact").mockResolvedValueOnce(null);
+      const utils = await renderLowVision();
+      await waitFor(() => expect(utils.getPathname()).toBe("/guiding"));
+      expect(speakSpy).toHaveBeenCalledWith(sosCopy.lowVision.spokenNoContact, { priority: "emergency" });
+    });
   });
 
   // Regression guard for the "Emergency screen renders white" bug: the panel had

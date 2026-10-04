@@ -43,6 +43,8 @@ export const mainCopy = {
   // tester can see detection is running even when nothing is a hazard.
   cameraSees: (items: string[]) => `Camera sees: ${items.join("; ")}.`,
   cameraSeesNothing: "Camera sees nothing it recognises.",
+  // On-screen while frames are too dark, dim or blocked (PS6).
+  cameraVisionLow: "Camera vision is low. Object detection may vary.",
 
   alertDetailSet: (level: string, example: string) => `Alert detail set to ${level}. Example: "${example}"`,
   spatialToneOn: "Spatial tone on. A tone plays before each sentence.",

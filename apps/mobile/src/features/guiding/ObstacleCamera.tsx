@@ -6,6 +6,7 @@ import { models, useObjectDetector } from "react-native-executorch";
 import type { DetectedAlert } from "@/speech/formatAlert.ts";
 import { decodeJpegToRgba } from "@/services/perception/decodeImage.ts";
 import { GEOMETRY } from "@/services/perception/geometry.ts";
+import { assessVisibility, type VisibilityReading } from "@/services/perception/visibility.ts";
 import {
   ObstacleAnnouncer,
   PERCEPTION_THRESHOLDS,
@@ -43,6 +44,8 @@ export interface ObstacleCameraProps {
   /** Every processed frame, for "what's in front of me?". */
   onFrame?: (seen: SeenObject[], at: number) => void;
   onStatus?: (status: ObstacleCameraStatus) => void;
+  /** Every decoded frame: can the camera see well enough to trust detection? */
+  onVisibility?: (reading: VisibilityReading, at: number) => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -113,7 +116,7 @@ function deletePhoto(uri: string) {
   }
 }
 
-export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, style }: ObstacleCameraProps) {
+export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibility, style }: ObstacleCameraProps) {
   const cameraRef = useRef<CameraView>(null);
   const detector = useObjectDetector(models.objectDetection.RFDETR_NANO.DEFAULT);
   const [cameraReady, setCameraReady] = useState(false);
@@ -126,9 +129,9 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, style }:
   const [announcer] = useState(() => new ObstacleAnnouncer());
 
   // Latest callbacks without restarting the capture loop on every render.
-  const callbacks = useRef({ onObstacle, onFrame, onStatus });
+  const callbacks = useRef({ onObstacle, onFrame, onStatus, onVisibility });
   useEffect(() => {
-    callbacks.current = { onObstacle, onFrame, onStatus };
+    callbacks.current = { onObstacle, onFrame, onStatus, onVisibility };
   });
 
   // The library reports download progress as 0–100; the status is a 0–1 fraction.
@@ -170,6 +173,8 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, style }:
           focal35mm = reported > 0 ? reported : GEOMETRY.defaultFocal35mm;
         }
         const image = await decodeJpegToRgba(uri);
+        if (stopped) return;
+        callbacks.current.onVisibility?.(assessVisibility(image.data, image.width, image.height), Date.now());
         const detections = await detect(image, { confidenceThreshold: PERCEPTION_THRESHOLDS.describe });
         if (stopped) return;
         const seen = toSeenObjects(
