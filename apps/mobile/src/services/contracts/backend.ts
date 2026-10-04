@@ -61,15 +61,30 @@ export interface PlacesRepository {
   addPlace(input: NewSavedPlaceInput): Promise<SavedPlaceRecord>;
 }
 
-export interface EmergencyContactRecord {
+/** Up to this many emergency contacts, called in priority order (PS7). */
+export { MAX_EMERGENCY_CONTACTS } from "@cue/shared";
+
+export interface EmergencyContactInput {
   name: string;
   relationship: string;
   phoneE164: string;
 }
 
+export interface EmergencyContactRecord extends EmergencyContactInput {
+  /** 1 is called first. Always 1..n with no gaps: it is the contact's place in the list. */
+  priority: number;
+}
+
 export interface EmergencyContactRepository {
-  getContact(): Promise<EmergencyContactRecord | null>;
-  setContact(input: EmergencyContactRecord): Promise<EmergencyContactRecord>;
+  /** Highest priority first; empty when none is set. */
+  listContacts(): Promise<EmergencyContactRecord[]>;
+  /** Replaces the whole list in one go; array order is the priority order. */
+  saveContacts(contacts: EmergencyContactInput[]): Promise<EmergencyContactRecord[]>;
+}
+
+/** Array order → priorities 1..n. */
+export function withPriorities(contacts: EmergencyContactInput[]): EmergencyContactRecord[] {
+  return contacts.map((c, i) => ({ name: c.name, relationship: c.relationship, phoneE164: c.phoneE164, priority: i + 1 }));
 }
 
 // Exactly the JSON shape of public.get_app_update_status (Phase 1, plus

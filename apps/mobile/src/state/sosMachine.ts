@@ -34,9 +34,17 @@ export function cancelToArmed(): SosPhase {
   return { kind: "armed" };
 }
 
-/** Whether the red target's press-and-hold gesture does anything at all in
- * this phase — "calling" ignores it entirely, matching how a real in-call
- * screen ignores a hold on the background. */
-export function canHoldInteract(phase: SosPhase): boolean {
-  return phase.kind !== "calling";
+/** How long a hold must last to do anything in this phase. While calling,
+ * a hold means "leave this screen" (PS7), so it is longer than the 2-second
+ * hold that arms or cancels: a slip must not end the emergency screen. */
+export function holdMsFor(phase: SosPhase): number {
+  return phase.kind === "calling" ? 3000 : 2000;
+}
+
+/** Two taps this close together are a double-tap ("call the next contact" while calling). */
+export const DOUBLE_TAP_MS = 400;
+
+/** Index of the next contact to call after `current`, or null when that was the last. */
+export function nextContactIndex(current: number, contactCount: number): number | null {
+  return current + 1 < contactCount ? current + 1 : null;
 }

@@ -21,6 +21,14 @@ const VERBOSITY_OPTIONS: { value: AlertDetail; label: string }[] = [
   { value: "detailed", label: "Detailed" },
 ];
 
+/** "Not set", "Priya · sister", or "Priya · sister, then 2 more" (PS7). */
+function contactsSummary(contacts: EmergencyContactRecord[]): string {
+  const first = contacts[0];
+  if (!first) return "Not set";
+  const rest = contacts.length - 1;
+  return `${first.name} · ${first.relationship}${rest ? `, then ${rest} more` : ""}`;
+}
+
 export default function SettingsScreen() {
   const chrome = useAppChrome("settings");
   const speech = useSpeechController();
@@ -28,17 +36,17 @@ export default function SettingsScreen() {
   const [alertDetail, setAlertDetail] = useState<AlertDetail>("normal");
   const [spatialTone, setSpatialTone] = useState(true);
   const [duckUnderTalkback, setDuckUnderTalkback] = useState(true);
-  const [contact, setContact] = useState<EmergencyContactRecord | null>(null);
+  const [contacts, setContacts] = useState<EmergencyContactRecord[]>([]);
 
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      Promise.all([services.settings.getSettings(), services.emergencyContact.getContact()]).then(([settings, contactRecord]) => {
+      Promise.all([services.settings.getSettings(), services.emergencyContact.listContacts()]).then(([settings, contactList]) => {
         if (cancelled) return;
         setAlertDetail(settings.alertDetail);
         setSpatialTone(settings.spatialTone);
         setDuckUnderTalkback(settings.duckUnderTalkback);
-        setContact(contactRecord);
+        setContacts(contactList);
       });
       return () => {
         cancelled = true;
@@ -133,8 +141,8 @@ export default function SettingsScreen() {
       <ListRow
         icon="phone"
         tone="amber"
-        title="Emergency contact"
-        detail={contact ? `${contact.name} · ${contact.relationship}` : "Not set"}
+        title="Emergency contacts"
+        detail={contactsSummary(contacts)}
         onPress={() => router.push("/emergencyContact")}
       />
 

@@ -101,7 +101,7 @@ select throws_ok(
 
 select lives_ok(
   format(
-    'insert into public.emergency_contacts (user_id, name, relationship, phone_e164) values (%L, %L, %L, %L)',
+    'insert into public.emergency_contacts (user_id, priority, name, relationship, phone_e164) values (%L, 1, %L, %L, %L)',
     :'alice_id'::text, 'Priya', 'sister', '+919812345678'
   ),
   'app user can insert their own emergency contact'

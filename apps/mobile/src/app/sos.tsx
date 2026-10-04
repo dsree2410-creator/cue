@@ -8,8 +8,9 @@ import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { useReducedMotion } from "@/theme/useReducedMotion.ts";
 import { services } from "@/services/container.ts";
 import type { EmergencyContactRecord } from "@/services/contracts/backend.ts";
-import { canHoldInteract, cancelToArmed, startCountdown, tickCountdown, type SosPhase } from "@/state/sosMachine.ts";
+import { DOUBLE_TAP_MS, cancelToArmed, holdMsFor, nextContactIndex, startCountdown, tickCountdown, type SosPhase } from "@/state/sosMachine.ts";
 import { sosCopy } from "@/copy/index.ts";
+import type { Destination } from "@/copy/sos.ts";
 import { typography } from "@/theme/typography.ts";
 import { duration } from "@/theme/motion.ts";
 import { SOS_FOCUS_INNER, SOS_FOCUS_OUTER, SOS_PANEL_BG, SOS_TEXT } from "@/features/sos/sosTheme.ts";
@@ -26,8 +27,17 @@ export default function SosScreen() {
   // starts on its own, and a 2-second hold cancels back to navigation.
   const { reason, placeId } = useLocalSearchParams<{ reason?: string; placeId?: string }>();
   const lowVision = reason === "low-vision";
+  // PS7: where a 3-second hold after the call goes. Opened from Guiding
+  // (low vision, or the hold gesture there) → back to navigation; anywhere
+  // else (Home's emergency button) → Home.
+  const destination: Destination = placeId ? "navigation" : "home";
 
-  const [contact, setContact] = useState<EmergencyContactRecord | null | undefined>(undefined);
+  // Highest priority first (PS7). `contact` is the one SOS starts with.
+  const [contacts, setContacts] = useState<EmergencyContactRecord[] | undefined>(undefined);
+  const contact = contacts === undefined ? undefined : (contacts[0] ?? null);
+  const [callIndex, setCallIndex] = useState(0);
+  const callIndexRef = useRef(0);
+  const lastTapAt = useRef(0);
   const [phase, setPhase] = useState<SosPhase>({ kind: "armed" });
   const [scale] = useState(() => new Animated.Value(1));
   const [opacity] = useState(() => new Animated.Value(0.5));
@@ -37,18 +47,41 @@ export default function SosScreen() {
   const phaseRef = useRef<SosPhase>(phase);
   useEffect(() => {
     phaseRef.current = phase;
+    callIndexRef.current = callIndex;
   });
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const chrome = useAppChrome("sos", { sosState: phase.kind });
 
   useEffect(() => {
-    services.emergencyContact.getContact().then(setContact);
+    services.emergencyContact.listContacts().then(setContacts);
   }, []);
 
-  function backToNavigation() {
+  function goBack() {
     if (placeId) router.replace({ pathname: "/guiding", params: { placeId } });
     else router.replace("/home");
+  }
+
+  function callContact(i: number) {
+    const c = contacts?.[i];
+    if (!c) return;
+    setCallIndex(i);
+    callIndexRef.current = i;
+    speech.speak(i === 0 ? sosCopy.spokenCalling(c.name) : sosCopy.spokenCallingPriority(c.name, i + 1), { priority: "emergency" });
+    void services.dialer.callNumber(c.phoneE164);
+  }
+
+  /** Double-tap while calling: the next contact by priority. */
+  function callNext() {
+    const next = nextContactIndex(callIndexRef.current, contacts?.length ?? 0);
+    if (next === null) speech.speak(sosCopy.spokenNoMore(destination), { priority: "emergency" });
+    else callContact(next);
+  }
+
+  /** 3-second hold while calling: leave the emergency screen. */
+  function leave() {
+    speech.speak(sosCopy.spokenLeaving(destination), { priority: "emergency" });
+    goBack();
   }
 
   function cancelLowVisionCall() {
@@ -56,7 +89,7 @@ export default function SosScreen() {
     // user straight back here.
     snoozeLowVisionWarnings();
     speech.speak(sosCopy.lowVision.spokenCancelled, { priority: "emergency" });
-    backToNavigation();
+    goBack();
   }
 
   // Low-vision entry: speak the warning first, then start the countdown.
@@ -65,7 +98,7 @@ export default function SosScreen() {
     if (contact === null) {
       snoozeLowVisionWarnings();
       speech.speak(sosCopy.lowVision.spokenNoContact, { priority: "emergency" });
-      backToNavigation();
+      goBack();
       return;
     }
     let done = false;
@@ -126,6 +159,7 @@ export default function SosScreen() {
     };
   }, [phase.kind]);
 
+  // The countdown ended: call priority 1 (callIndex is still 0 here).
   useEffect(() => {
     if (phase.kind !== "calling" || !contact) return;
     speech.speak(sosCopy.spokenCalling(contact.name), { priority: "emergency" });
@@ -133,11 +167,40 @@ export default function SosScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase.kind]);
 
+  // The phone's dialer covers Cue during the call. When the user comes back,
+  // say what they can do now.
+  useEffect(() => {
+    return services.appLifecycle.addStateListener((state) => {
+      if (state !== "active" || phaseRef.current.kind !== "calling" || !contacts) return;
+      const next = nextContactIndex(callIndexRef.current, contacts.length);
+      speech.speak(sosCopy.spokenBackInCue(next === null ? null : contacts[next]!.name, destination), { priority: "emergency" });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contacts, destination]);
+
+  function handlePress() {
+    if (phase.kind !== "calling") return;
+    const now = Date.now();
+    if (now - lastTapAt.current <= DOUBLE_TAP_MS) {
+      lastTapAt.current = 0;
+      callNext();
+    } else {
+      lastTapAt.current = now;
+    }
+  }
+
   function handlePressIn() {
-    if (!contact || !canHoldInteract(phase)) return;
+    if (!contact) return;
+    const atPress = phase;
     holdTimer.current = setTimeout(() => {
+      const current = phaseRef.current;
+      if (current.kind === "calling") {
+        // Only a hold that began after the call started means "leave".
+        if (atPress.kind === "calling") leave();
+        return;
+      }
       if (lowVision) {
-        if (phaseRef.current.kind !== "calling") cancelLowVisionCall();
+        cancelLowVisionCall();
         return;
       }
       if (phase.kind === "armed") {
@@ -147,7 +210,7 @@ export default function SosScreen() {
         setPhase(cancelToArmed());
         speech.speak(sosCopy.spokenCancelled);
       }
-    }, sosCopy.holdDurationMs);
+    }, holdMsFor(phase));
   }
 
   function handlePressOut() {
@@ -158,9 +221,12 @@ export default function SosScreen() {
   }
 
   const contactName = contact?.name ?? "your contact";
+  const calledName = contacts?.[callIndex]?.name ?? contactName;
+  const nextIndex = nextContactIndex(callIndex, contacts?.length ?? 0);
+  const nextName = nextIndex === null ? null : (contacts?.[nextIndex]?.name ?? null);
   const headline =
     phase.kind === "calling"
-      ? sosCopy.headline.calling(contactName)
+      ? sosCopy.headline.calling(calledName)
       : phase.kind === "counting"
         ? sosCopy.headline.counting(contactName, phase.count)
         : lowVision
@@ -168,7 +234,7 @@ export default function SosScreen() {
           : sosCopy.headline.idle(contactName);
   const detail =
     phase.kind === "calling"
-      ? sosCopy.detail.calling
+      ? `${nextName ? sosCopy.calling.next(nextName) : sosCopy.calling.noMore} ${sosCopy.calling.leave(destination)}`
       : phase.kind === "counting"
         ? sosCopy.detail.counting
         : lowVision
@@ -201,10 +267,29 @@ export default function SosScreen() {
     <AppShell {...chrome} scroll={false}>
       <Pressable
         testID="sos-target"
+        onPress={handlePress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         accessibilityRole="button"
         accessibilityLabel={`${headline}. ${detail}`}
+        // With TalkBack on, a double-tap is how anything is pressed, so the
+        // calling-phase gestures are also offered as actions.
+        accessibilityActions={
+          phase.kind === "calling"
+            ? [
+                ...(nextName ? [{ name: "callNext", label: sosCopy.calling.actionNext(nextName) }] : []),
+                { name: "leave", label: sosCopy.calling.actionLeave(destination) },
+              ]
+            : lowVision
+              ? [{ name: "cancel", label: sosCopy.lowVision.holdLabel }]
+              : undefined
+        }
+        onAccessibilityAction={(event) => {
+          const action = event.nativeEvent.actionName;
+          if (action === "callNext") callNext();
+          else if (action === "leave") leave();
+          else if (action === "cancel" && phaseRef.current.kind !== "calling") cancelLowVisionCall();
+        }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         // The full red panel (prototype line 419). This background was missing,

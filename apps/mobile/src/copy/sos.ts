@@ -13,6 +13,9 @@
 //   the same false claim on the same screen; this is the M7 decision
 //   applied consistently, not a separate new decision.
 
+/** Where a 3-second hold after the call takes the user (PS7). */
+export type Destination = "home" | "navigation";
+
 export const sosCopy = {
   holdDurationMs: 2000,
 
@@ -29,8 +32,26 @@ export const sosCopy = {
   holdLabel: {
     idleOrArmed: "Hold anywhere to call",
     counting: "Hold anywhere to cancel",
-    calling: "Call connected",
+    // PS7: replaces the prototype's "Call connected", which Cue cannot know.
+    calling: "Hold 3 seconds to go back",
   },
+
+  // PS7: more than one contact, called in priority order. Once a call has
+  // started, a double-tap calls the next contact and a 3-second hold leaves
+  // (to Home, or back to navigation when SOS was opened from Guiding).
+  calling: {
+    next: (name: string) => `Double-tap to call ${name} next.`,
+    noMore: "That was your last emergency contact.",
+    leave: (destination: Destination) => `Hold for three seconds to go back to ${destination}.`,
+    actionNext: (name: string) => `Call ${name}`,
+    actionLeave: (destination: Destination) => `Go back to ${destination}`,
+  },
+  spokenCallingPriority: (contactName: string, priority: number) => `Calling ${contactName}, priority ${priority}, now.`,
+  spokenBackInCue: (next: string | null, destination: Destination) =>
+    `${next ? `Double-tap to call ${next} next, or hold` : "Hold"} for three seconds to go back to ${destination}.`,
+  spokenNoMore: (destination: Destination) =>
+    `There are no more emergency contacts. Hold for three seconds to go back to ${destination}.`,
+  spokenLeaving: (destination: Destination) => `Going back to ${destination}.`,
   cancelHint: "A tap cannot cancel — taps happen in pockets.",
 
   spokenArmCountdown: (contactName: string) => `Calling ${contactName} in 3, 2, 1 — hold anywhere to cancel.`,

@@ -33,11 +33,11 @@ export default function HomeScreen() {
     useCallback(() => {
       let cancelled = false;
       async function load() {
-        const [settings, complete, contact] = await Promise.all([services.settings.getSettings(), readSetupComplete(), services.emergencyContact.getContact()]);
+        const [settings, complete, contacts] = await Promise.all([services.settings.getSettings(), readSetupComplete(), services.emergencyContact.listContacts()]);
         if (cancelled) return;
         setVerbosity(settings.alertDetail);
         setSetupComplete(complete);
-        setContactName(contact?.name ?? "your contact");
+        setContactName(contacts[0]?.name ?? "your contact");
       }
       void load();
       const unsubscribe = services.glasses.subscribe(setGlassesState);

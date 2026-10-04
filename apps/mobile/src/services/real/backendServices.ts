@@ -1,5 +1,6 @@
 import type {
   ActivityService,
+  EmergencyContactInput,
   EmergencyContactRecord,
   EmergencyContactRepository,
   NewSavedPlaceInput,
@@ -10,6 +11,7 @@ import type {
   SettingsRepository,
   UserSettingsRecord,
 } from "@/services/contracts/backend.ts";
+import { withPriorities } from "@/services/contracts/backend.ts";
 import { supabaseClient } from "./supabaseClient.ts";
 
 /** Phase 4 (B1) — real Supabase-backed implementations of the same
@@ -136,25 +138,25 @@ export class RealPlacesRepository implements PlacesRepository {
 }
 
 export class RealEmergencyContactRepository implements EmergencyContactRepository {
-  async getContact(): Promise<EmergencyContactRecord | null> {
+  async listContacts(): Promise<EmergencyContactRecord[]> {
     const userId = await currentUserId();
     const { data, error } = await supabaseClient()
       .from("emergency_contacts")
-      .select("name, relationship, phone_e164")
+      .select("name, relationship, phone_e164, priority")
       .eq("user_id", userId)
-      .maybeSingle();
+      .order("priority", { ascending: true });
     if (error) throw error;
-    if (!data) return null;
-    return { name: data.name, relationship: data.relationship, phoneE164: data.phone_e164 };
+    return (data ?? []).map((row) => ({ name: row.name, relationship: row.relationship, phoneE164: row.phone_e164, priority: row.priority }));
   }
 
-  async setContact(input: EmergencyContactRecord): Promise<EmergencyContactRecord> {
-    const userId = await currentUserId();
-    const { error } = await supabaseClient()
-      .from("emergency_contacts")
-      .upsert({ user_id: userId, name: input.name, relationship: input.relationship, phone_e164: input.phoneE164 }, { onConflict: "user_id" });
+  /** One RPC (set_emergency_contacts) so a reorder is a single transaction:
+   * a half-applied reorder would collide on the (user_id, priority) key. */
+  async saveContacts(contacts: EmergencyContactInput[]): Promise<EmergencyContactRecord[]> {
+    const { error } = await supabaseClient().rpc("set_emergency_contacts", {
+      p_contacts: contacts.map((c) => ({ name: c.name, relationship: c.relationship, phone_e164: c.phoneE164 })),
+    });
     if (error) throw error;
-    return input;
+    return withPriorities(contacts);
   }
 }
 

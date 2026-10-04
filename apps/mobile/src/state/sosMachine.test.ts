@@ -1,4 +1,4 @@
-import { canHoldInteract, cancelToArmed, startCountdown, tickCountdown } from "./sosMachine.ts";
+import { cancelToArmed, holdMsFor, nextContactIndex, startCountdown, tickCountdown } from "./sosMachine.ts";
 
 describe("sosMachine", () => {
   it("starts the countdown at 3", () => {
@@ -29,9 +29,20 @@ describe("sosMachine", () => {
     expect(cancelToArmed()).toEqual({ kind: "armed" });
   });
 
-  it("allows the hold gesture while armed or counting, but not while calling", () => {
-    expect(canHoldInteract({ kind: "armed" })).toBe(true);
-    expect(canHoldInteract({ kind: "counting", count: 2 })).toBe(true);
-    expect(canHoldInteract({ kind: "calling" })).toBe(false);
+  it("starts a longer countdown when asked", () => {
+    expect(startCountdown(10)).toEqual({ kind: "counting", count: 10 });
+  });
+
+  it("needs a 2-second hold to arm or cancel, and 3 seconds to leave once calling", () => {
+    expect(holdMsFor({ kind: "armed" })).toBe(2000);
+    expect(holdMsFor({ kind: "counting", count: 2 })).toBe(2000);
+    expect(holdMsFor({ kind: "calling" })).toBe(3000);
+  });
+
+  it("walks the contacts in priority order and stops after the last", () => {
+    expect(nextContactIndex(0, 4)).toBe(1);
+    expect(nextContactIndex(2, 4)).toBe(3);
+    expect(nextContactIndex(3, 4)).toBeNull();
+    expect(nextContactIndex(0, 1)).toBeNull();
   });
 });

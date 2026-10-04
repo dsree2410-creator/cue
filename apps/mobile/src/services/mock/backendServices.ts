@@ -1,5 +1,6 @@
 import type {
   ActivityService,
+  EmergencyContactInput,
   EmergencyContactRecord,
   EmergencyContactRepository,
   NewSavedPlaceInput,
@@ -10,7 +11,7 @@ import type {
   SettingsRepository,
   UserSettingsRecord,
 } from "@/services/contracts/backend.ts";
-import { MAX_SAVED_PLACES } from "@/services/contracts/backend.ts";
+import { MAX_EMERGENCY_CONTACTS, MAX_SAVED_PLACES, withPriorities } from "@/services/contracts/backend.ts";
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -94,17 +95,18 @@ export class MockPlacesRepository implements PlacesRepository {
 
 export class MockEmergencyContactRepository implements EmergencyContactRepository {
   // Seeded from the prototype's "Priya · sister" reference (Settings row).
-  private contact: EmergencyContactRecord | null = { name: "Priya", relationship: "sister", phoneE164: "+919812345678" };
+  private contacts: EmergencyContactRecord[] = [{ name: "Priya", relationship: "sister", phoneE164: "+919812345678", priority: 1 }];
 
-  async getContact(): Promise<EmergencyContactRecord | null> {
+  async listContacts(): Promise<EmergencyContactRecord[]> {
     await delay(150);
-    return this.contact ? { ...this.contact } : null;
+    return this.contacts.map((c) => ({ ...c }));
   }
 
-  async setContact(input: EmergencyContactRecord): Promise<EmergencyContactRecord> {
+  async saveContacts(contacts: EmergencyContactInput[]): Promise<EmergencyContactRecord[]> {
     await delay(200);
-    this.contact = { ...input };
-    return { ...this.contact };
+    if (contacts.length > MAX_EMERGENCY_CONTACTS) throw new Error(`At most ${MAX_EMERGENCY_CONTACTS} emergency contacts.`);
+    this.contacts = withPriorities(contacts);
+    return this.contacts.map((c) => ({ ...c }));
   }
 }
 

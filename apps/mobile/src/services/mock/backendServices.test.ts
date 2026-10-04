@@ -81,17 +81,29 @@ describe("MockPlacesRepository", () => {
 });
 
 describe("MockEmergencyContactRepository", () => {
-  it("returns the seeded contact", async () => {
+  const ravi = { name: "Ravi", relationship: "brother", phoneE164: "+919800000000" };
+  const priya = { name: "Priya", relationship: "sister", phoneE164: "+919812345678" };
+
+  it("returns the seeded contact as priority 1", async () => {
     const repo = new MockEmergencyContactRepository();
-    const contact = await repo.getContact();
-    expect(contact).toEqual({ name: "Priya", relationship: "sister", phoneE164: "+919812345678" });
+    expect(await repo.listContacts()).toEqual([{ ...priya, priority: 1 }]);
   });
 
-  it("replaces the contact on setContact", async () => {
+  it("saves the list in priority order", async () => {
     const repo = new MockEmergencyContactRepository();
-    const updated = await repo.setContact({ name: "Ravi", relationship: "brother", phoneE164: "+919800000000" });
-    expect(updated).toEqual({ name: "Ravi", relationship: "brother", phoneE164: "+919800000000" });
-    expect(await repo.getContact()).toEqual(updated);
+    const saved = await repo.saveContacts([ravi, priya]);
+    expect(saved).toEqual([
+      { ...ravi, priority: 1 },
+      { ...priya, priority: 2 },
+    ]);
+    expect(await repo.listContacts()).toEqual(saved);
+  });
+
+  it("accepts up to four contacts, and an empty list", async () => {
+    const repo = new MockEmergencyContactRepository();
+    expect(await repo.saveContacts([ravi, priya, ravi, priya])).toHaveLength(4);
+    await expect(repo.saveContacts([ravi, priya, ravi, priya, ravi])).rejects.toThrow();
+    expect(await repo.saveContacts([])).toEqual([]);
   });
 });
 

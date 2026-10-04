@@ -174,8 +174,13 @@ export default function GuidingScreen() {
     speech.speak(mainCopy.replaying(formatted.title, formatted.sentence));
   }
 
+  // PS7: SOS from navigation returns to navigation after the call (a
+  // 3-second hold there), so it carries the place, and guiding stops while
+  // the emergency screen is up rather than talking over it.
   function callEmergencyContact() {
-    router.push("/sos");
+    modeRef.current = "pending";
+    services.detection.stopGuiding();
+    router.replace({ pathname: "/sos", params: { placeId: placeId ?? "" } });
   }
 
   function stopGuiding() {

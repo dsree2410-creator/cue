@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Appearance, Linking, StyleSheet } from "react-native";
 import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import SosScreen from "./sos.tsx";
@@ -99,11 +99,105 @@ describe("SosScreen", () => {
   }, 10000);
 
   it("explains that SOS needs a contact when none is set", async () => {
-    const original = await services.emergencyContact.getContact();
-    jest.spyOn(services.emergencyContact, "getContact").mockResolvedValueOnce(null);
+    jest.spyOn(services.emergencyContact, "listContacts").mockResolvedValueOnce([]);
     await renderSos();
     await waitFor(() => expect(screen.getByText(sosCopy.noContactExplanation)).toBeTruthy());
-    jest.spyOn(services.emergencyContact, "getContact").mockResolvedValue(original);
+  });
+
+  describe("several contacts, in priority order (PS7)", () => {
+    const priya = { name: "Priya", relationship: "sister", phoneE164: "+919812345678", priority: 1 };
+    const ravi = { name: "Ravi", relationship: "brother", phoneE164: "+919800000000", priority: 2 };
+    let dialSpy: jest.SpyInstance;
+    let speakSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.spyOn(services.emergencyContact, "listContacts").mockResolvedValue([priya, ravi]);
+      dialSpy = jest.spyOn(services.dialer, "callNumber").mockResolvedValue(undefined);
+      speakSpy = jest.spyOn(SpeechController.prototype, "speak");
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    /** Arms with a 2-second hold and waits out the 3-2-1 until the first call. */
+    async function reachCalling(initialUrl = "/sos") {
+      const utils = await renderRoute({ sos: SosScreen, home: HomeStub, guiding: GuidingStub }, { initialUrl });
+      await waitFor(() => expect(screen.getByText("Hold to call Priya")).toBeTruthy());
+      await holdFor(sosCopy.holdDurationMs + 50);
+      await releaseHold();
+      await waitFor(() => expect(screen.getByText("Calling Priya")).toBeTruthy(), { timeout: 5000 });
+      return utils;
+    }
+
+    async function doubleTap() {
+      const target = screen.getByTestId("sos-target");
+      await fireEvent.press(target);
+      await fireEvent.press(target);
+    }
+
+    it("calls priority 1 first; a double-tap calls the next; then says there are no more", async () => {
+      await reachCalling();
+      expect(dialSpy).toHaveBeenCalledTimes(1);
+      expect(dialSpy).toHaveBeenLastCalledWith(priya.phoneE164);
+      expect(screen.getByText(`${sosCopy.calling.next("Ravi")} ${sosCopy.calling.leave("home")}`)).toBeTruthy();
+
+      await doubleTap();
+      await waitFor(() => expect(screen.getByText("Calling Ravi")).toBeTruthy());
+      expect(dialSpy).toHaveBeenLastCalledWith(ravi.phoneE164);
+      expect(speakSpy).toHaveBeenCalledWith(sosCopy.spokenCallingPriority("Ravi", 2), { priority: "emergency" });
+      expect(screen.getByText(`${sosCopy.calling.noMore} ${sosCopy.calling.leave("home")}`)).toBeTruthy();
+
+      await doubleTap();
+      expect(dialSpy).toHaveBeenCalledTimes(2);
+      expect(speakSpy).toHaveBeenLastCalledWith(sosCopy.spokenNoMore("home"), { priority: "emergency" });
+    }, 15000);
+
+    it("single taps far apart do not call the next contact", async () => {
+      await reachCalling();
+      const target = screen.getByTestId("sos-target");
+      await fireEvent.press(target);
+      await sleep(500);
+      await fireEvent.press(target);
+      expect(dialSpy).toHaveBeenCalledTimes(1);
+    }, 15000);
+
+    it("a 3-second hold after the call goes back home when SOS came from Home", async () => {
+      const utils = await reachCalling();
+      await holdFor(2200);
+      await releaseHold();
+      expect(utils.getPathname()).toBe("/sos"); // 2 seconds is not enough while calling
+      await holdFor(3050);
+      await waitFor(() => expect(utils.getPathname()).toBe("/home"));
+      expect(speakSpy).toHaveBeenCalledWith(sosCopy.spokenLeaving("home"), { priority: "emergency" });
+    }, 20000);
+
+    it("a 3-second hold after the call goes back to navigation when SOS came from Guiding", async () => {
+      const utils = await reachCalling("/sos?placeId=office");
+      expect(screen.getByText(`${sosCopy.calling.next("Ravi")} ${sosCopy.calling.leave("navigation")}`)).toBeTruthy();
+      await holdFor(3050);
+      await waitFor(() => expect(utils.getPathname()).toBe("/guiding"));
+      expect(utils.getSearchParams()).toMatchObject({ placeId: "office" });
+    }, 20000);
+
+    it("offers 'call next' and 'go back' as screen-reader actions while calling", async () => {
+      const utils = await reachCalling();
+      const target = screen.getByTestId("sos-target");
+      expect(target.props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(["callNext", "leave"]);
+      await fireEvent(target, "accessibilityAction", { nativeEvent: { actionName: "callNext" } });
+      expect(dialSpy).toHaveBeenLastCalledWith(ravi.phoneE164);
+      await fireEvent(screen.getByTestId("sos-target"), "accessibilityAction", { nativeEvent: { actionName: "leave" } });
+      await waitFor(() => expect(utils.getPathname()).toBe("/home"));
+    }, 15000);
+
+    it("on returning from the phone's dialer, says what the user can do next", async () => {
+      let onAppState: ((state: "active" | "background" | "inactive") => void) | undefined;
+      jest.spyOn(services.appLifecycle, "addStateListener").mockImplementation((cb) => {
+        onAppState = cb;
+        return () => {};
+      });
+      await reachCalling();
+      await act(async () => onAppState?.("background"));
+      await act(async () => onAppState?.("active"));
+      expect(speakSpy).toHaveBeenLastCalledWith(sosCopy.spokenBackInCue("Ravi", "home"), { priority: "emergency" });
+    }, 15000);
   });
 
   describe("opened by Guiding because the camera can't see (PS6)", () => {
@@ -150,7 +244,7 @@ describe("SosScreen", () => {
     });
 
     it("with no emergency contact, says so and goes back to navigation", async () => {
-      jest.spyOn(services.emergencyContact, "getContact").mockResolvedValueOnce(null);
+      jest.spyOn(services.emergencyContact, "listContacts").mockResolvedValueOnce([]);
       const utils = await renderLowVision();
       await waitFor(() => expect(utils.getPathname()).toBe("/guiding"));
       expect(speakSpy).toHaveBeenCalledWith(sosCopy.lowVision.spokenNoContact, { priority: "emergency" });
@@ -178,7 +272,7 @@ describe("SosScreen", () => {
     });
 
     it("uses the panel colour for the no-contact state too", async () => {
-      jest.spyOn(services.emergencyContact, "getContact").mockResolvedValueOnce(null);
+      jest.spyOn(services.emergencyContact, "listContacts").mockResolvedValueOnce([]);
       await renderSos();
       await waitFor(() => expect(screen.getByText(sosCopy.noContactExplanation)).toBeTruthy());
       const style = StyleSheet.flatten(screen.getByTestId("sos-panel-empty").props.style);

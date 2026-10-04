@@ -141,8 +141,9 @@ begin
     (v_u1, 'Home', 'house', '221B Baker Street, Colombo', 6.9271, 79.8612, null, 0),
     (v_u1, 'Office', 'briefcase', 'World Trade Center, Colombo', 6.9339, 79.8428, null, 1),
     (v_u1, 'Clinic', 'stethoscope', 'Asiri Hospital, Colombo', 6.9077, 79.8636, 'Dr Rao · Wednesdays', 2);
-  insert into public.emergency_contacts (user_id, name, relationship, phone_e164) values
-    (v_u1, 'Priya', 'sister', '+94771234567');
+  insert into public.emergency_contacts (user_id, priority, name, relationship, phone_e164) values
+    (v_u1, 1, 'Priya', 'sister', '+94771234567'),
+    (v_u1, 2, 'Ravi', 'brother', '+94771234568');
 
   -- ── Activity, for the last 30 days, so admin_dashboard_metrics and
   --    admin_version_distribution return something non-trivial locally ───

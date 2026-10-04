@@ -55,6 +55,12 @@ export const emergencyContactInputSchema = z.object({
 });
 export type EmergencyContactInput = z.infer<typeof emergencyContactInputSchema>;
 
+/** PS7: up to four, highest priority first (array order is the priority). */
+export const MAX_EMERGENCY_CONTACTS = 4;
+export const emergencyContactsInputSchema = z
+  .array(emergencyContactInputSchema)
+  .max(MAX_EMERGENCY_CONTACTS, `At most ${MAX_EMERGENCY_CONTACTS} emergency contacts.`);
+
 export const alertDetailSchema = z.enum(["brief", "normal", "detailed"]);
 export type AlertDetail = z.infer<typeof alertDetailSchema>;
 

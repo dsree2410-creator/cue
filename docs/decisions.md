@@ -135,7 +135,7 @@ built.
 - `saved_places`: `label`, `icon` (enum: `house`, `briefcase`, `train-front`, `stethoscope`,
   `coffee`, `map-pin`), `address_text`, `latitude`, `longitude`, optional `note`, `sort_order`.
   Walk time is computed on-device and never stored.
-- `emergency_contacts`: one row per user — `name`, `relationship`, `phone_e164`.
+- `emergency_contacts`: one row per user — `name`, `relationship`, `phone_e164`. *(Superseded by PS7: up to four per user, with a `priority`.)*
 
 **Design gap (flagged for Phase 3):** there is no "Add a place" form or "edit emergency contact"
 screen anywhere in `Cue Prototype.dc.html`. Field choices above are inferred from the "Places" and
@@ -986,3 +986,50 @@ your cane." and do not call anyone: a failed first-time model download must not 
 The user-started SOS (hold on Guiding, or the Emergency screen) is unchanged: hold to arm, 3-2-1, hold to cancel.
 Not verified on a device: the thresholds especially need checking in a dim room, a dark room and with a
 hand over the lens.
+
+## PS7 — Up to four emergency contacts, called in priority order (2026-10-04)
+
+**Product-owner direction:** let the user add 4 emergency contacts and set their priority. SOS calls the
+highest-priority contact. After that call, a double-tap on the screen calls the next. After the call, a
+3-second hold goes back to Home if SOS was started from Home, or back to navigation if it was started
+from navigation because of low camera vision.
+
+**Data.**
+- `emergency_contacts` gains `priority smallint` (1–4). The primary key becomes `(user_id, priority)`.
+  Existing rows become priority 1. Migration `20260101000018_emergency_contacts_priority.sql`.
+- The app saves the whole list through one RPC, `set_emergency_contacts(jsonb)`. It is security invoker,
+  so the table's own-rows RLS and check constraints still apply. Array order is the priority. A
+  reorder is one transaction; done row by row it would collide on the key partway through.
+- pgTAP `012_emergency_contacts_priority.sql` covers: 4 saved in order, reorder plus removal in one
+  call, a fifth rejected with the old list untouched, phone check still enforced, priority range,
+  empty list, users isolated, and no anonymous execute. Full suite: 138 assertions, run on the native
+  Postgres 16 fixture (`scripts/local_db_test.sh`), not yet on a real Supabase project.
+- App contract: `listContacts()` / `saveContacts(list)` replace `getContact()` / `setContact()`.
+  `MAX_EMERGENCY_CONTACTS` lives in `@cue/shared`, next to `emergencyContactsInputSchema`.
+
+**Emergency contacts screen** (Settings → Emergency contacts). A list of up to four, each showing
+"Priority n". Each row has Move up, Move down, Edit and Remove. A contact's place in the list *is* its
+priority, so two contacts can never share one and there are no gaps. Each button names its contact
+for TalkBack ("Move Ravi up"). Every change saves at once. The add form hides at four. Settings shows
+"Priya · sister, then 2 more".
+
+**SOS.**
+- The countdown (or the low-vision auto-call) calls **priority 1**.
+- While calling: **double-tap** (two taps within 0.4 s) calls the next contact by priority ("Calling
+  Ravi, priority 2, now."). After the last one Cue says there are no more.
+- While calling: **hold 3 seconds** to leave. This is longer than the 2-second arm/cancel hold, so a slip
+  can't close the emergency screen. A hold that started during the countdown doesn't count. It goes to
+  **navigation** when SOS was opened from Guiding (the low-vision auto-call, or Guiding's own hold
+  gesture, which now also passes the place), otherwise to **Home**. The hardware Back button stays
+  blocked while calling, as before.
+- The phone's dialer covers Cue during a call, so when the user comes back, Cue says what they can do:
+  "Double-tap to call Ravi next, or hold for three seconds to go back home."
+- TalkBack: a double-tap is TalkBack's own "activate", so "Call Ravi" and "Go back to home" are also
+  offered as accessibility actions.
+- The held-button label while calling changes from the prototype's "Call connected" (Cue can't know
+  that) to "Hold 3 seconds to go back".
+
+**Before shipping:** apply the migration to the hosted Supabase project (`supabase db push`) *before*
+installing an app build with this change. The new app reads `priority` and calls
+`set_emergency_contacts`, and both fail against the old schema. Older app builds' single-contact
+upsert (`onConflict: user_id`) stops working once the migration is applied.

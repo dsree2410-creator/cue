@@ -22,7 +22,7 @@ export const SCREEN_TITLES: Record<string, string> = {
   // Design-gap screens (M8/M11) — no title in the source, chosen to match
   // its "Setup · Step N of 4" / plain-noun style.
   addPlace: "Add a place",
-  emergencyContact: "Emergency contact",
+  emergencyContact: "Emergency contacts",
   updateOptional: "Update available",
   updateMandatory: "Update required",
 };

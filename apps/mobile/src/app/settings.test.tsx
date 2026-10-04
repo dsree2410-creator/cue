@@ -36,7 +36,7 @@ describe("SettingsScreen", () => {
   it("navigates to the emergency contact editor", async () => {
     const utils = await renderSettings();
     await waitFor(() => expect(screen.getByText("Priya · sister")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Emergency contact"));
+    await fireEvent.press(screen.getByText("Emergency contacts"));
     expect(utils.getPathname()).toBe("/emergencyContact");
   });
 

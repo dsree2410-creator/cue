@@ -46,6 +46,9 @@ export interface ButtonProps {
   foregroundOverride?: string;
   testID?: string;
   accessibilityHint?: string;
+  /** What a screen reader says instead of the visible text, when the text alone
+   * is ambiguous (e.g. one "Move up" button per row). */
+  accessibilityLabel?: string;
 }
 
 /** Ported from components/core/Button.jsx. Web `:hover` has no mobile
@@ -66,6 +69,7 @@ export function Button({
   foregroundOverride,
   testID,
   accessibilityHint,
+  accessibilityLabel,
 }: ButtonProps) {
   const t = TONES[tone];
   const s = SIZES[size];
@@ -78,6 +82,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       accessibilityHint={accessibilityHint}
+      accessibilityLabel={accessibilityLabel}
       style={({ pressed }): StyleProp<ViewStyle> => {
         const bg = disabled
           ? colors.action.disabledBg

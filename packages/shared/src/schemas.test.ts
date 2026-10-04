@@ -5,6 +5,7 @@ import {
   adminResetPasswordInputSchema,
   adminSignInInputSchema,
   emergencyContactInputSchema,
+  emergencyContactsInputSchema,
   passwordSchema,
   releaseCreateInputSchema,
   savedPlaceInputSchema,
@@ -161,5 +162,16 @@ describe("adminResetPasswordInputSchema", () => {
   it("applies the same strength rule as signup", () => {
     expect(adminResetPasswordInputSchema.safeParse({ password: "short" }).success).toBe(false);
     expect(adminResetPasswordInputSchema.safeParse({ password: "password1" }).success).toBe(true);
+  });
+});
+
+describe("emergencyContactsInputSchema", () => {
+  const contact = { name: "Priya", relationship: "sister", phoneE164: "+919812345678" };
+  it("accepts up to four contacts, and none", () => {
+    expect(emergencyContactsInputSchema.safeParse([]).success).toBe(true);
+    expect(emergencyContactsInputSchema.safeParse([contact, contact, contact, contact]).success).toBe(true);
+  });
+  it("rejects a fifth contact", () => {
+    expect(emergencyContactsInputSchema.safeParse([contact, contact, contact, contact, contact]).success).toBe(false);
   });
 });

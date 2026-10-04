@@ -8,7 +8,9 @@
 // this repo doesn't have that problem since lucide-react-native ships the
 // SVGs as components).
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Briefcase,
   Camera,
   Check,
@@ -36,6 +38,7 @@ import {
   Mic,
   MoveHorizontal,
   Navigation,
+  Pencil,
   Phone,
   Plus,
   RefreshCw,
@@ -47,6 +50,7 @@ import {
   Square,
   Stethoscope,
   Timer,
+  Trash2,
   TrainFront,
   TriangleAlert,
   User,
@@ -58,7 +62,9 @@ import {
 } from "lucide-react-native";
 
 export const icons = {
+  "arrow-down": ArrowDown,
   "arrow-left": ArrowLeft,
+  "arrow-up": ArrowUp,
   briefcase: Briefcase,
   camera: Camera,
   check: Check,
@@ -86,6 +92,7 @@ export const icons = {
   mic: Mic,
   "move-horizontal": MoveHorizontal,
   navigation: Navigation,
+  pencil: Pencil,
   phone: Phone,
   plus: Plus,
   "refresh-cw": RefreshCw,
@@ -98,6 +105,7 @@ export const icons = {
   stethoscope: Stethoscope,
   timer: Timer,
   "train-front": TrainFront,
+  "trash-2": Trash2,
   "triangle-alert": TriangleAlert,
   user: User,
   users: Users,
