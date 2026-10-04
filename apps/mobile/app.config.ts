@@ -41,7 +41,11 @@ export default ({ config }: ConfigContext): ExpoConfig =>
   // color, not a dark theme) — locked here rather than left to the OS.
   orientation: "portrait",
   userInterfaceStyle: "light",
-  icon: "./assets/images/cue-mark.png",
+  // The launcher icon is its own image: cue-mark.png fills its whole canvas,
+  // so Android's adaptive-icon mask (it shows only the middle ~66%) cut off
+  // the C and the sound waves. These place the full mark inside that safe
+  // zone, on white, the colour the mark is drawn on.
+  icon: "./assets/images/cue-icon.png",
   assetBundlePatterns: ["**/*"],
   // New Architecture is on by default starting this SDK version — no flag
   // needed (and none exists in this version's config type).
@@ -49,8 +53,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     package: ANDROID_PACKAGE,
     versionCode: APP_VERSION_CODE,
     adaptiveIcon: {
-      foregroundImage: "./assets/images/cue-mark.png",
-      backgroundColor: "#0F1F3D",
+      foregroundImage: "./assets/images/cue-icon-foreground.png",
+      backgroundColor: "#FFFFFF",
     },
     // Manifest hygiene (Section 10): every permission Cue actually uses is
     // listed explicitly; blockedPermissions strips anything a dependency
