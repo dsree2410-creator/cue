@@ -4,11 +4,14 @@
 // A raw model label is never spoken: every label goes through this table,
 // which gives it a spoken name and says whether it is a walking hazard.
 //
-// `hazard: true` → spoken as a live "Obstacle Ahead" alert while guiding.
-// `hazard: false` → never alerted on its own, only named when the user asks
-// what is in front of them (the swipe gesture). Kitchenware, food and small
-// electronics are in view constantly indoors; alerting on them would bury
-// the alerts that matter.
+// `hazard: true` → always a walking hazard: spoken as a live "Obstacle
+// Ahead" alert wherever it is in view.
+// `hazard: false` → an everyday object: spoken only when it is in the
+// walking path and close (PATH_RULE in obstacles.ts), e.g. a bag on the
+// floor straight ahead. Anywhere else it is silent and only named when the
+// user asks what is in front of them (the swipe gesture). Kitchenware, food
+// and small electronics are in view constantly indoors; alerting on them
+// wherever they are would bury the alerts that matter.
 
 export interface CocoClassInfo {
   /** Sentence-initial spoken name, e.g. "Table" for "dining table". */

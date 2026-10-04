@@ -24,7 +24,10 @@ export interface Detection {
 export interface SeenObject {
   label: string; // raw model label, for diagnostics only — never spoken
   spoken: string;
+  /** Always a walking hazard by its kind (person, chair, car…), wherever it is in the frame. */
   hazard: boolean;
+  /** In the walking path and close: an everyday object here is a hazard too (see PATH_RULE). */
+  inPath: boolean;
   confidence: number;
   direction: Direction;
   /** Box area as a fraction of the frame (0–1); a rough "how big / how near" proxy. */
@@ -38,6 +41,22 @@ export const PERCEPTION_THRESHOLDS = {
   describe: 0.35,
   /** A live, unprompted alert needs more certainty than an answer the user asked for. */
   alert: 0.5,
+} as const;
+
+/**
+ * When an everyday object (a bottle, a bag, a box…) counts as a hazard.
+ * One phone camera cannot measure distance (P7), so "in the way" is read
+ * from where the box sits in an upright frame. Starting values, to be tuned
+ * on the device (P9).
+ */
+export const PATH_RULE = {
+  /** The box must overlap the middle third of the frame: the walking corridor. */
+  corridorFrom: 1 / 3,
+  corridorTo: 2 / 3,
+  /** Its bottom edge reaches the lowest quarter of the frame: low and close, e.g. on the floor just ahead. */
+  nearBottom: 0.75,
+  /** Or it fills this much of the frame: close enough to walk into, whatever its height. */
+  nearArea: 0.2,
 } as const;
 
 /** Horizontal thirds of the frame (§4.2). */
@@ -65,25 +84,36 @@ export function toSeenObjects(
     if (!info) continue;
     const w = Math.max(0, d.box.xmax - d.box.xmin);
     const hgt = Math.max(0, d.box.ymax - d.box.ymin);
+    const areaFraction = Math.min(1, (w * hgt) / frameArea);
+    const inCorridor =
+      d.box.xmax >= frameWidth * PATH_RULE.corridorFrom && d.box.xmin <= frameWidth * PATH_RULE.corridorTo;
+    const near = d.box.ymax >= frameHeight * PATH_RULE.nearBottom || areaFraction >= PATH_RULE.nearArea;
     out.push({
       label: d.label,
       spoken: info.spoken,
       hazard: info.hazard,
+      inPath: inCorridor && near,
       confidence: d.confidence,
       direction: directionOf(d.box, frameWidth),
-      areaFraction: Math.min(1, (w * hgt) / frameArea),
+      areaFraction,
       coversCentre: d.box.xmin <= cx && cx <= d.box.xmax && d.box.ymin <= cy && cy <= d.box.ymax,
     });
   }
   return out.sort((a, b) => b.confidence - a.confidence);
 }
 
+/** Worth a spoken alert: a hazard by kind anywhere in view, or any recognised object in the walking path. */
+export function isHazard(s: SeenObject): boolean {
+  return s.hazard || s.inPath;
+}
+
 /**
  * The one hazard worth a live alert in this frame: the biggest box (nearest,
- * roughly) among hazard classes at alert confidence. Confidence breaks ties.
+ * roughly) among hazards at alert confidence. Confidence breaks ties.
+ * Everyday objects off to the side or far away are never alerted on.
  */
 export function pickObstacle(seen: SeenObject[], minConfidence: number = PERCEPTION_THRESHOLDS.alert): SeenObject | null {
-  const candidates = seen.filter((s) => s.hazard && s.confidence >= minConfidence);
+  const candidates = seen.filter((s) => isHazard(s) && s.confidence >= minConfidence);
   if (!candidates.length) return null;
   return [...candidates].sort((a, b) => b.areaFraction - a.areaFraction || b.confidence - a.confidence)[0]!;
 }

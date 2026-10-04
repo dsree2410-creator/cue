@@ -3,6 +3,7 @@ import {
   ObstacleAnnouncer,
   describeScene,
   directionOf,
+  isHazard,
   pickObstacle,
   toObstacleAlert,
   toSeenObjects,
@@ -43,7 +44,7 @@ describe("COCO class table (P6/P8)", () => {
     expect(classInfo("couch")?.spoken).toBe("Sofa");
   });
 
-  it("alerts on walking hazards but not on things merely in view", () => {
+  it("marks which kinds are always walking hazards", () => {
     expect(classInfo("person")?.hazard).toBe(true);
     expect(classInfo("chair")?.hazard).toBe(true);
     expect(classInfo("cow")?.hazard).toBe(true);
@@ -80,17 +81,44 @@ describe("toSeenObjects", () => {
 });
 
 describe("pickObstacle", () => {
-  it("picks the biggest hazard at alert confidence, ignoring non-hazards", () => {
+  it("picks the biggest hazard at alert confidence, ignoring everyday objects out of the path", () => {
     const seen = toSeenObjects(
       [
         det("chair", 0.7, LEFT),
         det("person", 0.9, { xmin: 150, ymin: 50, xmax: 330, ymax: 600 }),
-        det("laptop", 0.99, { xmin: 0, ymin: 0, xmax: W, ymax: H }),
+        det("laptop", 0.99, { xmin: 380, ymin: 20, xmax: 470, ymax: 120 }),
       ],
       W,
       H,
     );
     expect(pickObstacle(seen)?.spoken).toBe("Person");
+  });
+
+  it("speaks an everyday object low in the walking path (e.g. on the floor just ahead)", () => {
+    const floorBottle = det("bottle", 0.8, { xmin: 200, ymin: 520, xmax: 260, ymax: 600 });
+    const [s] = toSeenObjects([floorBottle], W, H);
+    expect(s!.inPath).toBe(true);
+    expect(isHazard(s!)).toBe(true);
+    expect(pickObstacle([s!])?.spoken).toBe("Bottle");
+  });
+
+  it("speaks an everyday object that fills the frame in the path, whatever its height", () => {
+    const [s] = toSeenObjects([det("laptop", 0.9, { xmin: 60, ymin: 100, xmax: 420, ymax: 420 })], W, H);
+    expect(pickObstacle([s!])?.spoken).toBe("Laptop");
+  });
+
+  it("keeps an everyday object silent when it is far off or beside the path", () => {
+    const far = det("bottle", 0.9, MIDDLE); // in the corridor, but small and high in the frame
+    const beside = det("bottle", 0.9, { xmin: 10, ymin: 520, xmax: 100, ymax: 600 }); // low, but off to the left
+    const seen = toSeenObjects([far, beside], W, H);
+    expect(seen.every((s) => !s.inPath)).toBe(true);
+    expect(pickObstacle(seen)).toBeNull();
+  });
+
+  it("still alerts on a hazard kind outside the path", () => {
+    const [s] = toSeenObjects([det("chair", 0.7, LEFT)], W, H);
+    expect(s!.inPath).toBe(false);
+    expect(pickObstacle([s!])?.spoken).toBe("Chair");
   });
 
   it("returns nothing below alert confidence — never a 'path clear'", () => {

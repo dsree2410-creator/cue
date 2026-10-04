@@ -896,11 +896,24 @@ no obstacle is detected and nothing is spoken.
   recognises." It is not spoken. It shows whether detection is running, separately from whether
   there was anything worth an alert.
 
-**Unchanged, and the likely reason for "no voice alerts" once detection runs:** only the hazard classes
-in `cocoLabels.ts` (people, animals, vehicles, furniture, street furniture) are spoken unprompted, at
-≥ 0.5 confidence in 2 of the last 3 frames, and the same object is not repeated within 10 s. A laptop,
-bottle, cup, TV or phone is never alerted (P6/P8); the swipe gesture names them. Whether to speak
-non-hazard objects in the centre of the frame is a product decision, not changed here.
+**Which objects are spoken: product-owner direction (2026-10-04).** "When they are not a hazard there is
+no need to speak. If it's a hazard, Cue has to speak even if it's an everyday object." So hazard is now
+decided by *where* an object is, not only by *what* it is:
+
+- Hazard kinds in `cocoLabels.ts` (people, animals, vehicles, furniture, street furniture) are spoken
+  wherever they are in view, as before.
+- Any other recognised object (bottle, bag, box-like things, laptop…) is spoken **only when it is in
+  the walking path and close** (`PATH_RULE` in `src/services/perception/obstacles.ts`): its box
+  overlaps the middle third of the frame, **and** either its bottom edge reaches the lowest quarter
+  of the frame (low and near, e.g. on the floor just ahead) or it fills at least 20% of the frame
+  (close enough to walk into). Off to the side, or small and high in the frame (far away, on a
+  shelf), it stays silent and is only named by the swipe gesture.
+- Alert gating is unchanged: ≥ 0.5 confidence, 2 of the last 3 frames, no repeat of the same object
+  within 10 s.
+
+One camera cannot measure distance (P7), so "close" is read from position in an upright frame. The
+three numbers are starting values to tune on the phone (P9). Known trade-off: a cup on a table right
+in front of the user also reaches the bottom of the frame and will be spoken.
 
 **Not verified on a device.** If frames still fail, the logged message usually shows which step failed
 (photo, decode or model). The Worklets 0.12.2 / ExecuTorch pairing noted under PS2 is still untested on the A35.
