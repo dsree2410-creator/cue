@@ -11,6 +11,7 @@ import { canHoldInteract, cancelToArmed, startCountdown, tickCountdown, type Sos
 import { sosCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { duration } from "@/theme/motion.ts";
+import { SOS_FOCUS_INNER, SOS_FOCUS_OUTER, SOS_PANEL_BG, SOS_TEXT } from "@/features/sos/sosTheme.ts";
 
 const COUNTDOWN_TICK_MS = 1000;
 
@@ -22,6 +23,7 @@ export default function SosScreen() {
   const [phase, setPhase] = useState<SosPhase>({ kind: "armed" });
   const [scale] = useState(() => new Animated.Value(1));
   const [opacity] = useState(() => new Animated.Value(0.5));
+  const [focused, setFocused] = useState(false);
 
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -34,8 +36,11 @@ export default function SosScreen() {
 
   useEffect(() => {
     if (reducedMotion) {
+      // "Remove animations": no pulse at all — park the ring invisible behind the disc.
       scale.stopAnimation();
       opacity.stopAnimation();
+      scale.setValue(1);
+      opacity.setValue(0);
       return;
     }
     scale.setValue(1);
@@ -104,10 +109,13 @@ export default function SosScreen() {
 
   if (contact === null) {
     return (
-      <AppShell {...chrome}>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 }}>
-          <Icon name="phone" size={40} color="#fff" />
-          <Text style={{ fontFamily: typography.fontFamily.body, fontSize: 17, lineHeight: 17 * 1.5, color: "#fff", textAlign: "center" }}>{sosCopy.noContactExplanation}</Text>
+      <AppShell {...chrome} scroll={false}>
+        <View
+          testID="sos-panel-empty"
+          style={{ flex: 1, borderRadius: 20, backgroundColor: SOS_PANEL_BG, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 }}
+        >
+          <Icon name="phone" size={40} color={SOS_TEXT} />
+          <Text style={{ fontFamily: typography.fontFamily.body, fontSize: 17, lineHeight: 17 * 1.5, color: SOS_TEXT, textAlign: "center" }}>{sosCopy.noContactExplanation}</Text>
         </View>
       </AppShell>
     );
@@ -121,8 +129,21 @@ export default function SosScreen() {
         onPressOut={handlePressOut}
         accessibilityRole="button"
         accessibilityLabel={`${headline}. ${detail}`}
-        style={{ flex: 1, borderRadius: 20, padding: 24, justifyContent: "space-between", alignItems: "center", gap: 24 }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        // The full red panel (prototype line 419). This background was missing,
+        // which left white text and a white ring on the off-white page.
+        style={{ flex: 1, borderRadius: 20, backgroundColor: SOS_PANEL_BG, padding: 24, justifyContent: "space-between", alignItems: "center", gap: 24 }}
       >
+        {focused ? (
+          <View
+            testID="sos-focus-ring"
+            pointerEvents="none"
+            style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20, borderWidth: 4, borderColor: SOS_FOCUS_OUTER }}
+          >
+            <View style={{ flex: 1, borderRadius: 16, borderWidth: 2, borderColor: SOS_FOCUS_INNER }} />
+          </View>
+        ) : null}
         <View style={{ alignItems: "center", gap: 18 }}>
           <View style={{ width: 96, height: 96, alignItems: "center", justifyContent: "center" }}>
             <Animated.View
@@ -131,24 +152,24 @@ export default function SosScreen() {
                 width: 96,
                 height: 96,
                 borderRadius: 999,
-                backgroundColor: "#fff",
+                backgroundColor: SOS_TEXT,
                 opacity,
                 transform: [{ scale }],
               }}
             />
-            <View style={{ width: 96, height: 96, borderRadius: 999, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }}>
-              <Icon name="phone" size={44} color="#D64545" />
+            <View style={{ width: 96, height: 96, borderRadius: 999, backgroundColor: SOS_TEXT, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="phone" size={44} color={SOS_PANEL_BG} />
             </View>
           </View>
-          <Text style={{ fontFamily: typography.fontFamily.heading, fontSize: 26, lineHeight: 26 * 1.2, color: "#fff", textAlign: "center" }}>{headline}</Text>
-          <Text style={{ fontFamily: typography.fontFamily.body, fontSize: 17, color: "#FFE2E2", textAlign: "center" }}>{detail}</Text>
+          <Text style={{ fontFamily: typography.fontFamily.heading, fontSize: 26, lineHeight: 26 * 1.2, color: SOS_TEXT, textAlign: "center" }}>{headline}</Text>
+          <Text style={{ fontFamily: typography.fontFamily.body, fontSize: 17, color: SOS_TEXT, textAlign: "center" }}>{detail}</Text>
         </View>
 
         <View style={{ width: "100%", gap: 12 }}>
-          <View style={{ minHeight: 92, borderRadius: 16, borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center", padding: 12 }}>
-            <Text style={{ fontFamily: typography.fontFamily.body, fontSize: 19, fontWeight: typography.fontWeight.bold, color: "#fff" }}>{holdLabel}</Text>
+          <View style={{ minHeight: 92, borderRadius: 16, borderWidth: 3, borderColor: SOS_TEXT, alignItems: "center", justifyContent: "center", padding: 12 }}>
+            <Text style={{ fontFamily: typography.fontFamily.body, fontSize: 19, fontWeight: typography.fontWeight.bold, color: SOS_TEXT }}>{holdLabel}</Text>
           </View>
-          <Text style={{ fontFamily: typography.fontFamily.body, fontSize: 15, color: "#FFE2E2", textAlign: "center" }}>{sosCopy.cancelHint}</Text>
+          <Text style={{ fontFamily: typography.fontFamily.body, fontSize: 15, color: SOS_TEXT, textAlign: "center" }}>{sosCopy.cancelHint}</Text>
         </View>
       </Pressable>
     </AppShell>

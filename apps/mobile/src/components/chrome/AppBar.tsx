@@ -5,6 +5,7 @@ import { typography } from "@/theme/typography.ts";
 import { space } from "@/theme/spacing.ts";
 
 const LOGO = require("../../../assets/images/cue-mark.png");
+const LOGO_SIZE = 40;
 
 export interface AppBarProps {
   title: string;
@@ -36,7 +37,20 @@ export function AppBar({ title, showBack, showProfile, onBackPress, onProfilePre
         {showBack ? (
           <IconButton icon="arrow-left" accessibilityLabel="Back" tone="inverse" size="sm" onPress={onBackPress} />
         ) : (
-          <Image source={LOGO} accessibilityIgnoresInvertColors style={{ height: 32, width: 32, resizeMode: "contain" }} />
+          // Decorative: hidden from TalkBack so it is not announced before every
+          // screen. 40px (the design's 32px sat visibly smaller than the 44px
+          // profile button beside it); the 44px profile button already sets the
+          // bar height on every screen that shows the logo, so this does not
+          // change the bar's height.
+          <Image
+            testID="app-bar-logo"
+            source={LOGO}
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            accessibilityIgnoresInvertColors
+            style={{ height: LOGO_SIZE, width: LOGO_SIZE, resizeMode: "contain" }}
+          />
         )}
       </View>
       <Text

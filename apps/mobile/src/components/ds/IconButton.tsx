@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Pressable, type StyleProp, type ViewStyle } from "react-native";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "@/theme/icons.ts";
@@ -45,6 +46,7 @@ export function IconButton({
 }: IconButtonProps) {
   const d = SIZES[size];
   const t = TONES[tone];
+  const [focused, setFocused] = useState(false);
 
   return (
     <Pressable
@@ -54,6 +56,8 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       style={({ pressed }): StyleProp<ViewStyle> => [
         {
           width: d,
@@ -62,6 +66,9 @@ export function IconButton({
           justifyContent: "center",
           backgroundColor: disabled ? colors.action.disabledBg : pressed ? t.pressedBg : t.bg,
           borderRadius: shape === "circle" ? 999 : 12,
+          // Amber focus ring for keyboard / switch-access focus (design token
+          // border.focus); amber is 9.4:1 against the navy app bar it sits on.
+          ...(focused ? { borderWidth: 3, borderColor: colors.border.focus } : null),
         },
         style,
       ]}

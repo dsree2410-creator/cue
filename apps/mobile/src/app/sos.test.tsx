@@ -1,9 +1,10 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { Linking } from "react-native";
+import { Appearance, Linking, StyleSheet } from "react-native";
 import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import SosScreen from "./sos.tsx";
 import { services } from "@/services/container.ts";
 import { sosCopy } from "@/copy/index.ts";
+import { SOS_FOCUS_INNER, SOS_FOCUS_OUTER, SOS_PANEL_BG, SOS_TEXT, contrastRatio } from "@/features/sos/sosTheme.ts";
 
 function renderSos() {
   return renderRoute({ sos: SosScreen }, { initialUrl: "/sos" });
@@ -94,5 +95,52 @@ describe("SosScreen", () => {
     await renderSos();
     await waitFor(() => expect(screen.getByText(sosCopy.noContactExplanation)).toBeTruthy());
     jest.spyOn(services.emergencyContact, "getContact").mockResolvedValue(original);
+  });
+
+  // Regression guard for the "Emergency screen renders white" bug: the panel had
+  // white text and a white ring but no background colour of its own, so it drew
+  // white on the off-white page (1.06:1). These tests fail if that returns.
+  describe("red panel", () => {
+    it("paints the full panel red — a missing background fails here", async () => {
+      await renderSos();
+      await waitFor(() => expect(screen.getByText("Hold to call Priya")).toBeTruthy());
+      const style = StyleSheet.flatten(screen.getByTestId("sos-target").props.style);
+      expect(style.backgroundColor).toBe(SOS_PANEL_BG);
+      expect(style.flex).toBe(1);
+    });
+
+    it("keeps every colour used for text at 4.5:1 or better against the panel", () => {
+      expect(contrastRatio(SOS_TEXT, SOS_PANEL_BG)).toBeGreaterThanOrEqual(4.5);
+      // The phone icon sits on the white disc, in the panel colour.
+      expect(contrastRatio(SOS_PANEL_BG, SOS_TEXT)).toBeGreaterThanOrEqual(4.5);
+      // The focus ring's amber sits against its navy inner line.
+      expect(contrastRatio(SOS_FOCUS_OUTER, SOS_FOCUS_INNER)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("uses the panel colour for the no-contact state too", async () => {
+      jest.spyOn(services.emergencyContact, "getContact").mockResolvedValueOnce(null);
+      await renderSos();
+      await waitFor(() => expect(screen.getByText(sosCopy.noContactExplanation)).toBeTruthy());
+      const style = StyleSheet.flatten(screen.getByTestId("sos-panel-empty").props.style);
+      expect(style.backgroundColor).toBe(SOS_PANEL_BG);
+    });
+
+    it("does not depend on the system colour scheme", async () => {
+      jest.spyOn(Appearance, "getColorScheme").mockReturnValue("dark");
+      await renderSos();
+      await waitFor(() => expect(screen.getByText("Hold to call Priya")).toBeTruthy());
+      expect(StyleSheet.flatten(screen.getByTestId("sos-target").props.style).backgroundColor).toBe(SOS_PANEL_BG);
+    });
+
+    it("shows the amber focus ring only while the panel has focus", async () => {
+      await renderSos();
+      await waitFor(() => expect(screen.getByText("Hold to call Priya")).toBeTruthy());
+      expect(screen.queryByTestId("sos-focus-ring")).toBeNull();
+      await fireEvent(screen.getByTestId("sos-target"), "focus");
+      const ring = screen.getByTestId("sos-focus-ring");
+      expect(StyleSheet.flatten(ring.props.style).borderColor).toBe(SOS_FOCUS_OUTER);
+      await fireEvent(screen.getByTestId("sos-target"), "blur");
+      expect(screen.queryByTestId("sos-focus-ring")).toBeNull();
+    });
   });
 });

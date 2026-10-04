@@ -29,4 +29,21 @@ describe("AppBar", () => {
     const { getByText } = await render(<AppBar title="Setup · Step 1 of 4" showBack showProfile={false} />);
     expect(getByText("Setup · Step 1 of 4")).toBeTruthy();
   });
+
+  it("keeps the logo out of the accessibility tree (decorative)", async () => {
+    const { getByTestId, getByLabelText } = await render(<AppBar title="Home" showBack={false} showProfile />);
+    const logo = getByTestId("app-bar-logo", { includeHiddenElements: true });
+    expect(logo.props.accessible).toBe(false);
+    expect(logo.props.accessibilityElementsHidden).toBe(true);
+    expect(logo.props.importantForAccessibility).toBe("no-hide-descendants");
+    // …while the profile control beside it stays reachable.
+    expect(getByLabelText("Profile")).toBeTruthy();
+  });
+
+  it("shows exactly one logo, and none when there is a back button", async () => {
+    const { queryAllByTestId, rerender } = await render(<AppBar title="Home" showBack={false} showProfile />);
+    expect(queryAllByTestId("app-bar-logo", { includeHiddenElements: true })).toHaveLength(1);
+    await rerender(<AppBar title="Sign in" showBack showProfile={false} />);
+    expect(queryAllByTestId("app-bar-logo", { includeHiddenElements: true })).toHaveLength(0);
+  });
 });

@@ -1,4 +1,4 @@
-# Cue — Decisions (Phase 1: D1–D15, Phase 2: M1–M19, Phase 3: W1–W20, product scope: PS1–PS2)
+# Cue — Decisions (Phase 1: D1–D15, Phase 2: M1–M19, Phase 3: W1–W20, product scope: PS1–PS3)
 
 This document records every open decision from the Phase 1 and Phase 2 prompts, the confirmed
 answer, and any discrepancy found between the design bundle and the master prompt's assumed
@@ -830,3 +830,42 @@ Apache-2.0. It is about 7× slower (~1.1 s per frame), which is accepted.
 Android Metro export pass in the sandbox, but the native build and on-device behaviour are
 unverified until the EAS build is installed. Screen-off guiding (M2) is unchanged: guiding stops
 when the app backgrounds. The battery cost of running RF-DETR at ~1 frame/s during guiding is unmeasured.
+
+## PS3 — Targeted fixes: SOS panel, app-bar logo (2026-10-04)
+
+Four-item change request; items 1 and 4 are done, items 2 and 3 are waiting on the product owner's answers.
+
+**Emergency (SOS) screen rendered white — root cause.** Not a crash and not a theme token. The screen
+rendered fine (every element existed in the tree and in the tests), but the pressable panel had **no
+`backgroundColor` at all**, and the shell's content area behind it is `surface.page` (`#F6F8FB`). All of
+its text, the ring and the hold-box border were white, so they drew white on off-white (1.06:1). The
+design's panel is a literal `background:#D64545` (prototype line 419); the port copied the white text and
+dropped the red. No colour token was wrong, so nothing else is affected by it. The no-contact state had
+the same flaw (white icon and text straight onto the page). The existing tests passed because none of them
+looked at styles. Fixed in `src/app/sos.tsx`; `sos.test.tsx` now fails if the panel loses its background
+(checked by deleting the line and watching it fail), if text contrast drops below 4.5:1, if the no-contact
+state loses the panel, or if a dark system theme changes it. The app is locked to a light theme and every
+SOS colour is a fixed hex, so there is no theme-dependent token.
+
+**Deviation from the design, for approval.** The design's `#D64545` with white text measures 4.38:1, below
+the 4.5:1 AA minimum, and the old `#FFE2E2` secondary text measured 3.59:1. The panel is now `#D24141`
+(white text 4.59:1) and every line of text is white. To revert, change `SOS_PANEL_BG` in
+`src/features/sos/sosTheme.ts`. The ring-pulse stops under "remove animations" (parked invisible, no longer
+left at half opacity). The amber focus ring is drawn as amber over a navy inner line, because amber alone
+is only 2.5:1 on the red panel and 1.6:1 on the page.
+
+**Logo.** The app bar already shows `cue-mark.png` on every screen without a back button (Home included),
+so no second logo was added. It is now hidden from the accessibility tree (it had no announced label, but
+this makes it explicit and tested) and 40px instead of the design's 32px, which sat visibly smaller than the
+44px profile button beside it. That 44px button already sets the bar height, so the bar does not grow.
+`IconButton` (back, profile) also gained the amber focus ring, which only shows for keyboard or switch focus.
+
+**Found while checking, not yet changed.** The static *Earphones* row (Home, and the pairing screen) renders
+with its icon stacked above the text and none of the row's padding, background or border. `ListRow` gives
+its container a `style` *function*, which only a `Pressable` understands; for a row with no `onPress` the
+container is a plain `View`, which ignores it. Both Earphones rows also say "Connected" unconditionally,
+as do four copy-catalogue lines. Waiting on the product owner's answer to item 2 before touching them.
+
+**Not done, awaiting confirmation:** item 2 (Earphones) and item 3 (direct emergency call; adds the
+`CALL_PHONE` permission, so it needs a new EAS build). The "location has been sent as a message" copy is
+**not** present: it was removed under M7 (`copy/sos.ts`, `docs/decisions.md`).
