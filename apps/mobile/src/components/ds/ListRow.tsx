@@ -30,27 +30,26 @@ export interface ListRowProps {
  * (handoff §6). */
 export function ListRow({ icon, title, detail, trailing, chevron = true, tone = "default", onPress, testID, accessibilityHint }: ListRowProps) {
   const disc = DISC[tone];
-  const Wrapper = onPress ? Pressable : View;
 
-  return (
-    <Wrapper
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={onPress ? `${title}. ${detail ?? ""}` : undefined}
-      accessibilityHint={accessibilityHint}
-      style={({ pressed }: { pressed?: boolean } = {}) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: space[5],
-        minHeight: layout.tapMin,
-        paddingVertical: space[4],
-        paddingHorizontal: space[5],
-        backgroundColor: pressed && onPress ? colors.neutral[50] : colors.surface.card,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border.subtle,
-      })}
-    >
+  // Only a Pressable understands a style *function*; a plain View silently
+  // ignores one. A row with no onPress (the static Earphones row) renders as a
+  // View, so it must get the same style as a plain object — passing it the
+  // function left it with no row layout, padding, background or border (icon
+  // stacked above the text). The Pressable branch below is unchanged.
+  const rowStyle = (pressed: boolean) => ({
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: space[5],
+    minHeight: layout.tapMin,
+    paddingVertical: space[4],
+    paddingHorizontal: space[5],
+    backgroundColor: pressed && onPress ? colors.neutral[50] : colors.surface.card,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.subtle,
+  });
+
+  const content = (
+    <>
       {icon ? (
         <View style={{ width: 42, height: 42, borderRadius: 999, backgroundColor: disc.bg, alignItems: "center", justifyContent: "center" }}>
           <Icon name={icon} size={22} color={disc.fg} />
@@ -66,6 +65,29 @@ export function ListRow({ icon, title, detail, trailing, chevron = true, tone = 
       </View>
       {trailing}
       {chevron ? <Icon name="chevron-right" size={22} color={colors.neutral[300]} /> : null}
-    </Wrapper>
+    </>
+  );
+
+  if (!onPress) {
+    // Static row: stays a non-interactive View — no button role, no press
+    // handler, nothing for TalkBack to announce as activatable.
+    return (
+      <View testID={testID} accessibilityHint={accessibilityHint} style={rowStyle(false)}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${detail ?? ""}`}
+      accessibilityHint={accessibilityHint}
+      style={({ pressed }) => rowStyle(pressed)}
+    >
+      {content}
+    </Pressable>
   );
 }
