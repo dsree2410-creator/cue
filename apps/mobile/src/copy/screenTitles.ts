@@ -23,6 +23,7 @@ export const SCREEN_TITLES: Record<string, string> = {
   // its "Setup · Step N of 4" / plain-noun style.
   addPlace: "Add a place",
   emergencyContact: "Emergency contacts",
+  readText: "Text recognition",
   updateOptional: "Update available",
   updateMandatory: "Update required",
 };

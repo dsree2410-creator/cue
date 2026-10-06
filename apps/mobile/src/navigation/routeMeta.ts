@@ -31,7 +31,8 @@ export type RouteKey =
   | "addPlace"
   | "emergencyContact"
   | "updateOptional"
-  | "updateMandatory";
+  | "updateMandatory"
+  | "readText";
 
 // `AUTH_SCREENS` from the prototype, verbatim.
 const AUTH_ROUTES: readonly RouteKey[] = ["signin", "signup", "forgot", "sent", "reset", "done"];
@@ -77,6 +78,7 @@ export const TAB_FOR_ROUTE: Partial<Record<RouteKey, TabId>> = {
   emergencyContact: "settings",
   updateOptional: "home",
   updateMandatory: "home",
+  readText: "home",
 };
 
 export interface TabItemDef {

@@ -1,0 +1,28 @@
+// Text recognition (PS9) — new screen, not in the design bundle; proposed
+// copy pending the product owner's approval. Cue reads English and Hindi
+// only: ML Kit has no Telugu model, and Cue must never imply it read text
+// it could not.
+
+export const readCopy = {
+  homeButton: "Text recognition",
+  opening: "Text recognition.",
+  title: "Text recognition",
+  intro: "Hold the phone about 30 centimetres from a sign, a label or a page. Tap Read text, or tap the camera.",
+  spokenIntro: "Text recognition. Hold the phone about 30 centimetres from the text, then tap Read text at the bottom of the screen.",
+  languages: "Reads English and Hindi. Telugu is not supported yet.",
+  readButton: "Read text",
+  readAgain: "Read again",
+  repeat: "Repeat",
+  reading: "Reading.",
+  readingStatus: "Reading the text…",
+  readPrefix: "It says:",
+  spokenResult: (text: string) => `It says: ${text}`,
+  nothingFound: "I can't find any text. Move a little closer, hold still, and try again.",
+  tooDark: "It's too dark to read. Find more light and try again.",
+  failed: "Couldn't read the text. Try again.",
+  unavailable: "Text recognition needs the Cue app build. It isn't available in this preview.",
+  noCamera: "Cue needs the camera to read text. Allow camera access in your phone's settings.",
+  cameraFailed: "The camera could not start.",
+  logTitle: "Text Read",
+  logNothing: "No Text Found",
+} as const;

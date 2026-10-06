@@ -24,6 +24,7 @@ const ALL_ROUTES: RouteKey[] = [
   "emergencyContact",
   "updateOptional",
   "updateMandatory",
+  "readText",
 ];
 
 describe("routeMeta", () => {
@@ -78,6 +79,7 @@ describe("routeMeta", () => {
       "emergencyContact",
       "updateOptional",
       "updateMandatory",
+      "readText",
     ];
     const validTabIds = new Set(TAB_ITEMS.map((t) => t.id));
     for (const route of coreAndGapRoutes) {

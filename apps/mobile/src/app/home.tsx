@@ -11,7 +11,7 @@ import { useExitOnDoubleBack } from "@/navigation/useExitOnDoubleBack.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import { readSetupComplete } from "@/navigation/setupGate.ts";
-import { mainCopy } from "@/copy/index.ts";
+import { mainCopy, readCopy } from "@/copy/index.ts";
 import type { GlassesConnectionState } from "@/services/contracts/simulated.ts";
 import type { AlertDetail } from "@cue/shared";
 import { typography } from "@/theme/typography.ts";
@@ -76,6 +76,12 @@ export default function HomeScreen() {
     router.push("/sos");
   }
 
+  // PS9: English and Hindi text recognition with ML Kit.
+  function goReadText() {
+    speech.speak(readCopy.opening);
+    router.push("/readText");
+  }
+
   function goSettings() {
     speech.speak(mainCopy.settingsAlertDetailIs(VERBOSITY_LABEL[verbosity]));
     router.push("/settings");
@@ -105,6 +111,10 @@ export default function HomeScreen() {
 
       <Button tone="danger" size="md" fullWidth icon="phone" onPress={goSos}>
         Emergency call
+      </Button>
+
+      <Button tone="accent" size="md" fullWidth icon="scan-text" onPress={goReadText}>
+        {readCopy.homeButton}
       </Button>
 
       <Text

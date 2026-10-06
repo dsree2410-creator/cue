@@ -1051,3 +1051,44 @@ high-priority contact to the next one.
 - Lifting the finger after a completed 2- or 3-second hold also produces a "press" event, which is not
   counted as a tap. Otherwise a hold followed quickly by a tap could switch contact by accident.
 - With one contact, a double-tap says "You have one emergency contact."
+
+## PS9 — Text recognition with Google ML Kit: English and Hindi (2026-10-06)
+
+**Product-owner direction:** add text recognition using Google ML Kit, opened from a yellow "Text
+recognition" button on Home under "Emergency call" (reference image supplied). It should read English,
+Telugu and Hindi.
+
+**Telugu is not possible with ML Kit.** Text Recognition v2 has models for Latin, Chinese, Devanagari,
+Japanese and Korean only. English (Latin) and Hindi (Devanagari) work; Telugu does not
+(perception-research §4.4). The product owner chose **ML Kit now for English and Hindi, Telugu later**,
+with a second engine once one has been tested on the phone. Until then the screen says "Reads English
+and Hindi. Telugu is not supported yet." On Telugu text Cue says it found no text; it never guesses.
+
+**What was built.**
+- **Home:** a yellow (accent) "Text recognition" button under Emergency call opens `/readText`.
+- **Text recognition screen** (`src/app/readText.tsx`):
+  - A camera preview and a "Read text" button. Tapping the preview also reads.
+  - One silent photo at the camera's full resolution, read by ML Kit on the phone, then deleted.
+  - The text is spoken ("It says: …"), shown in large type, and saved to the Log. It also offers
+    "Repeat" and "Read again".
+- **Both recognizers run on every photo** (`src/features/reading/recognizeText.ts`). ML Kit reads one
+  script per pass, and the Devanagari model also reads Latin letters. If any Hindi is found, its
+  result is used (Hindi plus the English beside it); otherwise the Latin model's, which reads English
+  better.
+- **Reading order:** top to bottom, left to right within a row. Stray marks are dropped. Lines are
+  joined with pauses. (`src/services/perception/textReading.ts`, unit-tested.)
+- **Voice:** Hindi text is spoken with a Hindi voice (`hi-IN`). `SpeechController.speak` gained a
+  per-sentence `language`. With TalkBack on, TalkBack's own voice reads it.
+- **Nothing found:** "I can't find any text. Move a little closer, hold still, and try again." If the
+  photo is too dark (the same check as PS6): "It's too dark to read. Find more light and try again."
+- **Where ML Kit isn't built in** (Expo Go, Jest), the screen says text recognition isn't available.
+  It never shows made-up text. The setup Aim screen still uses the simulated reader.
+
+**Dependency:** `@react-native-ml-kit/text-recognition` 2.0.0 (MIT; a community wrapper around Google's
+ML Kit SDK, which is Google's own terms, free for on-device use). It bundles all five ML Kit script
+models in the APK (roughly 4 MB each); Chinese, Japanese and Korean could be excluded later to save
+space. It is an old-style native module, which React Native's New Architecture loads through its
+compatibility layer — **not yet run on a device.** It needs a new EAS development build.
+
+**Not verified on a device:** recognition quality on real signs, labels and pages; how the Hindi
+voice sounds on the A35; and APK size.

@@ -16,6 +16,9 @@ export interface SpeakOptions {
    * went stale (maxAgeMs). Callers that must move on regardless need their
    * own fallback timer. */
   onDone?: () => void;
+  /** A TTS voice language for this sentence only, e.g. "hi-IN" for text
+   * read aloud in Hindi (PS9). Default: the app's preferred English voice. */
+  language?: string;
 }
 
 interface QueueItem {
@@ -24,6 +27,7 @@ interface QueueItem {
   createdAt: number;
   maxAgeMs?: number;
   onDone?: () => void;
+  language?: string;
 }
 
 export interface SpeechEngine {
@@ -100,7 +104,7 @@ export class SpeechController {
    * confirmations, status lines. */
   speak(text: string, options: SpeakOptions = {}): void {
     const priority = options.priority ?? "routine";
-    const item: QueueItem = { text, priority, createdAt: Date.now(), maxAgeMs: options.maxAgeMs, onDone: options.onDone };
+    const item: QueueItem = { text, priority, createdAt: Date.now(), maxAgeMs: options.maxAgeMs, onDone: options.onDone, language: options.language };
 
     if (priority === "emergency") {
       this.queue = [];
@@ -193,7 +197,7 @@ export class SpeechController {
     }
 
     this.engine.speak(item.text, {
-      language: this.preferredLanguage,
+      language: item.language ?? this.preferredLanguage,
       onDone: finish,
       onStopped: finish,
       onError: finish,
