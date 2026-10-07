@@ -7,6 +7,7 @@ import type { DetectedAlert } from "@/speech/formatAlert.ts";
 import { decodeJpegToRgba } from "@/services/perception/decodeImage.ts";
 import { GEOMETRY } from "@/services/perception/geometry.ts";
 import { assessVisibility, type VisibilityReading } from "@/services/perception/visibility.ts";
+import { useOptionalTextReading } from "@/features/reading/TextReadingProvider.tsx";
 import {
   ObstacleAnnouncer,
   PERCEPTION_THRESHOLDS,
@@ -129,6 +130,10 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
   const [announcer] = useState(() => new ObstacleAnnouncer());
 
   // Latest callbacks without restarting the capture loop on every render.
+  // Shared with "Read text" (PS10), which borrows this camera during Guiding:
+  // only one photo is taken at a time.
+  const busy = useRef(false);
+  const reader = useOptionalTextReading();
   const callbacks = useRef({ onObstacle, onFrame, onStatus, onVisibility });
   useEffect(() => {
     callbacks.current = { onObstacle, onFrame, onStatus, onVisibility };
@@ -148,7 +153,6 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
   useEffect(() => {
     if (!active || !cameraReady || !detect) return;
     let stopped = false;
-    let busy = false;
     let consecutiveErrors = 0;
     // The camera's 35 mm-equivalent focal length, read once from a photo's
     // EXIF; distances use a typical phone value until then.
@@ -157,8 +161,8 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
 
     const tick = async () => {
       const camera = cameraRef.current;
-      if (stopped || busy || !camera) return;
-      busy = true;
+      if (stopped || busy.current || !camera) return;
+      busy.current = true;
       let uri: string | undefined;
       try {
         const photo = await withTimeout(
@@ -201,7 +205,7 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
         if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) setCameraError(message);
       } finally {
         if (uri) deletePhoto(uri);
-        busy = false;
+        busy.current = false;
       }
     };
 
@@ -212,6 +216,26 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
       clearInterval(timer);
     };
   }, [active, cameraReady, detect, announcer]);
+
+  // During Guiding this is the open camera, so "Read text" (voice or button)
+  // uses it. Photos here are 640×480: fine for signs, too small for fine print.
+  useEffect(() => {
+    if (!cameraReady || !reader) return;
+    return reader.lendCamera({
+      takePhoto: async () => {
+        const started = Date.now();
+        while (busy.current && Date.now() - started < 4000) await new Promise((r) => setTimeout(r, 100));
+        busy.current = true;
+        try {
+          const photo = await cameraRef.current?.takePictureAsync({ shutterSound: false, quality: 0.9 });
+          return photo?.uri ?? null;
+        } finally {
+          busy.current = false;
+        }
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraReady]);
 
   return (
     <View style={[styles.frame, style]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>

@@ -100,6 +100,12 @@ export class SpeechController {
     return this.lastSpoken;
   }
 
+  /** What Cue is saying right now, or null when silent. Voice commands use
+   * it to tell Cue's own voice from the user's (PS10). */
+  currentlySaying(): string | null {
+    return this.speaking ? this.lastSpoken : null;
+  }
+
   /** Plain routine/danger/emergency speech — validation errors, navigation
    * confirmations, status lines. */
   speak(text: string, options: SpeakOptions = {}): void {

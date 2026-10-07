@@ -1,14 +1,25 @@
-// Text recognition (PS9): what ML Kit found in one photo → what Cue says.
+// Text recognition (PS9, accuracy rework PS10): what ML Kit found in one
+// photo → what Cue says, in the language it was written in.
 //
 // Pure: no React, no native modules, unit-tested off-device. The native
 // call lives in src/features/reading/recognizeText.ts.
 //
 // Languages: English (ML Kit's Latin recognizer) and Hindi (its Devanagari
-// recognizer). Telugu is NOT supported — ML Kit Text Recognition v2 has no
-// Telugu model (docs/decisions.md PS9); Telugu text comes back as nothing or
-// as garbage, so Cue must never pretend to have read it.
+// recognizer). Telugu is NOT supported — ML Kit has no Telugu model
+// (docs/decisions.md PS9). Cue must never pretend to have read it.
+//
+// The rules that keep each piece of text in its own language (PS10):
+//  - Each recognizer is only trusted for its own script. The Latin model
+//    turns Hindi into Latin-letter nonsense; the Devanagari model reads
+//    English less well. So Hindi comes only from the Devanagari pass and
+//    English only from the Latin pass, and a Latin block lying over Hindi
+//    text is dropped as a misreading of it.
+//  - Lines ML Kit itself scores as unsure are dropped, which is what a
+//    misread unsupported script (e.g. Telugu) usually produces.
+//  - Each line is spoken with the voice of its own language, never
+//    translated or transliterated.
 
-/** The parts of an ML Kit result this module needs (matches @react-native-ml-kit/text-recognition). */
+/** The parts of an ML Kit result this module needs (matches @react-native-ml-kit/text-recognition, patched for confidence). */
 export interface OcrFrame {
   top: number;
   left: number;
@@ -18,6 +29,8 @@ export interface OcrFrame {
 export interface OcrLine {
   text: string;
   frame?: OcrFrame;
+  /** ML Kit's own 0–1 confidence for the line; absent if the device's ML Kit doesn't report it. */
+  confidence?: number;
 }
 export interface OcrBlock {
   text: string;
@@ -31,14 +44,25 @@ export interface OcrResult {
 
 export type ReadLanguage = "english" | "hindi";
 
-export interface Reading {
-  /** Lines in reading order: top to bottom, left to right. Empty when nothing was found. */
-  lines: string[];
-  /** Hindi when any Devanagari was found (the speech voice must be Hindi to say it). */
+export interface ReadLine {
+  text: string;
   language: ReadLanguage;
 }
 
+export interface Reading {
+  /** Lines in reading order (top to bottom, left to right), each tagged with its language. Empty when nothing was found. */
+  lines: ReadLine[];
+}
+
+/** Below this, ML Kit is guessing: drop the line rather than speak a guess. Starting value, tune on the phone (P9). */
+export const MIN_LINE_CONFIDENCE = 0.5;
+/** A Latin block overlapping Hindi text by this much of its own area is a misreading of that Hindi. */
+const OVERLAP_IS_SAME_TEXT = 0.3;
+/** Blocks whose tops are within this fraction of the taller one's height count as the same row. */
+const SAME_ROW = 0.5;
+
 const DEVANAGARI = /[ऀ-ॿ]/;
+const LATIN_LETTER = /[A-Za-z]/;
 /** A "line" with no letter or digit in any script is noise (a stray dash, a dot). */
 const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
@@ -46,13 +70,36 @@ export function hasDevanagari(text: string): boolean {
   return DEVANAGARI.test(text);
 }
 
-/**
- * Blocks whose tops are within this fraction of the taller one's height
- * count as the same row (read left to right); otherwise higher first.
- */
-const SAME_ROW = 0.5;
+function tidy(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
 
-function compareBlocks(a: OcrBlock, b: OcrBlock): number {
+function area(f: OcrFrame): number {
+  return Math.max(0, f.width) * Math.max(0, f.height);
+}
+
+/** How much of `a` lies inside `b`, as a fraction of `a`'s area. */
+function overlapFraction(a: OcrFrame, b: OcrFrame): number {
+  const w = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
+  const h = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
+  if (w <= 0 || h <= 0) return 0;
+  return (w * h) / Math.max(1, area(a));
+}
+
+function confident(line: OcrLine): boolean {
+  return line.confidence === undefined || line.confidence >= MIN_LINE_CONFIDENCE;
+}
+
+function blockLines(block: OcrBlock): OcrLine[] {
+  return block.lines.length ? block.lines : [{ text: block.text, frame: block.frame }];
+}
+
+interface Placed {
+  frame?: OcrFrame;
+  lines: ReadLine[];
+}
+
+function compare(a: Placed, b: Placed): number {
   const fa = a.frame;
   const fb = b.frame;
   if (!fa || !fb) return 0;
@@ -61,50 +108,83 @@ function compareBlocks(a: OcrBlock, b: OcrBlock): number {
   return fa.left - fb.left;
 }
 
-/** Lines in reading order, trimmed, without noise. */
-export function readingOrder(result: OcrResult): string[] {
-  const blocks = [...result.blocks].sort(compareBlocks);
-  const lines: string[] = [];
-  for (const block of blocks) {
-    const blockLines = block.lines.length ? block.lines.map((l) => l.text) : [block.text];
-    for (const raw of blockLines) {
-      const line = raw.replace(/\s+/g, " ").trim();
-      if (line && HAS_LETTER_OR_DIGIT.test(line)) lines.push(line);
-    }
-  }
-  return lines;
+/** Lines in reading order, trimmed, without noise or unsure lines, all tagged with one language. */
+export function readingOrder(result: OcrResult, language: ReadLanguage = "english"): ReadLine[] {
+  return toPlaced(result.blocks, language)
+    .sort(compare)
+    .flatMap((p) => p.lines);
 }
 
-function letterCount(lines: string[]): number {
-  return lines.join("").replace(/[^\p{L}\p{N}]/gu, "").length;
+function toPlaced(blocks: OcrBlock[], language: ReadLanguage): Placed[] {
+  return blocks.map((block) => ({
+    frame: block.frame,
+    lines: blockLines(block)
+      .filter(confident)
+      .map((l) => tidy(l.text))
+      .filter((t) => t && HAS_LETTER_OR_DIGIT.test(t))
+      .map((text) => ({ text, language })),
+  }));
 }
 
 /**
- * ML Kit runs one script per pass, so Cue runs both the Latin (English) and
- * Devanagari (Hindi) recognizers on the same photo. The Devanagari model
- * also reads Latin letters, so: if it found any Hindi, its result is used
- * (it holds the Hindi and any English beside it); otherwise the Latin
- * model's, which is the better English reader.
+ * ML Kit reads one script per pass, so Cue runs both the Latin (English) and
+ * Devanagari (Hindi) recognizers on the same photo and merges them block by
+ * block (PS10):
+ *  - Hindi blocks come from the Devanagari pass (any block with Devanagari
+ *    in it).
+ *  - English blocks come from the Latin pass, except where they lie over a
+ *    Hindi block — there the Latin model was misreading the Hindi.
+ *  - The Devanagari pass's Latin-only blocks are ignored when the Latin pass
+ *    ran: the Latin model reads English better. If the Latin pass failed,
+ *    they are used rather than reading nothing.
  */
 export function chooseReading(latin: OcrResult | null, devanagari: OcrResult | null): Reading {
-  const hindiLines = devanagari ? readingOrder(devanagari) : [];
-  if (hindiLines.some(hasDevanagari)) return { lines: hindiLines, language: "hindi" };
-  const englishLines = latin ? readingOrder(latin) : [];
-  // Fall back to the Devanagari model's Latin reading if the Latin pass failed.
-  if (!englishLines.length && letterCount(hindiLines) > 0) return { lines: hindiLines, language: "english" };
-  return { lines: englishLines, language: "english" };
+  const hindiBlocks = (devanagari?.blocks ?? []).filter((b) => hasDevanagari(b.text));
+  const hindi = toPlaced(hindiBlocks, "hindi");
+  const hindiFrames = hindiBlocks.map((b) => b.frame).filter((f): f is OcrFrame => Boolean(f));
+
+  const englishSource = latin ? latin.blocks : (devanagari?.blocks ?? []).filter((b) => !hasDevanagari(b.text));
+  const englishBlocks = englishSource.filter((b) => {
+    if (!LATIN_LETTER.test(b.text) && !/\d/.test(b.text)) return false;
+    const f = b.frame;
+    return !f || !hindiFrames.some((h) => overlapFraction(f, h) >= OVERLAP_IS_SAME_TEXT);
+  });
+  const english = toPlaced(englishBlocks, "english");
+
+  const lines = [...hindi, ...english]
+    .filter((p) => p.lines.length)
+    .sort(compare)
+    .flatMap((p) => p.lines);
+  return { lines };
 }
 
-/** The TTS voice for a reading: Hindi text needs a Hindi voice; English uses the app's default. */
-export function speechLanguageFor(reading: Reading): string | undefined {
-  return reading.language === "hindi" ? "hi-IN" : undefined;
+/** The TTS voice for a language: Hindi needs a Hindi voice; English uses the app's preferred English voice. */
+export function voiceFor(language: ReadLanguage): string | undefined {
+  return language === "hindi" ? "hi-IN" : undefined;
+}
+
+export interface SpokenSegment {
+  text: string;
+  language: ReadLanguage;
 }
 
 /**
- * Very long text (a whole page) is read in full, but a sentence this long
- * would be one unbroken utterance. Lines are joined with ". " so TTS pauses
- * between them, the way a person reading a sign aloud would.
+ * What to say, as a few utterances: consecutive lines in the same language
+ * are joined (with a pause between lines) so each is spoken by one voice in
+ * its own language. Mixed text alternates voices; nothing is translated.
  */
-export function toSpokenText(reading: Reading): string {
-  return reading.lines.map((l) => (/[.!?।]$/.test(l) ? l : `${l}.`)).join(" ");
+export function toSpokenSegments(reading: Reading): SpokenSegment[] {
+  const segments: SpokenSegment[] = [];
+  for (const line of reading.lines) {
+    const sentence = /[.!?।]$/.test(line.text) ? line.text : `${line.text}${line.language === "hindi" ? "।" : "."}`;
+    const last = segments[segments.length - 1];
+    if (last && last.language === line.language) last.text = `${last.text} ${sentence}`;
+    else segments.push({ text: sentence, language: line.language });
+  }
+  return segments;
+}
+
+/** All the text as one string, for the screen and the log. */
+export function readingText(reading: Reading): string {
+  return reading.lines.map((l) => l.text).join(" / ");
 }

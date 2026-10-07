@@ -1092,3 +1092,73 @@ compatibility layer — **not yet run on a device.** It needs a new EAS developm
 
 **Not verified on a device:** recognition quality on real signs, labels and pages; how the Hindi
 voice sounds on the A35; and APK size.
+
+## PS10 — Text recognition: same-language reading, Stop, and voice commands from anywhere (2026-10-07)
+
+**Product-owner report and direction:** testing found inconsistencies. Improve accuracy, and read what is
+seen in the same language instead of converting it into another. Add a Stop button under Read text. Make
+text recognition available at all times, even without opening the feature:
+- "Read text" uses the camera at once, recognizes the visible text and reads it aloud.
+- "Stop" stops speaking at once.
+- "Repeat" repeats the last recognized text.
+- "Read text" again scans the current view and reads the new text.
+
+**Why text came out "converted" (PS9's design), and the fix** (`src/services/perception/textReading.ts`):
+- PS9 took the whole Devanagari-model result whenever it saw any Hindi. That model reads English worse.
+  Without Hindi it took the Latin model's result, and the Latin model turns Hindi (and Telugu) into
+  Latin-letter nonsense. The whole reading was then spoken with one voice, so English got a Hindi voice
+  or Hindi an English voice.
+- Now each recognizer is trusted only for its own script, **block by block**. Hindi blocks come from the
+  Devanagari pass. English blocks come from the Latin pass, and any Latin block lying over a Hindi block
+  is dropped as a misreading of it.
+- **ML Kit's own per-line confidence** drops lines it is unsure of (below 0.5, a starting value). That is
+  what a misread unsupported script, such as Telugu, usually produces. The community wrapper did not pass
+  confidence through, so `patches/@react-native-ml-kit__text-recognition@2.0.0.patch` adds it (pnpm
+  `patchedDependencies`). The patch reads `getConfidence()` by reflection: it compiles on any ML Kit, and
+  where the method is missing the field is absent and no line is dropped. **Whether ML Kit 16.0.1
+  reports confidence is unverified until the device build.**
+- **Each line is spoken in its own language's voice:** English with the English voice, Hindi with `hi-IN`.
+  Consecutive lines in the same language are spoken together, and mixed text alternates voices. Nothing
+  is translated or transliterated. "It says:" is spoken in English first.
+
+**Stop button.** "Stop reading" (red) sits under Read text on the Text recognition screen. Repeat stays
+below it once something has been read.
+
+**Text recognition from anywhere** (`src/features/reading/TextReadingProvider.tsx`, at the app root).
+Read, Stop and Repeat live in one shared service, used by the screen's buttons and the voice commands.
+- **The camera:** Android lets one screen use the camera at a time, so a photo comes from the camera
+  already open:
+  - on the Text recognition screen: its full-resolution camera;
+  - during Guiding: the obstacle camera, at 640×480. Big signs are fine; fine print isn't. The two never
+    take a photo at the same time.
+  - anywhere else: a small camera card appears at the bottom of the screen for the moment it takes.
+- **Stop** silences everything Cue is saying. A reading that finishes after Stop is shown, not spoken.
+- **Read text** stops whatever Cue is saying first, then scans.
+- **Repeat** with nothing read yet says so.
+
+**Voice commands** (`src/features/voice/`, `src/services/voice/`). `expo-speech-recognition` 57.1.0 (MIT,
+wraps Android's own speech recognizer). It listens continuously while Cue is open:
+- **"Read text"** (also "read the text", "read this"), **"Stop"** ("stop reading"), **"Repeat"**
+  ("repeat that", "say that again"). An optional "Cue"/"OK Cue" before and "please" after are fine.
+- **Only a whole utterance counts.** "The bus stop is ahead" is never "stop", and "read text messages"
+  is never "read text". "Stop" acts as soon as it is heard; the others wait for the finished phrase.
+- **Cue ignores its own voice:** a command whose words are in what Cue is saying right now is ignored,
+  so reading a STOP sign aloud doesn't stop itself. Earphones (Cue's assumed setup) avoid this anyway.
+- **Privacy:** **on-device recognition only** (`requiresOnDeviceRecognition`), so no audio leaves the
+  phone. On a phone without an on-device recognizer, voice commands stay off rather than stream the
+  microphone to a server. It tries Indian English, falls back to US English, and asks Android once to
+  download an on-device English model if none is installed.
+- It listens only while Cue is in the foreground (pausing for the background and phone calls), and only
+  if the microphone was allowed during setup. It never asks for permission itself.
+- Android's recognizer stops on its own from time to time. It is restarted quickly after a normal end,
+  with growing pauses after repeated errors (up to 30 s).
+- **During Guiding**, an obstacle alert (danger priority) interrupts text being read, by design.
+
+**Verified here:** 500 unit and screen tests, lint, typecheck and an Android Metro bundle. The lockfile
+changes only the two packages' entries. A frozen install is checked with pnpm 12.4.2, the version used
+locally and on EAS.
+
+**Not verified on a device:** recognition quality, whether confidence arrives, the Hindi voice, voice
+commands with and without earphones, battery use of continuous listening, and the Android microphone
+indicator being on whenever Cue is open (expected). A new EAS development build is needed: two native
+changes (the patched ML Kit wrapper and expo-speech-recognition).

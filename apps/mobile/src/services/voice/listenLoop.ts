@@ -1,0 +1,159 @@
+// Keeps the phone's speech recognizer listening for voice commands (PS10)
+// while Cue is open. Android's recognizer stops on its own (silence,
+// errors, a phone call), so this restarts it — quickly after a normal end,
+// with growing pauses after repeated errors so a broken recognizer can't
+// spin.
+//
+// No React or native modules: the recognizer is passed in, so this is
+// unit-tested with a fake.
+
+import { COMMAND_HINTS, CommandGate, parseAlternatives, type VoiceCommand } from "./voiceCommands.ts";
+
+export interface RecognizerResult {
+  isFinal: boolean;
+  transcripts: string[];
+}
+
+/** The parts of expo-speech-recognition the loop uses. */
+export interface Recognizer {
+  start(options: { lang: string; hints: readonly string[] }): void;
+  abort(): void;
+  onResult(cb: (r: RecognizerResult) => void): () => void;
+  onEnd(cb: () => void): () => void;
+  onError(cb: (code: string) => void): () => void;
+}
+
+export interface ListenLoopOptions {
+  recognizer: Recognizer;
+  onCommand: (command: VoiceCommand) => void;
+  /** What Cue is saying right now (to ignore its own voice), or null. */
+  cueIsSaying: () => string | null;
+  now?: () => number;
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (t: unknown) => void;
+}
+
+/** Languages tried in order: Indian English first, then US English (more often installed on-device). */
+export const COMMAND_LANGUAGES = ["en-IN", "en-US"] as const;
+const QUICK_RESTART_MS = 250;
+const MAX_BACKOFF_MS = 30_000;
+/** Errors that mean listening can't work until something changes (permission, no recognizer). */
+const FATAL = new Set(["not-allowed", "service-not-allowed", "audio-capture"]);
+
+export class ListenLoop {
+  private wanted = false;
+  private running = false;
+  private failures = 0;
+  private languageIndex = 0;
+  private timer: unknown = null;
+  private gate = new CommandGate();
+  private unsubscribe: (() => void)[] = [];
+  private readonly now: () => number;
+  private readonly setTimer: (fn: () => void, ms: number) => unknown;
+  private readonly clearTimer: (t: unknown) => void;
+  /** Set when an error means listening cannot work; cleared by resume(). */
+  stoppedFor: string | null = null;
+
+  constructor(private readonly opts: ListenLoopOptions) {
+    this.now = opts.now ?? Date.now;
+    this.setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+    this.clearTimer = opts.clearTimer ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
+    const r = opts.recognizer;
+    this.unsubscribe = [r.onResult((res) => this.handleResult(res)), r.onEnd(() => this.handleEnd()), r.onError((code) => this.handleError(code))];
+  }
+
+  get language(): string {
+    return COMMAND_LANGUAGES[this.languageIndex]!;
+  }
+
+  /** Start (or keep) listening. */
+  resume(): void {
+    this.wanted = true;
+    this.stoppedFor = null;
+    this.start();
+  }
+
+  /** Stop listening (app in the background, a call, the screen gone). */
+  pause(): void {
+    this.wanted = false;
+    this.cancelTimer();
+    if (this.running) {
+      this.running = false;
+      try {
+        this.opts.recognizer.abort();
+      } catch {
+        // Already stopped.
+      }
+    }
+  }
+
+  dispose(): void {
+    this.pause();
+    this.unsubscribe.forEach((u) => u());
+    this.unsubscribe = [];
+  }
+
+  private start(): void {
+    if (!this.wanted || this.running) return;
+    this.cancelTimer();
+    try {
+      this.opts.recognizer.start({ lang: this.language, hints: COMMAND_HINTS });
+      this.running = true;
+    } catch {
+      this.failures += 1;
+      this.scheduleRestart();
+    }
+  }
+
+  private handleResult(res: RecognizerResult): void {
+    this.failures = 0;
+    const command = parseAlternatives(res.transcripts);
+    if (!command) return;
+    // "Stop" must act while it is still being heard; the others wait for the
+    // finished phrase so "read text messages" is never "read text".
+    if (command !== "stop" && !res.isFinal) return;
+    if (!this.gate.accept(command, res.transcripts[0] ?? "", this.now(), this.opts.cueIsSaying())) return;
+    this.opts.onCommand(command);
+  }
+
+  private handleEnd(): void {
+    this.running = false;
+    this.scheduleRestart();
+  }
+
+  private handleError(code: string): void {
+    this.running = false;
+    if (code === "aborted") return;
+    if (code === "language-not-supported" && this.languageIndex < COMMAND_LANGUAGES.length - 1) {
+      this.languageIndex += 1;
+      this.failures = 0;
+      this.scheduleRestart();
+      return;
+    }
+    if (FATAL.has(code) || code === "language-not-supported") {
+      this.stoppedFor = code;
+      this.wanted = false;
+      this.cancelTimer();
+      return;
+    }
+    // "no-speech" after silence is normal; anything else counts as a failure.
+    if (code !== "no-speech") this.failures += 1;
+    this.scheduleRestart();
+  }
+
+  private scheduleRestart(): void {
+    if (!this.wanted || this.timer) return;
+    const delay = this.failures ? Math.min(MAX_BACKOFF_MS, 1000 * 2 ** (this.failures - 1)) : QUICK_RESTART_MS;
+    this.timer = this.setTimer(() => {
+      this.timer = null;
+      this.start();
+    }, delay);
+  }
+
+  private cancelTimer(): void {
+    if (this.timer) {
+      this.clearTimer(this.timer);
+      this.timer = null;
+    }
+  }
+}

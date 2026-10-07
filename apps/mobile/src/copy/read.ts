@@ -1,4 +1,4 @@
-// Text recognition (PS9) — new screen, not in the design bundle; proposed
+// Text recognition (PS9, PS10) — new screen, not in the design bundle; proposed
 // copy pending the product owner's approval. Cue reads English and Hindi
 // only: ML Kit has no Telugu model, and Cue must never imply it read text
 // it could not.
@@ -7,16 +7,19 @@ export const readCopy = {
   homeButton: "Text recognition",
   opening: "Text recognition.",
   title: "Text recognition",
-  intro: "Hold the phone about 30 centimetres from a sign, a label or a page. Tap Read text, or tap the camera.",
-  spokenIntro: "Text recognition. Hold the phone about 30 centimetres from the text, then tap Read text at the bottom of the screen.",
+  intro: "Hold the phone about 30 centimetres from a sign, a label or a page. Tap Read text, or tap the camera. From any screen you can also say \"Read text\", \"Stop\" or \"Repeat\".",
+  spokenIntro: "Text recognition. Hold the phone about 30 centimetres from the text, then tap Read text, or just say Read text.",
   languages: "Reads English and Hindi. Telugu is not supported yet.",
   readButton: "Read text",
   readAgain: "Read again",
+  stop: "Stop reading",
   repeat: "Repeat",
   reading: "Reading.",
   readingStatus: "Reading the text…",
   readPrefix: "It says:",
-  spokenResult: (text: string) => `It says: ${text}`,
+  // Spoken in English before the text; the text itself is then spoken in its own language's voice (PS10).
+  saysPrefix: "It says:",
+  nothingToRepeat: "There's no text to repeat yet. Say Read text first.",
   nothingFound: "I can't find any text. Move a little closer, hold still, and try again.",
   tooDark: "It's too dark to read. Find more light and try again.",
   failed: "Couldn't read the text. Try again.",

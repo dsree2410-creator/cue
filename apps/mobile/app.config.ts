@@ -93,6 +93,15 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         recordAudioAndroid: false,
       },
     ],
+    [
+      // PS10: "Read text" / "Stop" / "Repeat" voice commands. On-device
+      // recognition only; the microphone is already asked for in setup.
+      "expo-speech-recognition",
+      {
+        microphonePermission: "Cue listens for your voice commands, such as \"Read text\". Your voice is processed on your phone.",
+        androidSpeechServicePackages: ["com.google.android.as", "com.google.android.googlequicksearchbox"],
+      },
+    ],
     "expo-font",
     "expo-secure-store",
     [

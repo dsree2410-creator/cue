@@ -1,0 +1,84 @@
+// Voice commands (PS10): "Read text", "Stop", "Repeat", heard from any
+// screen while Cue is open.
+//
+// Pure: no React, no native modules, unit-tested off-device. The listening
+// itself lives in src/features/voice/VoiceCommandListener.tsx.
+//
+// The microphone also hears Cue's own voice (and anyone nearby), so a
+// command only counts when the WHOLE utterance is the command — never a
+// word inside a longer sentence ("the bus stop is ahead" is not "stop").
+
+export type VoiceCommand = "readText" | "stop" | "repeat";
+
+const PHRASES: Record<VoiceCommand, readonly string[]> = {
+  readText: ["read text", "read the text", "read this", "read this text", "text read"],
+  stop: ["stop", "stop reading", "stop talking", "stop it"],
+  repeat: ["repeat", "repeat that", "repeat text", "repeat the text", "say again", "say that again"],
+};
+
+/** Words people add around a command that don't change it. */
+const FILLER = /^(?:(?:hey|ok|okay)\s+)?(?:cue|q|queue|kyu)?\s*(?:please\s+)?|\s+(?:please|now)$/g;
+
+export function normalise(transcript: string): string {
+  return transcript
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(FILLER, "")
+    .trim();
+}
+
+/** The command an utterance is, or null. Only an exact (normalised) match counts. */
+export function parseCommand(transcript: string): VoiceCommand | null {
+  const said = normalise(transcript);
+  if (!said) return null;
+  for (const command of Object.keys(PHRASES) as VoiceCommand[]) {
+    if (PHRASES[command].includes(said)) return command;
+  }
+  return null;
+}
+
+/** First command found among a recognizer's alternative transcripts. */
+export function parseAlternatives(transcripts: readonly string[]): VoiceCommand | null {
+  for (const t of transcripts) {
+    const command = parseCommand(t);
+    if (command) return command;
+  }
+  return null;
+}
+
+/** Words the recognizer is told to expect, which improves accuracy on short commands. */
+export const COMMAND_HINTS: readonly string[] = ["read text", "stop", "repeat"];
+
+export interface GateOptions {
+  /** The same command heard again within this long is one command (interim + final results). */
+  repeatWindowMs?: number;
+}
+
+/**
+ * Decides whether a heard command should run:
+ *  - the same command twice within a moment is one command;
+ *  - a command whose words are inside what Cue is saying right now is
+ *    probably Cue hearing itself (a sign that says "STOP" being read out),
+ *    so it is ignored.
+ */
+export class CommandGate {
+  private last: { command: VoiceCommand; at: number } | null = null;
+  private readonly repeatWindowMs: number;
+
+  constructor(opts: GateOptions = {}) {
+    this.repeatWindowMs = opts.repeatWindowMs ?? 1500;
+  }
+
+  accept(command: VoiceCommand, transcript: string, now: number, cueIsSaying: string | null): boolean {
+    if (this.last && this.last.command === command && now - this.last.at < this.repeatWindowMs) return false;
+    if (cueIsSaying) {
+      const said = normalise(transcript);
+      const speaking = normalise(cueIsSaying);
+      if (said && ` ${speaking} `.includes(` ${said} `)) return false;
+    }
+    this.last = { command, at: now };
+    return true;
+  }
+}

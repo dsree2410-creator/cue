@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import ReadTextScreen from "./readText.tsx";
@@ -6,6 +7,7 @@ import { readCopy } from "@/copy/index.ts";
 import { services } from "@/services/container.ts";
 import { activityLog } from "@/state/activityLog.ts";
 import { SpeechController } from "@/speech/SpeechController.ts";
+import { useTextReading, type TextReadingApi } from "@/features/reading/TextReadingProvider.tsx";
 import type { TextCameraProps } from "@/features/reading/TextCamera.tsx";
 import type { Reading } from "@/services/perception/textReading.ts";
 
@@ -34,6 +36,8 @@ jest.mock("expo-file-system", () => ({
   File: jest.fn().mockImplementation(() => ({ delete: jest.fn() })),
 }));
 
+const english = (...lines: string[]): Reading => ({ lines: lines.map((text) => ({ text, language: "english" as const })) });
+
 function renderRead() {
   return renderRoute({ readText: ReadTextScreen, home: HomeScreen }, { initialUrl: "/readText" });
 }
@@ -43,76 +47,113 @@ async function cameraIsReady() {
   await act(async () => mockCameraProps!.onReady?.());
 }
 
-describe("ReadTextScreen (PS9: English and Hindi with ML Kit)", () => {
-  let speakSpy: jest.SpyInstance;
-  beforeEach(() => {
-    mockCameraProps = null;
-    mockTakePhoto.mockClear();
-    mockRecognize.mockReset();
-    mockAvailable.mockReturnValue(true);
-    mockTooDark.mockResolvedValue(false);
-    jest.spyOn(services.permissions, "getCameraStatus").mockResolvedValue("granted");
-    speakSpy = jest.spyOn(SpeechController.prototype, "speak");
-  });
-  afterEach(() => {
-    activityLog.__reset();
-    jest.restoreAllMocks();
-  });
+let speakSpy: jest.SpyInstance;
+let stopSpy: jest.SpyInstance;
+beforeEach(() => {
+  mockCameraProps = null;
+  mockTakePhoto.mockClear();
+  mockRecognize.mockReset();
+  mockAvailable.mockReturnValue(true);
+  mockTooDark.mockResolvedValue(false);
+  jest.spyOn(services.permissions, "getCameraStatus").mockResolvedValue("granted");
+  speakSpy = jest.spyOn(SpeechController.prototype, "speak");
+  stopSpy = jest.spyOn(SpeechController.prototype, "stopAll");
+});
+afterEach(() => {
+  activityLog.__reset();
+  jest.restoreAllMocks();
+});
 
-  it("explains how to aim, and says which languages it reads", async () => {
+const spoken = () => speakSpy.mock.calls.map(([text, opts]) => [text, opts?.language]);
+
+describe("ReadTextScreen (PS9/PS10)", () => {
+  it("explains how to aim, mentions the voice commands, and says which languages it reads", async () => {
     await renderRead();
     await waitFor(() => expect(speakSpy).toHaveBeenCalledWith(readCopy.spokenIntro));
     expect(screen.getByText(readCopy.languages)).toBeTruthy();
+    expect(screen.getByText(readCopy.intro)).toBeTruthy();
   });
 
-  it("reads English text aloud in the default voice, shows it, and logs it", async () => {
-    mockRecognize.mockResolvedValue({ lines: ["Platform 3", "Trains to Central"], language: "english" });
+  it("reads English aloud in the English voice, shows it, and logs it", async () => {
+    mockRecognize.mockResolvedValue(english("Platform 3", "Trains to Central"));
     await renderRead();
     await cameraIsReady();
     await fireEvent.press(screen.getByText(readCopy.readButton));
     await waitFor(() => expect(screen.getByText("Trains to Central")).toBeTruthy());
     expect(mockTakePhoto).toHaveBeenCalledTimes(1);
-    expect(speakSpy).toHaveBeenLastCalledWith(readCopy.spokenResult("Platform 3. Trains to Central."), { language: undefined });
+    expect(spoken().slice(-2)).toEqual([
+      [readCopy.saysPrefix, undefined],
+      ["Platform 3. Trains to Central.", undefined],
+    ]);
     expect(activityLog.getAll()[0]).toMatchObject({ title: readCopy.logTitle, detail: "Platform 3 / Trains to Central" });
   });
 
-  it("reads Hindi text in a Hindi voice", async () => {
-    mockRecognize.mockResolvedValue({ lines: ["दिल्ली"], language: "hindi" });
+  it("speaks each language in its own voice, never translated", async () => {
+    mockRecognize.mockResolvedValue({
+      lines: [
+        { text: "Platform 3", language: "english" },
+        { text: "प्लेटफ़ॉर्म ३", language: "hindi" },
+      ],
+    });
     await renderRead();
     await cameraIsReady();
     await fireEvent.press(screen.getByText(readCopy.readButton));
-    await waitFor(() => expect(screen.getByText("दिल्ली")).toBeTruthy());
-    expect(speakSpy).toHaveBeenLastCalledWith(readCopy.spokenResult("दिल्ली."), { language: "hi-IN" });
+    await waitFor(() => expect(screen.getByText("प्लेटफ़ॉर्म ३")).toBeTruthy());
+    expect(spoken().slice(-2)).toEqual([
+      ["Platform 3.", undefined],
+      ["प्लेटफ़ॉर्म ३।", "hi-IN"],
+    ]);
   });
 
-  it("says plainly when it finds no text, never a guess", async () => {
-    mockRecognize.mockResolvedValue({ lines: [], language: "english" });
-    await renderRead();
-    await cameraIsReady();
-    await fireEvent.press(screen.getByText(readCopy.readButton));
-    await waitFor(() => expect(screen.getByText(readCopy.nothingFound)).toBeTruthy());
-    expect(speakSpy).toHaveBeenLastCalledWith(readCopy.nothingFound);
-  });
-
-  it("says it is too dark when the photo is dark and nothing was found", async () => {
-    mockRecognize.mockResolvedValue({ lines: [], language: "english" });
-    mockTooDark.mockResolvedValue(true);
-    await renderRead();
-    await cameraIsReady();
-    await fireEvent.press(screen.getByText(readCopy.readButton));
-    await waitFor(() => expect(screen.getByText(readCopy.tooDark)).toBeTruthy());
-  });
-
-  it("repeats the last reading, and can read again", async () => {
-    mockRecognize.mockResolvedValue({ lines: ["EXIT"], language: "english" });
+  it("has a Stop button under Read text that silences Cue at once", async () => {
+    mockRecognize.mockResolvedValue(english("EXIT"));
     await renderRead();
     await cameraIsReady();
     await fireEvent.press(screen.getByText(readCopy.readButton));
     await waitFor(() => expect(screen.getByText("EXIT")).toBeTruthy());
+    stopSpy.mockClear();
+    await fireEvent.press(screen.getByText(readCopy.stop));
+    expect(stopSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("Stop while still reading: the text is shown but not spoken", async () => {
+    let finish: (r: Reading) => void = () => {};
+    mockRecognize.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await renderRead();
+    await cameraIsReady();
+    await fireEvent.press(screen.getByText(readCopy.readButton));
+    await waitFor(() => expect(mockRecognize).toHaveBeenCalled());
+    await fireEvent.press(screen.getByText(readCopy.stop));
+    await act(async () => finish(english("NO ENTRY")));
+    await waitFor(() => expect(screen.getByText("NO ENTRY")).toBeTruthy());
+    expect(spoken().some(([t]) => t === "NO ENTRY.")).toBe(false);
+  });
+
+  it("repeats the last reading, and reads again on request", async () => {
+    mockRecognize.mockResolvedValue(english("EXIT"));
+    await renderRead();
+    await cameraIsReady();
+    await fireEvent.press(screen.getByText(readCopy.readButton));
+    await waitFor(() => expect(screen.getByText("EXIT")).toBeTruthy());
+    speakSpy.mockClear();
     await fireEvent.press(screen.getByText(readCopy.repeat));
-    expect(speakSpy).toHaveBeenLastCalledWith(readCopy.spokenResult("EXIT."), { language: undefined });
+    expect(spoken()).toEqual([
+      [readCopy.saysPrefix, undefined],
+      ["EXIT.", undefined],
+    ]);
     await fireEvent.press(screen.getByText(readCopy.readAgain));
     await waitFor(() => expect(mockTakePhoto).toHaveBeenCalledTimes(2));
+  });
+
+  it("says plainly when it finds no text, or that it's too dark, never a guess", async () => {
+    mockRecognize.mockResolvedValue({ lines: [] });
+    await renderRead();
+    await cameraIsReady();
+    await fireEvent.press(screen.getByText(readCopy.readButton));
+    await waitFor(() => expect(screen.getByText(readCopy.nothingFound)).toBeTruthy());
+    mockTooDark.mockResolvedValue(true);
+    await fireEvent.press(screen.getByText(readCopy.readButton));
+    await waitFor(() => expect(screen.getByText(readCopy.tooDark)).toBeTruthy());
   });
 
   it("tells the user when recognition fails", async () => {
@@ -140,13 +181,57 @@ describe("ReadTextScreen (PS9: English and Hindi with ML Kit)", () => {
   });
 });
 
+// "Read text" / "Stop" / "Repeat" from anywhere: what the voice commands call.
+let api: TextReadingApi | null = null;
+function Probe() {
+  const reader = useTextReading();
+  useEffect(() => {
+    api = reader;
+  });
+  return null;
+}
+
+describe("reading from any screen (what the voice commands use)", () => {
+  beforeEach(() => {
+    api = null;
+  });
+
+  it("'Read text' on a screen with no camera opens a camera card, reads, and closes it", async () => {
+    mockRecognize.mockResolvedValue(english("PHARMACY"));
+    await renderRoute({ home: Probe }, { initialUrl: "/home" });
+    await waitFor(() => expect(api).not.toBeNull());
+    let done: Promise<void> = Promise.resolve();
+    await act(async () => {
+      done = api!.readNow();
+    });
+    expect(screen.getByTestId("reading-camera-card")).toBeTruthy();
+    await act(async () => mockCameraProps!.onReady?.());
+    await act(async () => done);
+    expect(mockTakePhoto).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("reading-camera-card")).toBeNull();
+    expect(spoken().slice(-1)).toEqual([["PHARMACY.", undefined]]);
+  });
+
+  it("'Repeat' before anything was read says so", async () => {
+    await renderRoute({ home: Probe }, { initialUrl: "/home" });
+    await waitFor(() => expect(api).not.toBeNull());
+    await act(async () => api!.repeat());
+    expect(speakSpy).toHaveBeenLastCalledWith(readCopy.nothingToRepeat);
+  });
+
+  it("'Stop' stops all speech", async () => {
+    await renderRoute({ home: Probe }, { initialUrl: "/home" });
+    await waitFor(() => expect(api).not.toBeNull());
+    await act(async () => api!.stop());
+    expect(stopSpy).toHaveBeenCalled();
+  });
+});
+
 describe("Home's Text recognition button", () => {
   it("opens text recognition", async () => {
-    jest.spyOn(services.permissions, "getCameraStatus").mockResolvedValue("granted");
     const utils = await renderRoute({ home: HomeScreen, readText: ReadTextScreen }, { initialUrl: "/home" });
     await waitFor(() => expect(screen.getByText(readCopy.homeButton)).toBeTruthy());
     await fireEvent.press(screen.getByText(readCopy.homeButton));
     await waitFor(() => expect(utils.getPathname()).toBe("/readText"));
-    jest.restoreAllMocks();
   });
 });

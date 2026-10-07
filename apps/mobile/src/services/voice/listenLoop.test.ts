@@ -1,0 +1,132 @@
+import { ListenLoop, type Recognizer, type RecognizerResult } from "./listenLoop.ts";
+import type { VoiceCommand } from "./voiceCommands.ts";
+
+function fakeRecognizer() {
+  let result: (r: RecognizerResult) => void = () => {};
+  let end: () => void = () => {};
+  let error: (code: string) => void = () => {};
+  const recognizer: Recognizer & { starts: string[]; aborts: number } = {
+    starts: [],
+    aborts: 0,
+    start: (o) => {
+      recognizer.starts.push(o.lang);
+    },
+    abort: () => {
+      recognizer.aborts += 1;
+    },
+    onResult: (cb) => ((result = cb), () => {}),
+    onEnd: (cb) => ((end = cb), () => {}),
+    onError: (cb) => ((error = cb), () => {}),
+  };
+  return { recognizer, hear: (r: RecognizerResult) => result(r), end: () => end(), fail: (c: string) => error(c) };
+}
+
+function setup(cueIsSaying: string | null = null) {
+  const fake = fakeRecognizer();
+  const commands: VoiceCommand[] = [];
+  const timers: { fn: () => void; ms: number }[] = [];
+  let clock = 0;
+  const loop = new ListenLoop({
+    recognizer: fake.recognizer,
+    onCommand: (c) => commands.push(c),
+    cueIsSaying: () => cueIsSaying,
+    now: () => clock,
+    setTimer: (fn, ms) => {
+      const t = { fn, ms };
+      timers.push(t);
+      return t;
+    },
+    clearTimer: (t) => {
+      const i = timers.indexOf(t as (typeof timers)[number]);
+      if (i >= 0) timers.splice(i, 1);
+    },
+  });
+  const runTimers = () => {
+    const due = timers.splice(0);
+    due.forEach((t) => t.fn());
+    return due.map((t) => t.ms);
+  };
+  return { ...fake, loop, commands, timers, runTimers, tick: (ms: number) => (clock += ms) };
+}
+
+describe("ListenLoop", () => {
+  it("starts listening in Indian English and turns final commands into actions", () => {
+    const t = setup();
+    t.loop.resume();
+    expect(t.recognizer.starts).toEqual(["en-IN"]);
+    t.hear({ isFinal: true, transcripts: ["Read text"] });
+    t.tick(3000);
+    t.hear({ isFinal: true, transcripts: ["repeat"] });
+    expect(t.commands).toEqual(["readText", "repeat"]);
+  });
+
+  it("acts on 'stop' as soon as it's heard, but waits for the finished phrase otherwise", () => {
+    const t = setup();
+    t.loop.resume();
+    t.hear({ isFinal: false, transcripts: ["read text"] }); // might become "read text messages"
+    expect(t.commands).toEqual([]);
+    t.hear({ isFinal: false, transcripts: ["stop"] });
+    expect(t.commands).toEqual(["stop"]);
+    t.hear({ isFinal: true, transcripts: ["stop"] }); // same "stop", final result
+    expect(t.commands).toEqual(["stop"]);
+  });
+
+  it("ignores ordinary speech and Cue's own voice", () => {
+    const t = setup("It says: STOP.");
+    t.loop.resume();
+    t.hear({ isFinal: true, transcripts: ["is this the right bus"] });
+    t.hear({ isFinal: false, transcripts: ["stop"] });
+    expect(t.commands).toEqual([]);
+  });
+
+  it("restarts quickly after the recognizer ends on its own", () => {
+    const t = setup();
+    t.loop.resume();
+    t.end();
+    expect(t.runTimers()).toEqual([250]);
+    expect(t.recognizer.starts).toHaveLength(2);
+  });
+
+  it("backs off after repeated errors, and resets once it hears something", () => {
+    const t = setup();
+    t.loop.resume();
+    t.fail("network");
+    expect(t.runTimers()).toEqual([1000]);
+    t.fail("network");
+    expect(t.runTimers()).toEqual([2000]);
+    t.fail("no-speech"); // silence is normal, not a failure
+    expect(t.runTimers()).toEqual([2000]);
+    t.hear({ isFinal: true, transcripts: ["hello"] });
+    t.end();
+    expect(t.runTimers()).toEqual([250]);
+  });
+
+  it("falls back to US English if Indian English isn't available on the phone", () => {
+    const t = setup();
+    t.loop.resume();
+    t.fail("language-not-supported");
+    t.runTimers();
+    expect(t.recognizer.starts).toEqual(["en-IN", "en-US"]);
+    expect(t.loop.language).toBe("en-US");
+  });
+
+  it("stops trying when listening can't work (no permission, no recognizer)", () => {
+    const t = setup();
+    t.loop.resume();
+    t.fail("not-allowed");
+    expect(t.runTimers()).toEqual([]);
+    expect(t.loop.stoppedFor).toBe("not-allowed");
+  });
+
+  it("pauses (app in the background) and resumes", () => {
+    const t = setup();
+    t.loop.resume();
+    t.loop.pause();
+    expect(t.recognizer.aborts).toBe(1);
+    t.fail("aborted");
+    t.end();
+    expect(t.runTimers()).toEqual([]);
+    t.loop.resume();
+    expect(t.recognizer.starts).toHaveLength(2);
+  });
+});

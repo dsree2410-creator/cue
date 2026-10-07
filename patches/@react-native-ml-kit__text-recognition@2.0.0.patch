@@ -1,0 +1,60 @@
+diff --git a/android/src/main/java/com/rnmlkit/textrecognition/TextRecognitionModule.java b/android/src/main/java/com/rnmlkit/textrecognition/TextRecognitionModule.java
+index 004bfb310545331495514f9572a46a45d0b305f8..b5ce71e43b5a03efaeda76e46389877a331d21bb 100644
+--- a/android/src/main/java/com/rnmlkit/textrecognition/TextRecognitionModule.java
++++ b/android/src/main/java/com/rnmlkit/textrecognition/TextRecognitionModule.java
+@@ -89,10 +89,25 @@ public class TextRecognitionModule extends ReactContextBaseJavaModule {
+         return array;
+     }
+ 
++    // Cue (PS10): pass ML Kit's own 0-1 confidence through so unsure lines
++    // can be dropped instead of spoken. Read by reflection so this still
++    // compiles, and simply leaves the field out, on an ML Kit without it.
++    private static void putConfidence(WritableMap map, Object item) {
++        try {
++            Object value = item.getClass().getMethod("getConfidence").invoke(item);
++            if (value instanceof Float) {
++                map.putDouble("confidence", ((Float) value).doubleValue());
++            }
++        } catch (Exception ignored) {
++            // No confidence available on this ML Kit version.
++        }
++    }
++
+     private ReadableMap lineToMap(Text.Line line) {
+         WritableMap map = Arguments.createMap();
+ 
+         map.putString("text", line.getText());
++        putConfidence(map, line);
+         if (line.getBoundingBox() != null) {
+             map.putMap("frame", rectToMap(line.getBoundingBox()));
+         }
+@@ -105,6 +120,7 @@ public class TextRecognitionModule extends ReactContextBaseJavaModule {
+         for (Text.Element element : line.getElements()) {
+             WritableMap el = Arguments.createMap();
+             el.putString("text", element.getText());
++            putConfidence(el, element);
+             if (element.getBoundingBox() != null) {
+                 el.putMap("frame", rectToMap(element.getBoundingBox()));
+             }
+diff --git a/index.ts b/index.ts
+index 17855b0372fd54bf029cbd4979fec52ab9473274..18468bf8100ebf017b4af550209c4c68a7d80577 100644
+--- a/index.ts
++++ b/index.ts
+@@ -20,6 +20,8 @@ export interface Language {
+ export type CornerPoints = readonly [Point, Point, Point, Point];
+ 
+ export interface TextElement {
++  /** ML Kit confidence 0-1 (patched in by Cue, PS10); absent if unavailable */
++  confidence?: number;
+   /** Recognized text of the element (word) */
+   text: string;
+   /** Bonding box of the element (word) */
+@@ -29,6 +31,8 @@ export interface TextElement {
+ }
+ 
+ export interface TextLine {
++  /** ML Kit confidence 0-1 (patched in by Cue, PS10); absent if unavailable */
++  confidence?: number;
+   /** Recognized text in the line */
+   text: string;
+   /** Line bounding box */

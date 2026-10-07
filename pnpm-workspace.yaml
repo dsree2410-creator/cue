@@ -31,3 +31,8 @@ allowBuilds:
 # (see .npmrc and the Phase 2 Metro notes).
 overrides:
   "@expo/log-box": "57.0.4"
+
+# Cue's own fix to a dependency, applied by pnpm at install time. PS10:
+# passes ML Kit's per-line confidence through so unsure text isn't spoken.
+patchedDependencies:
+  "@react-native-ml-kit/text-recognition@2.0.0": patches/@react-native-ml-kit__text-recognition@2.0.0.patch
