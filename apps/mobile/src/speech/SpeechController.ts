@@ -203,7 +203,11 @@ export class SpeechController {
       this.pump();
     };
 
-    if (this.screenReaderEnabled && this.duckUnderTalkBack) {
+    // TalkBack reads announcements in its own voice — usually English — so a
+    // sentence that needs a particular language or voice (Hindi text being
+    // read aloud, PS12) always goes straight to TTS, TalkBack on or not.
+    const needsOwnVoice = Boolean(item.language || item.voice);
+    if (this.screenReaderEnabled && this.duckUnderTalkBack && !needsOwnVoice) {
       AccessibilityInfo.announceForAccessibility(item.text);
       // announceForAccessibility has no completion callback; approximate
       // with a short delay proportional to sentence length so the queue

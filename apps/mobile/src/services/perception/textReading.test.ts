@@ -2,6 +2,7 @@ import {
   MIN_HINDI_LINE_CONFIDENCE,
   MIN_LINE_CONFIDENCE,
   chooseReading,
+  cleanLine,
   photoSizeFor,
   hasDevanagari,
   readingOrder,
@@ -185,5 +186,54 @@ describe("reading only the main text (PS11)", () => {
     const devanagari = result(block("दिल्ली", 10, 10, { confidence: MIN_HINDI_LINE_CONFIDENCE - 0.05 }));
     const latin = result(block("Delhi", 300, 10, { confidence: MIN_HINDI_LINE_CONFIDENCE - 0.05 }));
     expect(chooseReading(latin, devanagari).lines).toEqual([{ text: "Delhi", language: "english" }]);
+  });
+});
+
+describe("making recognized text speakable (PS12)", () => {
+  it("restores the Hindi full stop that OCR reads as a bar or the letter I", () => {
+    expect(cleanLine("प्रवेश निषेध |", "hindi")).toBe("प्रवेश निषेध।");
+    expect(cleanLine("प्रवेश निषेध I यहाँ", "hindi")).toBe("प्रवेश निषेध। यहाँ");
+  });
+
+  it("drops lone vowel signs and stray single Latin letters inside Hindi", () => {
+    expect(cleanLine("दिल्ली ि x स्टेशन", "hindi")).toBe("दिल्ली स्टेशन");
+  });
+
+  it("keeps real numbers and English words beside Hindi", () => {
+    expect(cleanLine("प्लेटफ़ॉर्म 1 Metro", "hindi")).toBe("प्लेटफ़ॉर्म 1 Metro");
+  });
+
+  it("removes symbols a voice would read out by name, in any language", () => {
+    expect(cleanLine("EXIT | * Gate 4 #", "english")).toBe("EXIT Gate 4");
+  });
+
+  it("composes Hindi into NFC so the voice sees whole letters", () => {
+    const decomposed = "क़"; // क + nukta
+    expect(cleanLine(decomposed, "hindi")).toBe(decomposed.normalize("NFC"));
+  });
+
+  it("drops single words ML Kit was unsure of, keeping the rest of the line", () => {
+    const devanagari: OcrResult = {
+      text: "नई दिल्ली क्ष्ज्ञ स्टेशन",
+      blocks: [
+        {
+          text: "नई दिल्ली क्ष्ज्ञ स्टेशन",
+          frame: { top: 0, left: 0, width: 300, height: 40 },
+          lines: [
+            {
+              text: "नई दिल्ली क्ष्ज्ञ स्टेशन",
+              confidence: 0.8,
+              elements: [
+                { text: "नई", confidence: 0.9 },
+                { text: "दिल्ली", confidence: 0.9 },
+                { text: "क्ष्ज्ञ", confidence: 0.2 },
+                { text: "स्टेशन", confidence: 0.85 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(chooseReading(null, devanagari).lines).toEqual([{ text: "नई दिल्ली स्टेशन", language: "hindi" }]);
   });
 });

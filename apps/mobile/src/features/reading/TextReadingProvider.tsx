@@ -9,7 +9,7 @@ import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 import { looksTooDark, recognizeText, textRecognitionAvailable } from "./recognizeText.ts";
 import { readingText, toSpokenSegments, type Reading } from "@/services/perception/textReading.ts";
-import { HINDI_RATE, hindiVoice } from "@/speech/voices.ts";
+import { HINDI_RATE, HINDI_VOICE_TEST, hindiVoice } from "@/speech/voices.ts";
 import type { TextCameraHandle, TextCameraProps } from "./TextCamera.tsx";
 
 // Text recognition available from anywhere (PS10). "Read text" — said aloud,
@@ -42,6 +42,8 @@ export interface TextReadingApi {
   stop(): void;
   /** Say the last successful reading again. */
   repeat(): void;
+  /** Speak a fixed Hindi sentence with the chosen Hindi voice (PS12). */
+  testHindiVoice(): void;
   /** A screen that has the camera open lends it for reading; returns the "give it back" function. */
   lendCamera(source: PhotoSource): () => void;
 }
@@ -112,6 +114,7 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
       if (segment.language === "english") {
         speech.speak(segment.text);
       } else if (hindi) {
+        devLog("Hindi:", hindi.voice, "|", segment.text);
         speech.speak(segment.text, { language: hindi.language, voice: hindi.voice, rate: HINDI_RATE });
       } else if (!toldNoHindiVoice) {
         // Never let an English voice mangle Hindi: say why it isn't read aloud (it's still on screen).
@@ -198,6 +201,15 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
     else speech.speak(readCopy.nothingToRepeat);
   }
 
+  async function testHindiVoice() {
+    generation.current += 1;
+    speech.stopAll();
+    const hindi = await hindiVoice();
+    devLog("Hindi voice test:", hindi ? hindi.voice : "none installed");
+    if (!hindi) speech.speak(readCopy.noHindiVoice);
+    else speech.speak(HINDI_VOICE_TEST, { language: hindi.language, voice: hindi.voice, rate: HINDI_RATE });
+  }
+
   function lendCamera(source: PhotoSource): () => void {
     lent.current = [...lent.current, source];
     return () => {
@@ -206,9 +218,9 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
   }
 
   // Latest functions without re-creating the context value on every render.
-  const fns = useRef({ readNow, stop, repeat, lendCamera });
+  const fns = useRef({ readNow, stop, repeat, testHindiVoice, lendCamera });
   useEffect(() => {
-    fns.current = { readNow, stop, repeat, lendCamera };
+    fns.current = { readNow, stop, repeat, testHindiVoice, lendCamera };
   });
   const api = useMemo<TextReadingApi>(
     () => ({
@@ -217,6 +229,7 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
       readNow: () => fns.current.readNow(),
       stop: () => fns.current.stop(),
       repeat: () => fns.current.repeat(),
+      testHindiVoice: () => void fns.current.testHindiVoice(),
       lendCamera: (s) => fns.current.lendCamera(s),
     }),
     [status, lastReading],
@@ -231,6 +244,12 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
 }
 
 class CameraRefused extends Error {}
+
+/** Developer log (Metro / logcat, dev builds only): what is spoken in Hindi and with which voice. */
+function devLog(...parts: unknown[]) {
+  // eslint-disable-next-line no-console
+  if (__DEV__ && !process.env.JEST_WORKER_ID) console.log("[cue]", ...parts);
+}
 
 /** The small camera card shown while a voice command takes its photo. */
 function CameraCard({ cameraRef, onReady }: { cameraRef: React.RefObject<TextCameraHandle | null>; onReady: () => void }) {

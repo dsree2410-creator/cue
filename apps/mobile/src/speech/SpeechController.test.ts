@@ -136,3 +136,23 @@ describe("SpeechController priorities", () => {
     expect(controller.getLastSpoken()).toBe(seen[0]);
   });
 });
+
+describe("SpeechController with TalkBack on (PS12)", () => {
+  it("announces through TalkBack normally, but speaks Hindi with its own voice", async () => {
+    const { AccessibilityInfo } = jest.requireActual<typeof import("react-native")>("react-native");
+    jest.spyOn(AccessibilityInfo, "isScreenReaderEnabled").mockResolvedValue(true);
+    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+    const { engine, spoken } = makeFakeEngine();
+    const controller = new SpeechController(engine);
+    await Promise.resolve();
+
+    controller.speak("It says:");
+    expect(announce).toHaveBeenCalledWith("It says:");
+    expect(spoken).toEqual([]);
+
+    controller.stopAll();
+    controller.speak("दिल्ली।", { language: "hi-IN", voice: "hi-in-x-hia-local" });
+    expect(spoken).toEqual(["दिल्ली।"]);
+    jest.restoreAllMocks();
+  });
+});

@@ -31,6 +31,8 @@ export interface OcrLine {
   frame?: OcrFrame;
   /** ML Kit's own 0–1 confidence for the line; absent if the device's ML Kit doesn't report it. */
   confidence?: number;
+  /** The line's words, with ML Kit's confidence for each (patched in, PS10). */
+  elements?: { text: string; confidence?: number }[];
 }
 export interface OcrBlock {
   text: string;
@@ -87,6 +89,52 @@ export function hasDevanagari(text: string): boolean {
 
 function tidy(text: string): string {
   return text.replace(/\s+/g, " ").trim();
+}
+
+/** Below this a single word is dropped from a line (PS12): one misread word spoils a spoken sentence. */
+export const MIN_WORD_CONFIDENCE = 0.4;
+
+/** Symbols a TTS voice reads aloud by name ("vertical bar", "asterisk") — never part of a sign's words. */
+const SPOKEN_AS_NOISE = /[|¦_~^<>{}[\]\\*#=•·●▪■□►◄→←↑↓]/g;
+/** A Devanagari vowel sign, virama or nukta with no letter before it: an OCR fragment. */
+const LONE_MARKS = /^[\u0900-\u0903\u093A-\u094F\u0951-\u0957\u0962\u0963\u200C\u200D]+$/;
+
+/**
+ * Make a recognized line speakable (PS12). For Hindi:
+ *  - Unicode NFC, so a voice sees each letter+mark as one character;
+ *  - the danda "।" that OCR reads as "|", "I" or "l" after Hindi
+ *    words is put back (a voice says "I" or "vertical bar" otherwise);
+ *  - lone vowel signs and stray single Latin letters are dropped.
+ * For every language, symbols a voice reads out by name are removed.
+ */
+export function cleanLine(text: string, language: ReadLanguage): string {
+  let t = text.normalize("NFC");
+  if (language === "hindi") {
+    t = t.replace(/([\u0900-\u097F])\s*[|¦]/g, "$1।");
+    t = t
+      .split(/\s+/)
+      .filter((w) => w && !LONE_MARKS.test(w))
+      .map((w, i, all) => {
+        const nextToHindi = DEVANAGARI.test(all[i - 1] ?? "") || DEVANAGARI.test(all[i + 1] ?? "");
+        if (/^[|Il]$/.test(w) && DEVANAGARI.test(all[i - 1] ?? "")) return "।";
+        if (/^[A-Za-z]$/.test(w) && nextToHindi) return "";
+        return w;
+      })
+      .filter(Boolean)
+      .join(" ")
+      .replace(/\s+।/g, "।");
+  }
+  return tidy(t.replace(SPOKEN_AS_NOISE, " "));
+}
+
+/** The line's text without words ML Kit was unsure of (when it reports per-word confidence). */
+function confidentText(line: OcrLine): string {
+  const els = line.elements;
+  if (!els?.length || els.every((e) => e.confidence === undefined)) return line.text;
+  return els
+    .filter((e) => e.confidence === undefined || e.confidence >= MIN_WORD_CONFIDENCE)
+    .map((e) => e.text)
+    .join(" ");
 }
 
 function area(f: OcrFrame): number {
@@ -152,7 +200,7 @@ function toPlaced(blocks: OcrBlock[], language: ReadLanguage): Placed[] {
     textSize: textSizeOf(block),
     lines: blockLines(block)
       .filter((l) => confident(l, language))
-      .map((l) => tidy(l.text))
+      .map((l) => cleanLine(confidentText(l), language))
       .filter((t) => t && HAS_LETTER_OR_DIGIT.test(t))
       .map((text) => ({ text, language })),
   }));

@@ -43,7 +43,7 @@ export function pickHindiVoice(voices: readonly VoiceInfo[]): VoiceChoice | null
 
 let cached: VoiceChoice | null | undefined;
 
-/** The best installed Hindi voice, or null. An empty voice list (TTS still starting) isn't cached. */
+/** The best installed Hindi voice, or null. "None" isn't cached, so a newly installed voice is picked up. */
 export async function hindiVoice(list: () => Promise<VoiceInfo[]> = Speech.getAvailableVoicesAsync): Promise<VoiceChoice | null> {
   if (cached !== undefined) return cached;
   let voices: VoiceInfo[] = [];
@@ -53,7 +53,8 @@ export async function hindiVoice(list: () => Promise<VoiceInfo[]> = Speech.getAv
     return null;
   }
   const choice = pickHindiVoice(voices);
-  if (voices.length) cached = choice;
+  // Only a found voice is remembered: after the user installs Hindi, the next reading finds it.
+  if (choice) cached = choice;
   return choice;
 }
 
@@ -61,3 +62,7 @@ export async function hindiVoice(list: () => Promise<VoiceInfo[]> = Speech.getAv
 export function resetVoiceCache(): void {
   cached = undefined;
 }
+
+/** A fixed, correctly spelt Hindi sentence (PS12): if this sounds clear, the voice is fine and any
+ * unclear reading comes from the text recognition, not the voice. */
+export const HINDI_VOICE_TEST = "नमस्ते। यह हिंदी आवाज़ की जाँच है। अगर आप यह साफ़ सुन पा रहे हैं, तो आवाज़ ठीक है।";

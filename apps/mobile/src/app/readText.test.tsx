@@ -36,6 +36,7 @@ jest.mock("@/features/reading/recognizeText.ts", () => ({
 const mockHindiVoice = jest.fn(async () => ({ language: "hi-IN", voice: "hi-in-x-hia-local" }) as { language: string; voice: string } | null);
 jest.mock("@/speech/voices.ts", () => ({
   HINDI_RATE: 0.85,
+  HINDI_VOICE_TEST: "नमस्ते। यह हिंदी आवाज़ की जाँच है।",
   hindiVoice: () => mockHindiVoice(),
 }));
 
@@ -126,6 +127,18 @@ describe("ReadTextScreen (PS9/PS10)", () => {
     await waitFor(() => expect(screen.getByText("दिल्ली")).toBeTruthy());
     await waitFor(() => expect(speakSpy).toHaveBeenLastCalledWith(readCopy.noHindiVoice));
     expect(spoken().some(([t]) => t === "दिल्ली।")).toBe(false);
+  });
+
+  it("'Test Hindi voice' speaks a fixed Hindi sentence with the chosen voice (PS12)", async () => {
+    await renderRead();
+    await cameraIsReady();
+    await fireEvent.press(screen.getByText(readCopy.testHindiVoice));
+    await waitFor(() =>
+      expect(speakSpy).toHaveBeenLastCalledWith("नमस्ते। यह हिंदी आवाज़ की जाँच है।", { language: "hi-IN", voice: "hi-in-x-hia-local", rate: 0.85 }),
+    );
+    mockHindiVoice.mockResolvedValue(null);
+    await fireEvent.press(screen.getByText(readCopy.testHindiVoice));
+    await waitFor(() => expect(speakSpy).toHaveBeenLastCalledWith(readCopy.noHindiVoice));
   });
 
   it("has a Stop button under Read text that silences Cue at once", async () => {

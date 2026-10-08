@@ -22,6 +22,9 @@ export const readCopy = {
   // PS11: said instead of letting an English voice read Hindi as gibberish.
   noHindiVoice:
     "There is Hindi text here, but this phone has no Hindi voice. To hear it, add Hindi in your phone's Settings, under Text-to-speech, Google, Install voice data.",
+  // PS12: tells a voice problem from a recognition problem.
+  testHindiVoice: "Test Hindi voice",
+  testHindiVoiceHint: "Plays a short, correctly written Hindi sentence.",
   nothingToRepeat: "There's no text to repeat yet. Say Read text first.",
   nothingFound: "I can't find any text. Move a little closer, hold still, and try again.",
   tooDark: "It's too dark to read. Find more light and try again.",

@@ -82,6 +82,9 @@ export default function ReadTextScreen() {
       </Text>
       <Text style={body}>{readCopy.intro}</Text>
       <Text style={{ ...body, fontSize: typography.fontSize.sm, color: colors.text.muted }}>{readCopy.languages}</Text>
+      <Button tone="outline" size="sm" icon="volume-2" onPress={reader.testHindiVoice} accessibilityHint={readCopy.testHindiVoiceHint}>
+        {readCopy.testHindiVoice}
+      </Button>
 
       {setup === "unavailable" ? <StatusAlert tone="warning" title="Not Available" detail={readCopy.unavailable} chevron={false} /> : null}
       {setup === "noCamera" ? <StatusAlert tone="warning" title="Camera Needed" detail={readCopy.noCamera} chevron={false} /> : null}

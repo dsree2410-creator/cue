@@ -1210,3 +1210,39 @@ is the biggest text near the middle of the view, because it is the nearest.
 
 All JavaScript: **no new EAS build** is needed if the PS10 build is installed; a Metro reload picks it up.
 517 tests, lint, typecheck and an Android bundle pass. Not verified on a device.
+
+## PS12 — Hindi still unclear after PS11: TalkBack bypass, cleaner Hindi text, a voice test (2026-10-08)
+
+**Product-owner report:** the Hindi voice is not improved at all.
+
+**Found: PS11's Hindi voice was never used with TalkBack on.**
+- With TalkBack on and "Cue will pause while TalkBack speaks" enabled (the default), `SpeechController`
+  sent every sentence to `announceForAccessibility`. TalkBack reads that in its own voice, usually
+  English, and ignores the language and voice Cue chose.
+- For blind testers using TalkBack, Hindi was therefore always read by an English voice, before and after
+  PS11. Fix: a sentence that asks for a language or voice now always goes straight to TTS, TalkBack on or
+  not. Everything else still goes through TalkBack as before.
+
+**Cleaner Hindi text** (`cleanLine` in `textReading.ts`). Even a good voice is unintelligible on badly
+recognized text:
+- Unicode NFC, so each letter and its vowel sign reach the voice as one character.
+- The danda "।" that OCR reads as `|`, `I` or `l` after Hindi words is restored. Voices otherwise say
+  "vertical bar" or "I" mid-sentence.
+- Lone vowel signs (OCR fragments) and stray single Latin letters inside Hindi are dropped.
+- In every language, symbols a voice reads out by name (`| * # _ ~ < > [ ] { } =` and bullets/arrows) are
+  removed.
+- **Per-word confidence:** a word ML Kit scores below 0.4 is dropped from its line instead of the whole
+  line being kept or lost. This uses the per-word confidence the PS10 patch exposes, if this ML Kit
+  version reports it.
+
+**"Test Hindi voice" button** on the Text recognition screen. It speaks a fixed, correctly written Hindi
+sentence with the Hindi voice Cue chose, or says that none is installed.
+- **If the test sentence is clear but readings aren't:** the problem is the recognized text, not the
+  voice.
+- **If the test sentence is unclear:** the phone's Hindi voice itself is the problem. Install or update it:
+  Settings → Text-to-speech → Google → Install voice data → Hindi (India).
+
+The dev log now prints each Hindi line spoken and the voice used (`[cue] Hindi: <voice> | <text>`). "No
+Hindi voice" is no longer remembered, so a voice installed mid-session is found on the next reading.
+
+JavaScript only: a Metro reload of the PS10 build picks it up. 525 tests pass. Not verified on a device.
