@@ -228,7 +228,7 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
         busy.current = true;
         try {
           const photo = await cameraRef.current?.takePictureAsync({ shutterSound: false, quality: 0.9 });
-          return photo?.uri ?? null;
+          return photo?.uri ? { uri: photo.uri } : null;
         } finally {
           busy.current = false;
         }

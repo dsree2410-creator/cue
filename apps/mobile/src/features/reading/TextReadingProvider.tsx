@@ -8,7 +8,9 @@ import { readCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 import { looksTooDark, recognizeText, textRecognitionAvailable } from "./recognizeText.ts";
-import { readingText, toSpokenSegments, type Reading } from "@/services/perception/textReading.ts";
+import { readingScore, readingText, toSpokenSegments, type Reading } from "@/services/perception/textReading.ts";
+import type { Size } from "@/services/perception/guide.ts";
+import { cropToGuide } from "./cropToGuide.ts";
 import { HINDI_RATE, HINDI_VOICE_TEST, hindiVoice } from "@/speech/voices.ts";
 import type { TextCameraHandle, TextCameraProps } from "./TextCamera.tsx";
 
@@ -21,9 +23,15 @@ import type { TextCameraHandle, TextCameraProps } from "./TextCamera.tsx";
 // Guiding's), and only when none is does this open a small camera card of
 // its own for the moment it takes.
 
+export interface Photo {
+  uri: string;
+  /** The preview's size on screen, to find the guide box in the photo (PS13). */
+  view?: Size;
+}
+
 export interface PhotoSource {
-  /** A photo's file URI, or null if the camera isn't ready. */
-  takePhoto(): Promise<string | null>;
+  /** A photo, or null if the camera isn't ready. */
+  takePhoto(): Promise<Photo | null>;
 }
 
 export type ReadStatus =
@@ -62,6 +70,13 @@ export function useOptionalTextReading(): TextReadingApi | null {
 }
 
 const CAMERA_READY_TIMEOUT_MS = 6000;
+/** Pause before the second photo, so it isn't the same blur as the first. */
+const SECOND_LOOK_DELAY_MS = 250;
+
+/** Hindi readings, and photos where nothing was found, get a second photo (PS13). */
+export function needsSecondLook(reading: Reading): boolean {
+  return reading.lines.length === 0 || reading.lines.some((l) => l.language === "hindi");
+}
 const PHOTO_TIMEOUT_MS = 8000;
 
 function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
@@ -124,9 +139,13 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function borrowPhoto(): Promise<string | null> {
+  /**
+   * Borrow a camera for one reading: the one already open, else the camera
+   * card, kept open until every photo for this reading is taken.
+   */
+  async function withCamera<T>(use: (take: () => Promise<Photo | null>) => Promise<T>): Promise<T> {
     const source = lent.current[lent.current.length - 1];
-    if (source) return withTimeout(source.takePhoto(), PHOTO_TIMEOUT_MS, "Taking a photo");
+    if (source) return use(() => withTimeout(source.takePhoto(), PHOTO_TIMEOUT_MS, "Taking a photo"));
 
     const status = await services.permissions.getCameraStatus();
     const granted = status === "granted" || (await services.permissions.requestCamera()) === "granted";
@@ -137,11 +156,22 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
     setCardOpen(true);
     try {
       await withTimeout(ready, CAMERA_READY_TIMEOUT_MS, "Opening the camera");
-      return await withTimeout(card.current?.takePhoto() ?? Promise.resolve(null), PHOTO_TIMEOUT_MS, "Taking a photo");
+      return await use(() => withTimeout(card.current?.takePhoto() ?? Promise.resolve(null), PHOTO_TIMEOUT_MS, "Taking a photo"));
     } finally {
       cardReady.current = null;
       setCardOpen(false);
     }
+  }
+
+  /** Read one photo: only the part inside the guide box (PS13), in its own language. */
+  async function readShot(photo: Photo | null, toDelete: string[]): Promise<{ reading: Reading; uri: string }> {
+    if (!photo) throw new Error("No photo");
+    toDelete.push(photo.uri);
+    const crop = await cropToGuide(photo.uri, photo.view ?? null);
+    if (crop) toDelete.push(crop.uri);
+    const reading = await recognizeText(crop?.uri ?? photo.uri, crop?.size ?? null);
+    devLog("read:", readingText(reading) || "(nothing)", "| score", readingScore(reading).toFixed(1));
+    return { reading, uri: photo.uri };
   }
 
   async function readNow() {
@@ -156,11 +186,21 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
     speech.stopAll();
     setStatus({ kind: "reading" });
     speech.speak(readCopy.reading);
-    let uri: string | null = null;
+    const toDelete: string[] = [];
     try {
-      uri = await borrowPhoto();
-      if (!uri) throw new Error("No photo");
-      const reading = await recognizeText(uri);
+      const { reading, uri } = await withCamera(async (take) => {
+        const first = await readShot(await take(), toDelete);
+        // Hindi (and an empty first look) gets a second photo a moment later;
+        // the more confident reading wins, so one blurred frame can't spoil it (PS13).
+        if (!needsSecondLook(first.reading) || myGeneration !== generation.current) return first;
+        await new Promise((r) => setTimeout(r, SECOND_LOOK_DELAY_MS));
+        try {
+          const second = await readShot(await take(), toDelete);
+          return readingScore(second.reading) > readingScore(first.reading) ? second : first;
+        } catch {
+          return first;
+        }
+      });
       const silenced = myGeneration !== generation.current;
       if (reading.lines.length) {
         lastReadingRef.current = reading;
@@ -183,7 +223,7 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
       setStatus({ kind: "error", message });
       if (myGeneration === generation.current) speech.speak(message);
     } finally {
-      if (uri) deletePhoto(uri);
+      toDelete.forEach(deletePhoto);
       busy.current = false;
     }
   }

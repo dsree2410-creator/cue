@@ -4,6 +4,7 @@ import {
   chooseReading,
   cleanLine,
   photoSizeFor,
+  readingScore,
   hasDevanagari,
   readingOrder,
   readingText,
@@ -185,7 +186,7 @@ describe("reading only the main text (PS11)", () => {
   it("needs more certainty for Hindi lines than English ones", () => {
     const devanagari = result(block("दिल्ली", 10, 10, { confidence: MIN_HINDI_LINE_CONFIDENCE - 0.05 }));
     const latin = result(block("Delhi", 300, 10, { confidence: MIN_HINDI_LINE_CONFIDENCE - 0.05 }));
-    expect(chooseReading(latin, devanagari).lines).toEqual([{ text: "Delhi", language: "english" }]);
+    expect(chooseReading(latin, devanagari).lines).toEqual([{ text: "Delhi", language: "english", confidence: MIN_HINDI_LINE_CONFIDENCE - 0.05 }]);
   });
 });
 
@@ -234,6 +235,36 @@ describe("making recognized text speakable (PS12)", () => {
         },
       ],
     };
-    expect(chooseReading(null, devanagari).lines).toEqual([{ text: "नई दिल्ली स्टेशन", language: "hindi" }]);
+    expect(chooseReading(null, devanagari).lines).toEqual([{ text: "नई दिल्ली स्टेशन", language: "hindi", confidence: 0.8 }]);
+  });
+});
+
+describe("one piece of text (PS13)", () => {
+  const photo = { width: 1000, height: 1000 };
+  const at = (text: string, left: number, top: number, size: number): OcrBlock => ({
+    text,
+    frame: { left, top, width: 300, height: size },
+    lines: [{ text, frame: { left, top, width: 300, height: size } }],
+  });
+
+  it("keeps the main text and the lines right next to it, not a second sign elsewhere", () => {
+    const latin = result(
+      at("NO PARKING", 350, 400, 60), // the sign pointed at
+      at("Tow away zone", 350, 470, 50), // its next line
+      at("BUS STOP", 650, 860, 55), // another sign, same size, further down: left out
+    );
+    expect(texts(chooseReading(latin, null, photo, { cropped: true }).lines)).toEqual(["NO PARKING", "Tow away zone"]);
+  });
+
+  it("reads a paragraph whole: each line touches the next", () => {
+    const latin = result(at("Take one tablet", 100, 100, 30), at("twice a day", 100, 140, 30), at("after food", 100, 180, 30));
+    expect(chooseReading(latin, null, photo, { cropped: true }).lines).toHaveLength(3);
+  });
+
+  it("scores readings by confident text, to pick the better of two photos", () => {
+    const sure = { lines: [{ text: "दिल्ली", language: "hindi" as const, confidence: 0.9 }] };
+    const unsure = { lines: [{ text: "दिलली", language: "hindi" as const, confidence: 0.5 }] };
+    expect(readingScore(sure)).toBeGreaterThan(readingScore(unsure));
+    expect(readingScore({ lines: [] })).toBe(0);
   });
 });

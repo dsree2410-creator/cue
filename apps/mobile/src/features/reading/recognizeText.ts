@@ -19,14 +19,16 @@ export function textRecognitionAvailable(): boolean {
  * Kit runs on the phone; the photo and the text never leave it. Throws only
  * if both recognizers fail.
  */
-export async function recognizeText(photoUri: string): Promise<Reading> {
+export async function recognizeText(photoUri: string, cropped: PhotoSize | null = null): Promise<Reading> {
   const [latin, devanagari] = await Promise.all([
     TextRecognition.recognize(photoUri, TextRecognitionScript.LATIN).catch(() => null),
     TextRecognition.recognize(photoUri, TextRecognitionScript.DEVANAGARI).catch(() => null),
   ]);
   if (!latin && !devanagari) throw new Error("Text recognition failed on this photo");
   const results = [latin as OcrResult | null, devanagari as OcrResult | null];
-  // PS11: knowing the photo's size lets Cue keep the text in the middle of the view.
+  // A crop to the guide box (PS13) has a known, upright size; otherwise the
+  // photo's size comes from its header (PS11), checked against ML Kit's coordinates.
+  if (cropped) return chooseReading(results[0]!, results[1]!, cropped, { cropped: true });
   const photo = photoSizeFor(results, await photoSize(photoUri));
   return chooseReading(results[0]!, results[1]!, photo);
 }

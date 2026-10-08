@@ -49,6 +49,8 @@ export type ReadLanguage = "english" | "hindi";
 export interface ReadLine {
   text: string;
   language: ReadLanguage;
+  /** ML Kit's confidence for the line, when reported: used to pick the better of two photos (PS13). */
+  confidence?: number;
 }
 
 export interface Reading {
@@ -72,6 +74,12 @@ export const FOCUS = {
   minSizeOfMain: 0.6,
   /** Text whose middle is outside this central part of the view is background. */
   centralRegion: 0.8,
+  /**
+   * Text belongs with the main text only if it is this close to it — in
+   * lines of the main text's size (PS13). The next lines of the same sign or
+   * paragraph are; a second sign elsewhere in the view is not.
+   */
+  maxGapLines: 1.5,
 } as const;
 /** A Latin block overlapping Hindi text by this much of its own area is a misreading of that Hindi. */
 const OVERLAP_IS_SAME_TEXT = 0.3;
@@ -200,9 +208,9 @@ function toPlaced(blocks: OcrBlock[], language: ReadLanguage): Placed[] {
     textSize: textSizeOf(block),
     lines: blockLines(block)
       .filter((l) => confident(l, language))
-      .map((l) => cleanLine(confidentText(l), language))
-      .filter((t) => t && HAS_LETTER_OR_DIGIT.test(t))
-      .map((text) => ({ text, language })),
+      .map((l) => ({ text: cleanLine(confidentText(l), language), confidence: l.confidence }))
+      .filter((l) => l.text && HAS_LETTER_OR_DIGIT.test(l.text))
+      .map(({ text, confidence }) => (confidence === undefined ? { text, language } : { text, language, confidence })),
   }));
 }
 
@@ -231,14 +239,14 @@ export interface PhotoSize {
  * evenly sized print is kept whole; a sign's big words are kept and the
  * small print and background text around them are not.
  */
-export function focusOnMainText(placed: Placed[], photo: PhotoSize | null): Placed[] {
+export function focusOnMainText(placed: Placed[], photo: PhotoSize | null, centralRegion: number = FOCUS.centralRegion): Placed[] {
   let candidates = placed.filter((p) => p.lines.length);
   if (candidates.length <= 1) return candidates;
 
   const centre = photo ? { x: photo.width / 2, y: photo.height / 2 } : null;
-  if (photo && centre) {
-    const halfW = (photo.width * FOCUS.centralRegion) / 2;
-    const halfH = (photo.height * FOCUS.centralRegion) / 2;
+  if (photo && centre && centralRegion < 1) {
+    const halfW = (photo.width * centralRegion) / 2;
+    const halfH = (photo.height * centralRegion) / 2;
     const central = candidates.filter((p) => {
       const f = p.frame;
       if (!f) return true;
@@ -258,7 +266,35 @@ export function focusOnMainText(placed: Placed[], photo: PhotoSize | null): Plac
     return p.textSize * (1 - Math.min(0.5, Math.hypot(dx, dy)));
   };
   const main = candidates.reduce((best, p) => (score(p) > score(best) ? p : best));
-  return candidates.filter((p) => p.textSize >= main.textSize * FOCUS.minSizeOfMain);
+  const sized = candidates.filter((p) => p.textSize >= main.textSize * FOCUS.minSizeOfMain);
+
+  // One piece of text (PS13): grow outwards from the main text, taking only
+  // text that touches what is already taken.
+  const reach = Math.max(1, main.textSize * FOCUS.maxGapLines);
+  const near = (a: OcrFrame, b: OcrFrame): boolean => {
+    const dx = Math.max(0, Math.max(a.left, b.left) - Math.min(a.left + a.width, b.left + b.width));
+    const dy = Math.max(0, Math.max(a.top, b.top) - Math.min(a.top + a.height, b.top + b.height));
+    return dy <= reach && dx <= reach * 2;
+  };
+  const taken = new Set<Placed>([main]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const p of sized) {
+      if (taken.has(p)) continue;
+      const f = p.frame;
+      if (!f || [...taken].some((t) => t.frame && near(t.frame, f))) {
+        taken.add(p);
+        grew = true;
+      }
+    }
+  }
+  return sized.filter((p) => taken.has(p));
+}
+
+/** How much trustworthy text a reading holds: compares two photos of the same thing (PS13). */
+export function readingScore(reading: Reading): number {
+  return reading.lines.reduce((sum, l) => sum + (l.confidence ?? 0.7) * l.text.replace(/\s/g, "").length, 0);
 }
 
 /** The photo's size, if ML Kit's coordinates are in the same orientation; else null (no centre filtering). */
@@ -279,7 +315,12 @@ export function photoSizeFor(results: (OcrResult | null)[], decoded: PhotoSize |
   return fits(turned) ? turned : null;
 }
 
-export function chooseReading(latin: OcrResult | null, devanagari: OcrResult | null, photo: PhotoSize | null = null): Reading {
+export interface ChooseOptions {
+  /** The photo was already cut down to the guide box (PS13): no further centre filtering. */
+  cropped?: boolean;
+}
+
+export function chooseReading(latin: OcrResult | null, devanagari: OcrResult | null, photo: PhotoSize | null = null, opts: ChooseOptions = {}): Reading {
   const hindiBlocks = (devanagari?.blocks ?? []).filter((b) => hasDevanagari(b.text));
   const hindi = toPlaced(hindiBlocks, "hindi");
   const hindiFrames = hindiBlocks.map((b) => b.frame).filter((f): f is OcrFrame => Boolean(f));
@@ -292,7 +333,7 @@ export function chooseReading(latin: OcrResult | null, devanagari: OcrResult | n
   });
   const english = toPlaced(englishBlocks, "english");
 
-  const lines = focusOnMainText([...hindi, ...english], photo)
+  const lines = focusOnMainText([...hindi, ...english], photo, opts.cropped ? 1 : FOCUS.centralRegion)
     .sort(compare)
     .flatMap((p) => p.lines);
   return { lines };

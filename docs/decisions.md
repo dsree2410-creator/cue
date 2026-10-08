@@ -1246,3 +1246,40 @@ The dev log now prints each Hindi line spoken and the voice used (`[cue] Hindi: 
 Hindi voice" is no longer remembered, so a voice installed mid-session is found on the next reading.
 
 JavaScript only: a Metro reload of the PS10 build picks it up. 525 tests pass. Not verified on a device.
+
+## PS13 — Read only the text in the guide box, one piece of text, a second look for Hindi (2026-10-08)
+
+**Product-owner report:** Cue still reads unnecessary text and should focus on the actual text; Hindi
+accuracy should improve again.
+
+**Why PS11's focus wasn't enough.** It filtered *after* recognition, using ML Kit coordinates matched
+against the photo's size, which could be skipped when the orientation didn't match. It also kept every
+large text anywhere in the view.
+
+**1. Crop to the guide box before recognition** (`features/reading/cropToGuide.ts`,
+`services/perception/guide.ts`).
+- The photo is cut down to exactly the area inside the white guide box. Skia decodes it upright and
+  writes the cut-out as a JPEG; ML Kit reads only that. Text outside the box can't be read at all.
+- The preview shows the photo scaled to fill the view, so the box covers a different share of the photo
+  than of the preview. `guideRegion` maps it using the preview's on-screen size, which the camera reports
+  with each photo.
+- The box and the crop use the same inset (10%).
+- Cameras that don't report their size (Guiding's) use the box inset from the whole photo.
+- If cropping fails, the whole photo is read, with a warning in the log.
+
+**2. One piece of text** (`focusOnMainText`). After the main text is chosen (biggest, nearest the
+centre), only text that touches it is kept: within 1.5 lines of the main text's size, growing outwards.
+- The next lines of the same sign or paragraph are read.
+- A second sign of similar size elsewhere in the box is not.
+
+**3. A second look for Hindi** (`TextReadingProvider`).
+- When the first photo has Hindi, or nothing was found, Cue takes a second photo 0.25 s later and keeps
+  whichever reading has more confident text (`readingScore`: confidence × letters).
+- One blurred or badly lit frame then can't spoil a Hindi reading.
+- English readings found at once still take a single photo. Both photos come from the same camera
+  session, so the camera card doesn't reopen.
+- All photos and crops are deleted afterwards.
+
+The dev log shows each attempt (`[cue] read: … | score …`). JavaScript only (Skia and expo-file-system are
+already in the build): reload the PS10 build. 534 tests and an Android bundle pass. Not verified on a
+device.

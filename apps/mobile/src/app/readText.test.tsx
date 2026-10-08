@@ -13,7 +13,7 @@ import type { Reading } from "@/services/perception/textReading.ts";
 
 // The real camera and ML Kit need a phone. These stand in for them.
 let mockCameraProps: TextCameraProps | null = null;
-const mockTakePhoto = jest.fn(async () => "file:///cache/photo.jpg");
+const mockTakePhoto = jest.fn(async () => ({ uri: "file:///cache/photo.jpg", view: { width: 360, height: 260 } }));
 jest.mock("@/features/reading/TextCamera.tsx", () => ({
   TextCamera: (props: TextCameraProps) => {
     mockCameraProps = props;
@@ -23,12 +23,12 @@ jest.mock("@/features/reading/TextCamera.tsx", () => ({
   },
 }));
 
-const mockRecognize = jest.fn<Promise<Reading>, [string]>();
+const mockRecognize = jest.fn<Promise<Reading>, [string, unknown]>();
 const mockAvailable = jest.fn(() => true);
 const mockTooDark = jest.fn(async () => false);
 jest.mock("@/features/reading/recognizeText.ts", () => ({
   textRecognitionAvailable: () => mockAvailable(),
-  recognizeText: (uri: string) => mockRecognize(uri),
+  recognizeText: (uri: string, cropped: unknown) => mockRecognize(uri, cropped),
   looksTooDark: () => mockTooDark(),
 }));
 
@@ -39,6 +39,14 @@ jest.mock("@/speech/voices.ts", () => ({
   HINDI_VOICE_TEST: "नमस्ते। यह हिंदी आवाज़ की जाँच है।",
   hindiVoice: () => mockHindiVoice(),
 }));
+
+// The crop to the guide box (PS13) needs Skia; here it returns a known cut-out.
+type Crop = { uri: string; size: { width: number; height: number } } | null;
+const mockCrop = jest.fn<Promise<Crop>, [string, unknown]>();
+jest.mock("@/features/reading/cropToGuide.ts", () => ({
+  cropToGuide: (uri: string, view: unknown) => mockCrop(uri, view),
+}));
+const CROP = { uri: "file:///cache/crop.jpg", size: { width: 900, height: 600 } };
 
 jest.mock("expo-file-system", () => ({
   File: jest.fn().mockImplementation(() => ({ delete: jest.fn() })),
@@ -64,6 +72,8 @@ beforeEach(() => {
   mockAvailable.mockReturnValue(true);
   mockTooDark.mockResolvedValue(false);
   mockHindiVoice.mockResolvedValue({ language: "hi-IN", voice: "hi-in-x-hia-local" });
+  mockCrop.mockReset();
+  mockCrop.mockResolvedValue(CROP);
   jest.spyOn(services.permissions, "getCameraStatus").mockResolvedValue("granted");
   speakSpy = jest.spyOn(SpeechController.prototype, "speak");
   stopSpy = jest.spyOn(SpeechController.prototype, "stopAll");
@@ -179,6 +189,40 @@ describe("ReadTextScreen (PS9/PS10)", () => {
     ]);
     await fireEvent.press(screen.getByText(readCopy.readAgain));
     await waitFor(() => expect(mockTakePhoto).toHaveBeenCalledTimes(2));
+  });
+
+  it("reads only what is inside the guide box: the photo is cropped first (PS13)", async () => {
+    mockRecognize.mockResolvedValue(english("EXIT"));
+    await renderRead();
+    await cameraIsReady();
+    await fireEvent.press(screen.getByText(readCopy.readButton));
+    await waitFor(() => expect(screen.getByText("EXIT")).toBeTruthy());
+    expect(mockCrop).toHaveBeenCalledWith("file:///cache/photo.jpg", { width: 360, height: 260 });
+    expect(mockRecognize).toHaveBeenCalledWith(CROP.uri, CROP.size);
+    // English, found at the first look: one photo only.
+    expect(mockTakePhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the whole photo if it can't be cropped", async () => {
+    mockCrop.mockResolvedValue(null);
+    mockRecognize.mockResolvedValue(english("EXIT"));
+    await renderRead();
+    await cameraIsReady();
+    await fireEvent.press(screen.getByText(readCopy.readButton));
+    await waitFor(() => expect(screen.getByText("EXIT")).toBeTruthy());
+    expect(mockRecognize).toHaveBeenCalledWith("file:///cache/photo.jpg", null);
+  });
+
+  it("takes a second photo for Hindi and keeps the more confident reading (PS13)", async () => {
+    mockRecognize
+      .mockResolvedValueOnce({ lines: [{ text: "दिलली", language: "hindi", confidence: 0.55 }] })
+      .mockResolvedValueOnce({ lines: [{ text: "दिल्ली", language: "hindi", confidence: 0.92 }] });
+    await renderRead();
+    await cameraIsReady();
+    await fireEvent.press(screen.getByText(readCopy.readButton));
+    await waitFor(() => expect(screen.getByText("दिल्ली")).toBeTruthy());
+    expect(mockTakePhoto).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("दिलली")).toBeNull();
   });
 
   it("says plainly when it finds no text, or that it's too dark, never a guess", async () => {
