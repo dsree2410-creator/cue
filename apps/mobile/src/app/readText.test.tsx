@@ -32,6 +32,13 @@ jest.mock("@/features/reading/recognizeText.ts", () => ({
   looksTooDark: () => mockTooDark(),
 }));
 
+// The phone's installed voices (PS11): a Hindi voice is present unless a test says otherwise.
+const mockHindiVoice = jest.fn(async () => ({ language: "hi-IN", voice: "hi-in-x-hia-local" }) as { language: string; voice: string } | null);
+jest.mock("@/speech/voices.ts", () => ({
+  HINDI_RATE: 0.85,
+  hindiVoice: () => mockHindiVoice(),
+}));
+
 jest.mock("expo-file-system", () => ({
   File: jest.fn().mockImplementation(() => ({ delete: jest.fn() })),
 }));
@@ -55,6 +62,7 @@ beforeEach(() => {
   mockRecognize.mockReset();
   mockAvailable.mockReturnValue(true);
   mockTooDark.mockResolvedValue(false);
+  mockHindiVoice.mockResolvedValue({ language: "hi-IN", voice: "hi-in-x-hia-local" });
   jest.spyOn(services.permissions, "getCameraStatus").mockResolvedValue("granted");
   speakSpy = jest.spyOn(SpeechController.prototype, "speak");
   stopSpy = jest.spyOn(SpeechController.prototype, "stopAll");
@@ -64,7 +72,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-const spoken = () => speakSpy.mock.calls.map(([text, opts]) => [text, opts?.language]);
+const spoken = () => speakSpy.mock.calls.map(([text, opts]) => [text, opts?.voice]);
 
 describe("ReadTextScreen (PS9/PS10)", () => {
   it("explains how to aim, mentions the voice commands, and says which languages it reads", async () => {
@@ -99,10 +107,25 @@ describe("ReadTextScreen (PS9/PS10)", () => {
     await cameraIsReady();
     await fireEvent.press(screen.getByText(readCopy.readButton));
     await waitFor(() => expect(screen.getByText("प्लेटफ़ॉर्म ३")).toBeTruthy());
-    expect(spoken().slice(-2)).toEqual([
-      ["Platform 3.", undefined],
-      ["प्लेटफ़ॉर्म ३।", "hi-IN"],
-    ]);
+    await waitFor(() =>
+      expect(spoken().slice(-2)).toEqual([
+        ["Platform 3.", undefined],
+        ["प्लेटफ़ॉर्म ३।", "hi-in-x-hia-local"],
+      ]),
+    );
+    // A chosen, installed Hindi voice, a little slower than normal.
+    expect(speakSpy).toHaveBeenLastCalledWith("प्लेटफ़ॉर्म ३।", { language: "hi-IN", voice: "hi-in-x-hia-local", rate: 0.85 });
+  });
+
+  it("never lets an English voice read Hindi: says a Hindi voice is needed instead (PS11)", async () => {
+    mockHindiVoice.mockResolvedValue(null);
+    mockRecognize.mockResolvedValue({ lines: [{ text: "दिल्ली", language: "hindi" }] });
+    await renderRead();
+    await cameraIsReady();
+    await fireEvent.press(screen.getByText(readCopy.readButton));
+    await waitFor(() => expect(screen.getByText("दिल्ली")).toBeTruthy());
+    await waitFor(() => expect(speakSpy).toHaveBeenLastCalledWith(readCopy.noHindiVoice));
+    expect(spoken().some(([t]) => t === "दिल्ली।")).toBe(false);
   });
 
   it("has a Stop button under Read text that silences Cue at once", async () => {

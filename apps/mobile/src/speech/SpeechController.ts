@@ -19,6 +19,10 @@ export interface SpeakOptions {
   /** A TTS voice language for this sentence only, e.g. "hi-IN" for text
    * read aloud in Hindi (PS9). Default: the app's preferred English voice. */
   language?: string;
+  /** A specific installed TTS voice (identifier), e.g. a chosen Hindi voice (PS11). */
+  voice?: string;
+  /** Speaking rate; 1 is normal. */
+  rate?: number;
 }
 
 interface QueueItem {
@@ -28,17 +32,19 @@ interface QueueItem {
   maxAgeMs?: number;
   onDone?: () => void;
   language?: string;
+  voice?: string;
+  rate?: number;
 }
 
 export interface SpeechEngine {
-  speak(text: string, opts: { language?: string; onDone: () => void; onStopped: () => void; onError: () => void }): void;
+  speak(text: string, opts: { language?: string; voice?: string; rate?: number; onDone: () => void; onStopped: () => void; onError: () => void }): void;
   stop(): void;
   getAvailableVoicesAsync?: () => Promise<{ language: string; identifier: string }[]>;
 }
 
 const defaultEngine: SpeechEngine = {
-  speak: (text, { language, onDone, onStopped, onError }) => {
-    Speech.speak(text, { language, onDone, onStopped, onError });
+  speak: (text, { language, voice, rate, onDone, onStopped, onError }) => {
+    Speech.speak(text, { language, voice, rate, onDone, onStopped, onError });
   },
   stop: () => Speech.stop(),
   getAvailableVoicesAsync: () => Speech.getAvailableVoicesAsync(),
@@ -106,11 +112,22 @@ export class SpeechController {
     return this.speaking ? this.lastSpoken : null;
   }
 
+  private recent: { text: string; at: number }[] = [];
+
+  /** Everything Cue said in the last `windowMs` (and what it is saying now),
+   * so a voice command can tell Cue's own words from the user's (PS11). */
+  recentlySaid(windowMs = 15_000): string | null {
+    const since = Date.now() - windowMs;
+    this.recent = this.recent.filter((r) => r.at >= since);
+    const texts = this.recent.map((r) => r.text);
+    return texts.length ? texts.join(" ") : null;
+  }
+
   /** Plain routine/danger/emergency speech — validation errors, navigation
    * confirmations, status lines. */
   speak(text: string, options: SpeakOptions = {}): void {
     const priority = options.priority ?? "routine";
-    const item: QueueItem = { text, priority, createdAt: Date.now(), maxAgeMs: options.maxAgeMs, onDone: options.onDone, language: options.language };
+    const item: QueueItem = { text, priority, createdAt: Date.now(), maxAgeMs: options.maxAgeMs, onDone: options.onDone, language: options.language, voice: options.voice, rate: options.rate };
 
     if (priority === "emergency") {
       this.queue = [];
@@ -173,6 +190,7 @@ export class SpeechController {
     this.speaking = true;
     this.currentPriority = item.priority;
     this.lastSpoken = item.text;
+    this.recent.push({ text: item.text, at: Date.now() });
     this.listeners.forEach((l) => l(item.text));
 
     let finished = false;
@@ -204,6 +222,8 @@ export class SpeechController {
 
     this.engine.speak(item.text, {
       language: item.language ?? this.preferredLanguage,
+      voice: item.voice,
+      rate: item.rate,
       onDone: finish,
       onStopped: finish,
       onError: finish,

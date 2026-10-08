@@ -1,6 +1,8 @@
 import {
+  MIN_HINDI_LINE_CONFIDENCE,
   MIN_LINE_CONFIDENCE,
   chooseReading,
+  photoSizeFor,
   hasDevanagari,
   readingOrder,
   readingText,
@@ -87,7 +89,7 @@ describe("chooseReading: each language from its own recognizer (PS10)", () => {
 });
 
 describe("speaking each language in its own voice", () => {
-  it("groups consecutive lines by language and pauses between lines", () => {
+  it("groups consecutive English lines, speaks Hindi line by line, and pauses between lines", () => {
     const segments = toSpokenSegments({
       lines: [
         { text: "Platform 3", language: "english" },
@@ -101,11 +103,87 @@ describe("speaking each language in its own voice", () => {
       { text: "प्लेटफ़ॉर्म ३।", language: "hindi" },
       { text: "Exit.", language: "english" },
     ]);
+    expect(
+      toSpokenSegments({
+        lines: [
+          { text: "दिल्ली", language: "hindi" },
+          { text: "मुंबई", language: "hindi" },
+        ],
+      }),
+    ).toEqual([
+      { text: "दिल्ली।", language: "hindi" },
+      { text: "मुंबई।", language: "hindi" },
+    ]);
     expect(voiceFor("hindi")).toBe("hi-IN");
     expect(voiceFor("english")).toBeUndefined();
   });
 
   it("joins the text for the screen and the log", () => {
     expect(readingText({ lines: [{ text: "EXIT", language: "english" }, { text: "निकास", language: "hindi" }] })).toBe("EXIT / निकास");
+  });
+});
+
+describe("reading only the main text (PS11)", () => {
+  const photo = { width: 1000, height: 1600 };
+  // A block of `lines` lines, each `size` px tall, centred at (cx, cy).
+  const at = (text: string, cx: number, cy: number, size: number, lines = 1): OcrBlock => {
+    const height = size * lines;
+    const width = 300;
+    return {
+      text,
+      frame: { left: cx - width / 2, top: cy - height / 2, width, height },
+      lines: Array.from({ length: lines }, (_, i) => ({
+        text: lines === 1 ? text : `${text} ${i + 1}`,
+        frame: { left: cx - width / 2, top: cy - height / 2 + i * size, width, height: size },
+      })),
+    };
+  };
+
+  it("keeps the big text in the middle and drops small print and background text", () => {
+    const latin = result(
+      at("PHARMACY", 500, 800, 90), // the sign the user points at
+      at("Open 9 to 9", 500, 900, 60), // its own second line, a bit smaller: kept
+      at("Licence no. 44/2021", 500, 980, 20), // fine print: dropped
+      at("SALE 50%", 950, 100, 80), // a poster at the edge of the view: dropped
+    );
+    expect(texts(chooseReading(latin, null, photo).lines)).toEqual(["PHARMACY", "Open 9 to 9"]);
+  });
+
+  it("reads a page of evenly sized print whole", () => {
+    const latin = result(at("Take one tablet", 500, 700, 30, 3), at("after food", 500, 820, 30, 2));
+    expect(chooseReading(latin, null, photo).lines).toHaveLength(5);
+  });
+
+  it("without the photo's size, still prefers the biggest text", () => {
+    const latin = result(at("EXIT", 500, 800, 100), at("Fire door keep shut", 500, 950, 25));
+    expect(texts(chooseReading(latin, null, null).lines)).toEqual(["EXIT"]);
+  });
+
+  it("keeps everything when all of it is off-centre (still what the user pointed at)", () => {
+    const latin = result(at("Gate 4", 60, 60, 50));
+    expect(texts(chooseReading(latin, null, photo).lines)).toEqual(["Gate 4"]);
+  });
+
+  it("works on mixed Hindi and English main text", () => {
+    const latin = result(at("Platform 3", 500, 760, 70), at("small notice", 500, 1100, 20));
+    const devanagari = result(at("प्लेटफ़ॉर्म ३", 500, 860, 70));
+    expect(chooseReading(latin, devanagari, photo).lines).toEqual([
+      { text: "Platform 3", language: "english" },
+      { text: "प्लेटफ़ॉर्म ३", language: "hindi" },
+    ]);
+  });
+
+  it("matches the photo's orientation to ML Kit's coordinates, or skips centre filtering", () => {
+    const r = result(at("X", 1400, 500, 50));
+    // Coordinates run past the width: the photo is the other way round.
+    expect(photoSizeFor([r], { width: 1000, height: 1600 })).toEqual({ width: 1600, height: 1000 });
+    expect(photoSizeFor([r], { width: 100, height: 100 })).toBeNull();
+    expect(photoSizeFor([r], null)).toBeNull();
+  });
+
+  it("needs more certainty for Hindi lines than English ones", () => {
+    const devanagari = result(block("दिल्ली", 10, 10, { confidence: MIN_HINDI_LINE_CONFIDENCE - 0.05 }));
+    const latin = result(block("Delhi", 300, 10, { confidence: MIN_HINDI_LINE_CONFIDENCE - 0.05 }));
+    expect(chooseReading(latin, devanagari).lines).toEqual([{ text: "Delhi", language: "english" }]);
   });
 });

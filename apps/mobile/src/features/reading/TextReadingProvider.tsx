@@ -8,7 +8,8 @@ import { readCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 import { looksTooDark, recognizeText, textRecognitionAvailable } from "./recognizeText.ts";
-import { readingText, toSpokenSegments, voiceFor, type Reading } from "@/services/perception/textReading.ts";
+import { readingText, toSpokenSegments, type Reading } from "@/services/perception/textReading.ts";
+import { HINDI_RATE, hindiVoice } from "@/speech/voices.ts";
 import type { TextCameraHandle, TextCameraProps } from "./TextCamera.tsx";
 
 // Text recognition available from anywhere (PS10). "Read text" — said aloud,
@@ -100,10 +101,23 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
   const card = useRef<TextCameraHandle>(null);
   const cardReady = useRef<(() => void) | null>(null);
 
-  function speakReading(reading: Reading) {
+  /** Speak a reading, each language in its own voice (PS10/PS11). Nothing if Stop came first. */
+  async function speakReading(reading: Reading, forGeneration: number) {
+    const segments = toSpokenSegments(reading);
+    const hindi = segments.some((s) => s.language === "hindi") ? await hindiVoice() : null;
+    if (forGeneration !== generation.current) return;
     speech.speak(readCopy.saysPrefix);
-    for (const segment of toSpokenSegments(reading)) {
-      speech.speak(segment.text, { language: voiceFor(segment.language) });
+    let toldNoHindiVoice = false;
+    for (const segment of segments) {
+      if (segment.language === "english") {
+        speech.speak(segment.text);
+      } else if (hindi) {
+        speech.speak(segment.text, { language: hindi.language, voice: hindi.voice, rate: HINDI_RATE });
+      } else if (!toldNoHindiVoice) {
+        // Never let an English voice mangle Hindi: say why it isn't read aloud (it's still on screen).
+        toldNoHindiVoice = true;
+        speech.speak(readCopy.noHindiVoice);
+      }
     }
   }
 
@@ -150,7 +164,7 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
         setLastReading(reading);
         setStatus({ kind: "result", reading });
         activityLog.push({ tone: "info", title: readCopy.logTitle, detail: readingText(reading), time: nowClock() });
-        if (!silenced) speakReading(reading);
+        if (!silenced) await speakReading(reading, myGeneration);
       } else {
         const message = (await looksTooDark(uri)) ? readCopy.tooDark : readCopy.nothingFound;
         setStatus({ kind: "nothing", message });
@@ -178,8 +192,9 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
 
   function repeat() {
     const reading = lastReadingRef.current;
+    generation.current += 1;
     speech.stopAll();
-    if (reading) speakReading(reading);
+    if (reading) void speakReading(reading, generation.current);
     else speech.speak(readCopy.nothingToRepeat);
   }
 

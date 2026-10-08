@@ -64,6 +64,12 @@ export function VoiceCommandListener() {
     const loop = new ListenLoop({
       recognizer,
       cueIsSaying: () => speech.currentlySaying(),
+      cueRecentlySaid: () => speech.recentlySaid(),
+      // Developer log: what the recognizer heard (Metro / logcat), for tuning on the phone.
+      onHeard: (transcripts) => {
+        // eslint-disable-next-line no-console
+        if (__DEV__ && !process.env.JEST_WORKER_ID) console.log("[cue] heard:", transcripts.join(" | "));
+      },
       onCommand: (command) => {
         if (command === "readText") void reader.readNow();
         else if (command === "stop") reader.stop();

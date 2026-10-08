@@ -7,7 +7,7 @@
 // No React or native modules: the recognizer is passed in, so this is
 // unit-tested with a fake.
 
-import { COMMAND_HINTS, CommandGate, parseAlternatives, type VoiceCommand } from "./voiceCommands.ts";
+import { COMMAND_HINTS, CommandGate, hearsStop, parseAlternatives, type VoiceCommand } from "./voiceCommands.ts";
 
 export interface RecognizerResult {
   isFinal: boolean;
@@ -26,8 +26,12 @@ export interface Recognizer {
 export interface ListenLoopOptions {
   recognizer: Recognizer;
   onCommand: (command: VoiceCommand) => void;
-  /** What Cue is saying right now (to ignore its own voice), or null. */
+  /** What Cue is saying right now (to ignore its own voice), or null when silent. */
   cueIsSaying: () => string | null;
+  /** Everything Cue said in the last few seconds, for telling its own "stop" from the user's. */
+  cueRecentlySaid?: () => string | null;
+  /** Every result, for the developer log. */
+  onHeard?: (transcripts: string[]) => void;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (t: unknown) => void;
@@ -36,7 +40,8 @@ export interface ListenLoopOptions {
 /** Languages tried in order: Indian English first, then US English (more often installed on-device). */
 export const COMMAND_LANGUAGES = ["en-IN", "en-US"] as const;
 const QUICK_RESTART_MS = 250;
-const MAX_BACKOFF_MS = 30_000;
+/** Kept short (PS11): a long pause after errors left Cue deaf to "stop" while it was speaking. */
+const MAX_BACKOFF_MS = 5_000;
 /** Errors that mean listening can't work until something changes (permission, no recognizer). */
 const FATAL = new Set(["not-allowed", "service-not-allowed", "audio-capture"]);
 
@@ -107,11 +112,17 @@ export class ListenLoop {
 
   private handleResult(res: RecognizerResult): void {
     this.failures = 0;
+    this.opts.onHeard?.(res.transcripts);
+    // "Stop" acts the moment it is heard, even inside a longer sentence (PS11).
+    const recent = (this.opts.cueRecentlySaid ?? this.opts.cueIsSaying)();
+    if (hearsStop(res.transcripts, recent)) {
+      if (this.gate.accept("stop", "stop", this.now(), null)) this.opts.onCommand("stop");
+      return;
+    }
     const command = parseAlternatives(res.transcripts);
     if (!command) return;
-    // "Stop" must act while it is still being heard; the others wait for the
-    // finished phrase so "read text messages" is never "read text".
-    if (command !== "stop" && !res.isFinal) return;
+    // The others wait for the finished phrase so "read text messages" is never "read text".
+    if (!res.isFinal) return;
     if (!this.gate.accept(command, res.transcripts[0] ?? "", this.now(), this.opts.cueIsSaying())) return;
     this.opts.onCommand(command);
   }
@@ -136,8 +147,10 @@ export class ListenLoop {
       this.cancelTimer();
       return;
     }
-    // "no-speech" after silence is normal; anything else counts as a failure.
-    if (code !== "no-speech") this.failures += 1;
+    // "no-speech" after silence is normal. An error while Cue is speaking is
+    // usually the recognizer losing the audio to Cue's voice: restart quickly
+    // so "stop" is still heard, without backing off.
+    if (code !== "no-speech" && !this.opts.cueIsSaying()) this.failures += 1;
     this.scheduleRestart();
   }
 

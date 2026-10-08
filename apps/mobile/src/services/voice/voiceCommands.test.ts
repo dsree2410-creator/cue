@@ -1,4 +1,4 @@
-import { CommandGate, normalise, parseAlternatives, parseCommand } from "./voiceCommands.ts";
+import { CommandGate, hearsStop, normalise, parseAlternatives, parseCommand } from "./voiceCommands.ts";
 
 describe("parseCommand", () => {
   it("understands the three commands and common ways of saying them", () => {
@@ -43,5 +43,19 @@ describe("CommandGate", () => {
     expect(gate.accept("stop", "stop", 1000, "It says: STOP. Look both ways.")).toBe(false);
     // But a real "stop" while Cue reads something else works.
     expect(gate.accept("stop", "stop", 2000, "It says: Platform 3. Trains to Central.")).toBe(true);
+  });
+});
+
+describe("hearsStop (PS11)", () => {
+  it("hears 'stop' anywhere, even mixed with Cue's own reading", () => {
+    expect(hearsStop(["platform 3 trains to central stop"], "Platform 3. Trains to Central.")).toBe(true);
+    expect(hearsStop(["stop reading"], null)).toBe(true);
+    expect(hearsStop(["Ruko"], null)).toBe(true);
+    expect(hearsStop(["read text"], null)).toBe(false);
+  });
+
+  it("doesn't stop on Cue reading a STOP sign aloud, but does when the user also says it", () => {
+    expect(hearsStop(["stop look both ways"], "It says: STOP. Look both ways.")).toBe(false);
+    expect(hearsStop(["stop look both ways stop"], "It says: STOP. Look both ways.")).toBe(true);
   });
 });

@@ -79,6 +79,21 @@ describe("ListenLoop", () => {
     expect(t.commands).toEqual([]);
   });
 
+  it("hears 'stop' inside a sentence mixed with Cue's reading (PS11)", () => {
+    const t = setup("Platform 3. Trains to Central.");
+    t.loop.resume();
+    t.hear({ isFinal: false, transcripts: ["trains to central stop"] });
+    expect(t.commands).toEqual(["stop"]);
+  });
+
+  it("restarts quickly after an error while Cue is speaking, so 'stop' is still heard (PS11)", () => {
+    const t = setup("Platform 3.");
+    t.loop.resume();
+    t.fail("audio");
+    t.fail("audio");
+    expect(t.runTimers()).toEqual([250]);
+  });
+
   it("restarts quickly after the recognizer ends on its own", () => {
     const t = setup();
     t.loop.resume();
@@ -94,8 +109,12 @@ describe("ListenLoop", () => {
     expect(t.runTimers()).toEqual([1000]);
     t.fail("network");
     expect(t.runTimers()).toEqual([2000]);
+    t.fail("network");
+    t.runTimers();
+    t.fail("network");
+    expect(t.runTimers()).toEqual([5000]); // never deaf for long
     t.fail("no-speech"); // silence is normal, not a failure
-    expect(t.runTimers()).toEqual([2000]);
+    expect(t.runTimers()).toEqual([5000]);
     t.hear({ isFinal: true, transcripts: ["hello"] });
     t.end();
     expect(t.runTimers()).toEqual([250]);

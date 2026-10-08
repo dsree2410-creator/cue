@@ -56,6 +56,21 @@ export interface Reading {
 
 /** Below this, ML Kit is guessing: drop the line rather than speak a guess. Starting value, tune on the phone (P9). */
 export const MIN_LINE_CONFIDENCE = 0.5;
+/** Hindi needs more certainty (PS11): a misread matra makes a word unrecognisable when spoken. */
+export const MIN_HINDI_LINE_CONFIDENCE = 0.6;
+
+/**
+ * Reading only the main text (PS11): the text the user is pointing at is
+ * the biggest text near the middle of the view — it is the nearest. Small
+ * or off-to-the-side text (background posters, fine print, other signs) is
+ * left out. Starting values; tune on the phone (P9).
+ */
+export const FOCUS = {
+  /** Keep text at least this big compared with the main text. */
+  minSizeOfMain: 0.6,
+  /** Text whose middle is outside this central part of the view is background. */
+  centralRegion: 0.8,
+} as const;
 /** A Latin block overlapping Hindi text by this much of its own area is a misreading of that Hindi. */
 const OVERLAP_IS_SAME_TEXT = 0.3;
 /** Blocks whose tops are within this fraction of the taller one's height count as the same row. */
@@ -86,8 +101,9 @@ function overlapFraction(a: OcrFrame, b: OcrFrame): number {
   return (w * h) / Math.max(1, area(a));
 }
 
-function confident(line: OcrLine): boolean {
-  return line.confidence === undefined || line.confidence >= MIN_LINE_CONFIDENCE;
+function confident(line: OcrLine, language: ReadLanguage): boolean {
+  const min = language === "hindi" ? MIN_HINDI_LINE_CONFIDENCE : MIN_LINE_CONFIDENCE;
+  return line.confidence === undefined || line.confidence >= min;
 }
 
 function blockLines(block: OcrBlock): OcrLine[] {
@@ -97,6 +113,21 @@ function blockLines(block: OcrBlock): OcrLine[] {
 interface Placed {
   frame?: OcrFrame;
   lines: ReadLine[];
+  /** Typical height of one line of this block's text, in pixels: how big (how near) the text is. */
+  textSize: number;
+}
+
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)]!;
+}
+
+function textSizeOf(block: OcrBlock): number {
+  const heights = block.lines.map((l) => l.frame?.height ?? 0).filter((h) => h > 0);
+  if (heights.length) return median(heights);
+  const h = block.frame?.height ?? 0;
+  return h / Math.max(1, block.lines.length);
 }
 
 function compare(a: Placed, b: Placed): number {
@@ -118,8 +149,9 @@ export function readingOrder(result: OcrResult, language: ReadLanguage = "englis
 function toPlaced(blocks: OcrBlock[], language: ReadLanguage): Placed[] {
   return blocks.map((block) => ({
     frame: block.frame,
+    textSize: textSizeOf(block),
     lines: blockLines(block)
-      .filter(confident)
+      .filter((l) => confident(l, language))
       .map((l) => tidy(l.text))
       .filter((t) => t && HAS_LETTER_OR_DIGIT.test(t))
       .map((text) => ({ text, language })),
@@ -138,7 +170,68 @@ function toPlaced(blocks: OcrBlock[], language: ReadLanguage): Placed[] {
  *    ran: the Latin model reads English better. If the Latin pass failed,
  *    they are used rather than reading nothing.
  */
-export function chooseReading(latin: OcrResult | null, devanagari: OcrResult | null): Reading {
+export interface PhotoSize {
+  width: number;
+  height: number;
+}
+
+/**
+ * Keep only the main text (PS11). With the photo's size known, text whose
+ * middle lies outside the central part of the view is dropped first. Then
+ * the main block is the biggest text, favouring text nearer the centre, and
+ * only text at least FOCUS.minSizeOfMain of its size is kept. A page of
+ * evenly sized print is kept whole; a sign's big words are kept and the
+ * small print and background text around them are not.
+ */
+export function focusOnMainText(placed: Placed[], photo: PhotoSize | null): Placed[] {
+  let candidates = placed.filter((p) => p.lines.length);
+  if (candidates.length <= 1) return candidates;
+
+  const centre = photo ? { x: photo.width / 2, y: photo.height / 2 } : null;
+  if (photo && centre) {
+    const halfW = (photo.width * FOCUS.centralRegion) / 2;
+    const halfH = (photo.height * FOCUS.centralRegion) / 2;
+    const central = candidates.filter((p) => {
+      const f = p.frame;
+      if (!f) return true;
+      const cx = f.left + f.width / 2;
+      const cy = f.top + f.height / 2;
+      return Math.abs(cx - centre.x) <= halfW && Math.abs(cy - centre.y) <= halfH;
+    });
+    // If everything is off-centre, the user is still pointing at something: keep it all.
+    if (central.length) candidates = central;
+  }
+
+  const score = (p: Placed): number => {
+    if (!centre || !photo || !p.frame) return p.textSize;
+    const dx = (p.frame.left + p.frame.width / 2 - centre.x) / photo.width;
+    const dy = (p.frame.top + p.frame.height / 2 - centre.y) / photo.height;
+    // Up to half the weight lost at the edge of the view.
+    return p.textSize * (1 - Math.min(0.5, Math.hypot(dx, dy)));
+  };
+  const main = candidates.reduce((best, p) => (score(p) > score(best) ? p : best));
+  return candidates.filter((p) => p.textSize >= main.textSize * FOCUS.minSizeOfMain);
+}
+
+/** The photo's size, if ML Kit's coordinates are in the same orientation; else null (no centre filtering). */
+export function photoSizeFor(results: (OcrResult | null)[], decoded: PhotoSize | null): PhotoSize | null {
+  if (!decoded) return null;
+  let maxRight = 0;
+  let maxBottom = 0;
+  for (const r of results) {
+    for (const b of r?.blocks ?? []) {
+      if (!b.frame) continue;
+      maxRight = Math.max(maxRight, b.frame.left + b.frame.width);
+      maxBottom = Math.max(maxBottom, b.frame.top + b.frame.height);
+    }
+  }
+  const fits = (s: PhotoSize) => maxRight <= s.width * 1.02 && maxBottom <= s.height * 1.02;
+  if (fits(decoded)) return decoded;
+  const turned = { width: decoded.height, height: decoded.width };
+  return fits(turned) ? turned : null;
+}
+
+export function chooseReading(latin: OcrResult | null, devanagari: OcrResult | null, photo: PhotoSize | null = null): Reading {
   const hindiBlocks = (devanagari?.blocks ?? []).filter((b) => hasDevanagari(b.text));
   const hindi = toPlaced(hindiBlocks, "hindi");
   const hindiFrames = hindiBlocks.map((b) => b.frame).filter((f): f is OcrFrame => Boolean(f));
@@ -151,8 +244,7 @@ export function chooseReading(latin: OcrResult | null, devanagari: OcrResult | n
   });
   const english = toPlaced(englishBlocks, "english");
 
-  const lines = [...hindi, ...english]
-    .filter((p) => p.lines.length)
+  const lines = focusOnMainText([...hindi, ...english], photo)
     .sort(compare)
     .flatMap((p) => p.lines);
   return { lines };
@@ -169,7 +261,7 @@ export interface SpokenSegment {
 }
 
 /**
- * What to say, as a few utterances: consecutive lines in the same language
+ * What to say, as a few utterances: consecutive English lines
  * are joined (with a pause between lines) so each is spoken by one voice in
  * its own language. Mixed text alternates voices; nothing is translated.
  */
@@ -178,7 +270,9 @@ export function toSpokenSegments(reading: Reading): SpokenSegment[] {
   for (const line of reading.lines) {
     const sentence = /[.!?।]$/.test(line.text) ? line.text : `${line.text}${line.language === "hindi" ? "।" : "."}`;
     const last = segments[segments.length - 1];
-    if (last && last.language === line.language) last.text = `${last.text} ${sentence}`;
+    // Hindi is spoken one line at a time (PS11): a clear pause between lines
+    // keeps the slower Hindi voice easy to follow.
+    if (last && last.language === line.language && line.language === "english") last.text = `${last.text} ${sentence}`;
     else segments.push({ text: sentence, language: line.language });
   }
   return segments;

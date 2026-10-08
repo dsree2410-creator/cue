@@ -68,11 +68,11 @@ describe("VoiceCommandListener (PS10)", () => {
     await render();
     await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
     expect(mockSpeech.start).toHaveBeenCalledWith(
-      expect.objectContaining({ lang: "en-IN", continuous: true, requiresOnDeviceRecognition: true, contextualStrings: ["read text", "stop", "repeat"] }),
+      expect.objectContaining({ lang: "en-IN", continuous: true, requiresOnDeviceRecognition: true, contextualStrings: ["read text", "stop", "stop reading", "repeat"] }),
     );
   });
 
-  it("runs 'Read text', 'Stop' and 'Repeat' — and ignores other speech", async () => {
+  it("runs 'Read text', 'Stop' and 'Repeat'", async () => {
     const speak = jest.spyOn(SpeechController.prototype, "speak");
     const stopAll = jest.spyOn(SpeechController.prototype, "stopAll");
     await render();
@@ -89,11 +89,20 @@ describe("VoiceCommandListener (PS10)", () => {
     await act(async () => say("repeat"));
     expect(speak).toHaveBeenLastCalledWith(readCopy.nothingToRepeat);
 
+    // "Read text" / "Repeat" must be the whole phrase…
     speak.mockClear();
-    stopAll.mockClear();
-    await act(async () => say("the bus stop is over there"));
+    await act(async () => say("can you read text messages"));
+    await act(async () => say("don't repeat that mistake"));
     expect(speak).not.toHaveBeenCalled();
-    expect(stopAll).not.toHaveBeenCalled();
+  });
+
+  it("hears 'stop' even inside Cue's own reading picked up by the microphone (PS11)", async () => {
+    const stopAll = jest.spyOn(SpeechController.prototype, "stopAll");
+    await render();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    stopAll.mockClear();
+    await act(async () => say("platform 3 trains to central stop", false));
+    expect(stopAll).toHaveBeenCalled();
   });
 
   it("does nothing without the microphone permission from setup, and never asks for it", async () => {

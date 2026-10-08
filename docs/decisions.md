@@ -1162,3 +1162,51 @@ locally and on EAS.
 commands with and without earphones, battery use of continuous listening, and the Android microphone
 indicator being on whenever Cue is open (expected). A new EAS development build is needed: two native
 changes (the patched ML Kit wrapper and expo-speech-recognition).
+
+## PS11 — Device-test fixes: voice "Stop", main text only, clear Hindi (2026-10-08)
+
+**Product-owner report from testing the PS10 build:**
+1. the "Stop reading" voice command doesn't work;
+2. Cue reads unnecessary text — read only the highlighted text (the text nearest the screen);
+3. the Hindi voice is unclear: words are read but can't be understood.
+
+**1. Voice "Stop"** (`services/voice/voiceCommands.ts`, `listenLoop.ts`).
+- Likely cause: without earphones the microphone hears Cue reading at the same time as the user says
+  "stop". The recognizer returns one sentence ("…trains to central stop"), and PS10 only accepted a
+  command that was the whole sentence.
+- Now "stop" (also "ruko", "quiet") counts **anywhere in what was heard**; stopping speech is harmless.
+  The exception is when Cue itself said that word in the last 15 seconds (reading a STOP sign aloud):
+  then it counts only if heard more times than Cue said it.
+- "Read text" and "Repeat" still need the whole phrase.
+- Recognizer errors while Cue is speaking (likely the microphone losing out to Cue's voice) no longer
+  count as failures, so it restarts in 0.25 s instead of backing off.
+- The longest back-off is now 5 s (was 30 s), so it is never deaf for long.
+- A developer log line `[cue] heard: …` (Metro/logcat, dev builds only) shows exactly what the
+  recognizer heard, for tuning on the phone.
+
+**2. Main text only** (`services/perception/textReading.ts` `focusOnMainText`). The text the user means
+is the biggest text near the middle of the view, because it is the nearest.
+- Text whose middle is outside the central 80% of the photo is dropped (unless everything is outside it).
+- The main block is the biggest text, with text nearer the centre favoured.
+- Only text at least 60% of the main text's size is kept. A sign's big words and its slightly smaller
+  second line are read; fine print, a licence number and a poster at the edge are not. A page of evenly
+  sized print is still read whole.
+- The photo's size comes from its header (Skia, EXIF-rotated). If ML Kit's coordinates don't fit that
+  orientation, the centre rule is skipped and size alone decides.
+- The camera preview shows a white guide box over the central area. The intro says to keep the text in
+  the middle.
+- Thresholds (80%, 60%) are starting values to tune on the phone.
+
+**3. Clear Hindi** (`speech/voices.ts`, `TextReadingProvider`).
+- Likely cause: asking Android for "hi-IN" alone doesn't guarantee a Hindi voice. Without one installed,
+  Android reads Devanagari with the default English voice, which is unintelligible.
+- Cue now picks an **installed Hindi voice explicitly**: offline ("local") first, then "enhanced"
+  quality, never a network-only voice by preference. It speaks Hindi at **0.85× speed**, **one line at a
+  time**.
+- If the phone has **no Hindi voice**, Cue says so and how to add one (Settings → Text-to-speech →
+  Google → Install voice data → Hindi) instead of reading gibberish. The Hindi text is still shown.
+- Hindi lines need ML Kit confidence **0.6** (English stays 0.5), because a misread vowel sign makes a
+  spoken Hindi word unrecognisable.
+
+All JavaScript: **no new EAS build** is needed if the PS10 build is installed; a Metro reload picks it up.
+517 tests, lint, typecheck and an Android bundle pass. Not verified on a device.

@@ -1,6 +1,6 @@
 import { NativeModules } from "react-native";
 import TextRecognition, { TextRecognitionScript } from "@react-native-ml-kit/text-recognition";
-import { chooseReading, type OcrResult, type Reading } from "@/services/perception/textReading.ts";
+import { chooseReading, photoSizeFor, type OcrResult, type PhotoSize, type Reading } from "@/services/perception/textReading.ts";
 
 
 // The only file that calls ML Kit (PS9). Everything it decides is in
@@ -25,7 +25,23 @@ export async function recognizeText(photoUri: string): Promise<Reading> {
     TextRecognition.recognize(photoUri, TextRecognitionScript.DEVANAGARI).catch(() => null),
   ]);
   if (!latin && !devanagari) throw new Error("Text recognition failed on this photo");
-  return chooseReading(latin as OcrResult | null, devanagari as OcrResult | null);
+  const results = [latin as OcrResult | null, devanagari as OcrResult | null];
+  // PS11: knowing the photo's size lets Cue keep the text in the middle of the view.
+  const photo = photoSizeFor(results, await photoSize(photoUri));
+  return chooseReading(results[0]!, results[1]!, photo);
+}
+
+/** The photo's upright width and height, from its header (Skia applies the EXIF rotation). Best effort. */
+async function photoSize(photoUri: string): Promise<PhotoSize | null> {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Skia } = require("@shopify/react-native-skia") as typeof import("@shopify/react-native-skia");
+    const image = Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(photoUri));
+    if (!image) return null;
+    return { width: image.width(), height: image.height() };
+  } catch {
+    return null;
+  }
 }
 
 /**

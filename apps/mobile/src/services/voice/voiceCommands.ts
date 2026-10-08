@@ -48,8 +48,36 @@ export function parseAlternatives(transcripts: readonly string[]): VoiceCommand 
   return null;
 }
 
+/**
+ * "Stop" is heard more generously than the other commands (PS11). Without
+ * earphones the microphone hears Cue reading at the same time as the user
+ * says "stop", so the recognizer returns one long sentence ("…trains to
+ * Central stop") that is never exactly "stop". Stopping speech is harmless,
+ * so "stop" (or "ruko", or "quiet") counts anywhere in what was heard —
+ * unless Cue itself has just said that word (reading a STOP sign aloud):
+ * then it counts only if it was heard more times than Cue said it.
+ */
+const STOP_WORDS = ["stop", "ruko", "quiet"] as const;
+
+function words(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function stopCount(text: string): number {
+  return words(text).filter((w) => (STOP_WORDS as readonly string[]).includes(w)).length;
+}
+
+export function hearsStop(transcripts: readonly string[], cueRecentlySaid: string | null): boolean {
+  const cueSaid = cueRecentlySaid ? stopCount(cueRecentlySaid) : 0;
+  return transcripts.some((t) => stopCount(t) > cueSaid);
+}
+
 /** Words the recognizer is told to expect, which improves accuracy on short commands. */
-export const COMMAND_HINTS: readonly string[] = ["read text", "stop", "repeat"];
+export const COMMAND_HINTS: readonly string[] = ["read text", "stop", "stop reading", "repeat"];
 
 export interface GateOptions {
   /** The same command heard again within this long is one command (interim + final results). */

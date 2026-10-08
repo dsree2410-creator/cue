@@ -36,10 +36,13 @@ export function TextCamera({ ref, onReady, onError, style }: TextCameraProps) {
         onCameraReady={onReady}
         onMountError={(e) => onError?.(e.message)}
       />
+      {/* PS11: the central area Cue reads from — main text goes inside it. */}
+      <View pointerEvents="none" testID="text-camera-guide" style={styles.guide} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   frame: { overflow: "hidden", borderRadius: 16, backgroundColor: "#000" },
+  guide: { position: "absolute", top: "10%", bottom: "10%", left: "10%", right: "10%", borderWidth: 2, borderColor: "rgba(255,255,255,0.85)", borderRadius: 12 },
 });

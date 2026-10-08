@@ -7,8 +7,8 @@ export const readCopy = {
   homeButton: "Text recognition",
   opening: "Text recognition.",
   title: "Text recognition",
-  intro: "Hold the phone about 30 centimetres from a sign, a label or a page. Tap Read text, or tap the camera. From any screen you can also say \"Read text\", \"Stop\" or \"Repeat\".",
-  spokenIntro: "Text recognition. Hold the phone about 30 centimetres from the text, then tap Read text, or just say Read text.",
+  intro: "Hold the phone about 30 centimetres from a sign, a label or a page, with the text in the middle. Cue reads the main text there and skips small print and background. Tap Read text, or tap the camera. From any screen you can also say \"Read text\", \"Stop\" or \"Repeat\".",
+  spokenIntro: "Text recognition. Hold the phone about 30 centimetres from the text, with the text in the middle, then tap Read text, or just say Read text.",
   languages: "Reads English and Hindi. Telugu is not supported yet.",
   readButton: "Read text",
   readAgain: "Read again",
@@ -19,6 +19,9 @@ export const readCopy = {
   readPrefix: "It says:",
   // Spoken in English before the text; the text itself is then spoken in its own language's voice (PS10).
   saysPrefix: "It says:",
+  // PS11: said instead of letting an English voice read Hindi as gibberish.
+  noHindiVoice:
+    "There is Hindi text here, but this phone has no Hindi voice. To hear it, add Hindi in your phone's Settings, under Text-to-speech, Google, Install voice data.",
   nothingToRepeat: "There's no text to repeat yet. Say Read text first.",
   nothingFound: "I can't find any text. Move a little closer, hold still, and try again.",
   tooDark: "It's too dark to read. Find more light and try again.",
