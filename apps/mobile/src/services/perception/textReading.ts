@@ -19,6 +19,8 @@
 //  - Each line is spoken with the voice of its own language, never
 //    translated or transliterated.
 
+import { makesSense } from "./textSense.ts";
+
 /** The parts of an ML Kit result this module needs (matches @react-native-ml-kit/text-recognition, patched for confidence). */
 export interface OcrFrame {
   top: number;
@@ -210,6 +212,8 @@ function toPlaced(blocks: OcrBlock[], language: ReadLanguage): Placed[] {
       .filter((l) => confident(l, language))
       .map((l) => ({ text: cleanLine(confidentText(l), language), confidence: l.confidence }))
       .filter((l) => l.text && HAS_LETTER_OR_DIGIT.test(l.text))
+      // Only text that reads as real words (PS14): fragments of distant or blurred text are dropped.
+      .filter((l) => makesSense(l.text, language))
       .map(({ text, confidence }) => (confidence === undefined ? { text, language } : { text, language, confidence })),
   }));
 }
@@ -370,4 +374,49 @@ export function toSpokenSegments(reading: Reading): SpokenSegment[] {
 /** All the text as one string, for the screen and the log. */
 export function readingText(reading: Reading): string {
   return reading.lines.map((l) => l.text).join(" / ");
+}
+
+/**
+ * Where a close-up of the middle of the photo sits in it (PS14): distant
+ * text is tiny, so the centre is also read enlarged and the two readings
+ * are merged. `scale` is close-up pixels per photo pixel.
+ */
+export interface CloseUpPlacement {
+  left: number;
+  top: number;
+  scale: number;
+  /** The close-up's own size in its pixels. */
+  width: number;
+  height: number;
+}
+
+function moveFrame(f: OcrFrame, at: CloseUpPlacement): OcrFrame {
+  return { left: at.left + f.left / at.scale, top: at.top + f.top / at.scale, width: f.width / at.scale, height: f.height / at.scale };
+}
+
+/** Text the close-up cut off at its edge is part of something bigger: the full view reads it whole. */
+function cutByEdge(f: OcrFrame, at: CloseUpPlacement): boolean {
+  const m = 0.02 * Math.max(at.width, at.height);
+  return f.left <= m || f.top <= m || f.left + f.width >= at.width - m || f.top + f.height >= at.height - m;
+}
+
+/**
+ * Merge a close-up's reading into the full view's (PS14). Close-up text
+ * wholly inside the close-up replaces whatever the full view read in the
+ * same place (it saw it twice as big); everything else in the full view
+ * stays.
+ */
+export function mergeCloseUp(full: OcrResult | null, closeUp: OcrResult | null, at: CloseUpPlacement): OcrResult | null {
+  if (!closeUp) return full;
+  const moved: OcrBlock[] = closeUp.blocks
+    .filter((b) => b.frame && !cutByEdge(b.frame, at))
+    .map((b) => ({
+      ...b,
+      frame: moveFrame(b.frame!, at),
+      lines: b.lines.map((l) => (l.frame ? { ...l, frame: moveFrame(l.frame, at) } : l)),
+    }));
+  if (!full) return { text: moved.map((b) => b.text).join("\n"), blocks: moved };
+  const kept = full.blocks.filter((b) => !b.frame || !moved.some((m) => overlapFraction(b.frame!, m.frame!) >= 0.4 || overlapFraction(m.frame!, b.frame!) >= 0.4));
+  const blocks = [...kept, ...moved];
+  return { text: blocks.map((b) => b.text).join("\n"), blocks };
 }

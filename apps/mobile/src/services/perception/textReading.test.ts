@@ -6,6 +6,7 @@ import {
   photoSizeFor,
   readingScore,
   hasDevanagari,
+  mergeCloseUp,
   readingOrder,
   readingText,
   toSpokenSegments,
@@ -266,5 +267,37 @@ describe("one piece of text (PS13)", () => {
     const unsure = { lines: [{ text: "दिलली", language: "hindi" as const, confidence: 0.5 }] };
     expect(readingScore(sure)).toBeGreaterThan(readingScore(unsure));
     expect(readingScore({ lines: [] })).toBe(0);
+  });
+});
+
+describe("far text: the enlarged middle of the box (PS14)", () => {
+  // The close-up is the middle of a 1000×800 cut-out (left 250, top 200), drawn twice as big.
+  const at = { left: 250, top: 200, scale: 2, width: 1000, height: 800 };
+
+  it("moves close-up text back to where it is in the cut-out", () => {
+    const merged = mergeCloseUp(result(), result(block("PLATFORM 3", 300, 100, { width: 400, height: 80 })), at)!;
+    expect(merged.blocks[0]!.frame).toEqual({ left: 300, top: 350, width: 200, height: 40 });
+    expect(merged.blocks[0]!.lines[0]!.text).toBe("PLATFORM 3");
+  });
+
+  it("replaces the blurry full-view reading of the same sign with the sharp one", () => {
+    const blurry = block("PLATF0RM", 350, 300, { width: 200, height: 40 });
+    const elsewhere = block("Exit", 20, 20);
+    const merged = mergeCloseUp(result(blurry, elsewhere), result(block("PLATFORM 3", 300, 100, { width: 400, height: 80 })), at)!;
+    expect(merged.blocks.map((b) => b.text)).toEqual(["Exit", "PLATFORM 3"]);
+  });
+
+  it("drops close-up text cut by its edge (the full view has it whole)", () => {
+    const cut = block("Departures", 300, 0, { width: 300, height: 80 });
+    const whole = block("Departures", 350, 200, { width: 300, height: 40 });
+    const merged = mergeCloseUp(result(whole), result(cut), at)!;
+    expect(merged.blocks.map((b) => b.text)).toEqual(["Departures"]);
+    expect(merged.blocks[0]!.frame!.left).toBe(200);
+  });
+
+  it("keeps the full view when the close-up found nothing or failed", () => {
+    const full = result(block("Exit", 20, 20));
+    expect(mergeCloseUp(full, null, at)).toBe(full);
+    expect(mergeCloseUp(null, result(block("EXIT", 300, 100)), at)!.blocks).toHaveLength(1);
   });
 });

@@ -143,9 +143,9 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
    * Borrow a camera for one reading: the one already open, else the camera
    * card, kept open until every photo for this reading is taken.
    */
-  async function withCamera<T>(use: (take: () => Promise<Photo | null>) => Promise<T>): Promise<T> {
+  async function withCamera<T>(run: (take: () => Promise<Photo | null>) => Promise<T>): Promise<T> {
     const source = lent.current[lent.current.length - 1];
-    if (source) return use(() => withTimeout(source.takePhoto(), PHOTO_TIMEOUT_MS, "Taking a photo"));
+    if (source) return run(() => withTimeout(source.takePhoto(), PHOTO_TIMEOUT_MS, "Taking a photo"));
 
     const status = await services.permissions.getCameraStatus();
     const granted = status === "granted" || (await services.permissions.requestCamera()) === "granted";
@@ -156,7 +156,7 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
     setCardOpen(true);
     try {
       await withTimeout(ready, CAMERA_READY_TIMEOUT_MS, "Opening the camera");
-      return await use(() => withTimeout(card.current?.takePhoto() ?? Promise.resolve(null), PHOTO_TIMEOUT_MS, "Taking a photo"));
+      return await run(() => withTimeout(card.current?.takePhoto() ?? Promise.resolve(null), PHOTO_TIMEOUT_MS, "Taking a photo"));
     } finally {
       cardReady.current = null;
       setCardOpen(false);
@@ -169,7 +169,8 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
     toDelete.push(photo.uri);
     const crop = await cropToGuide(photo.uri, photo.view ?? null);
     if (crop) toDelete.push(crop.uri);
-    const reading = await recognizeText(crop?.uri ?? photo.uri, crop?.size ?? null);
+    if (crop?.closeUp) toDelete.push(crop.closeUp.uri);
+    const reading = await recognizeText(crop?.uri ?? photo.uri, crop?.size ?? null, crop?.closeUp ?? null);
     devLog("read:", readingText(reading) || "(nothing)", "| score", readingScore(reading).toFixed(1));
     return { reading, uri: photo.uri };
   }

@@ -1283,3 +1283,16 @@ centre), only text that touches it is kept: within 1.5 lines of the main text's 
 The dev log shows each attempt (`[cue] read: … | score …`). JavaScript only (Skia and expo-file-system are
 already in the build): reload the PS10 build. 534 tests and an Android bundle pass. Not verified on a
 device.
+
+## PS14 — Reading distant signs, and only text that makes sense
+
+**Request:** Cue asked users to hold the phone ~30 cm away, but with a camera on glasses signs are far away. Read distant text, and still read only the highlighted text, only things that make sense.
+
+**Decisions:**
+- **No distance instruction.** The intro now says "point at a sign, near or far, with the text in the white box".
+- **Close-up of the middle of the box.** `cropToGuide` also cuts the middle half of the guide area (each way) and draws it 2× bigger. ML Kit reads both the box and the close-up (Latin + Devanagari each). `mergeCloseUp` moves close-up text back onto the box's coordinates, replaces the blurry full-view reading of the same sign (overlap ≥ 40%), and drops close-up text cut by its edge (the full view has it whole). The main-text focus (PS11/13) then picks the sign as before, so "highlighted text only" is unchanged.
+- **Full resolution during Guiding.** Detection photos are 640×480: a distant sign is a few pixels there. For a reading, the Guiding camera switches to its largest 4:3 size, waits 1.2 s, takes one photo (one retry), and switches back. Detection pauses for about two seconds.
+- **"Makes sense" filter** (`textSense.ts`). Distant text comes back with fragments ("lrnJ0", "qxz", a lone vowel sign). Each word is checked by shape, not a dictionary (works for names): English case pattern, vowels, no triple letters or five-consonant runs, with exceptions for numbers, prices, times, units (mg, km, hrs, Rs), abbreviations (ATM, Rd.); Hindi by Devanagari spelling rules (every vowel sign and virama follows a consonant, no two vowel signs in a row, no dangling virama). A line is spoken if ≥ 60% of its words pass; long digit strings (barcodes) are dropped.
+- Lint fix: the `withCamera` parameter `use` was mistaken for React's `use()` hook; renamed `run`.
+
+**Cost:** four ML Kit passes instead of two per photo (run in parallel), and ~2 s extra to take a reading during Guiding. JS-only: no new build needed.

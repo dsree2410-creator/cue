@@ -1,7 +1,14 @@
 import { NativeModules } from "react-native";
 import TextRecognition, { TextRecognitionScript } from "@react-native-ml-kit/text-recognition";
-import { chooseReading, photoSizeFor, type OcrResult, type PhotoSize, type Reading } from "@/services/perception/textReading.ts";
-
+import {
+  chooseReading,
+  mergeCloseUp,
+  photoSizeFor,
+  type CloseUpPlacement,
+  type OcrResult,
+  type PhotoSize,
+  type Reading,
+} from "@/services/perception/textReading.ts";
 
 // The only file that calls ML Kit (PS9). Everything it decides is in
 // services/perception/textReading.ts, which is unit-tested.
@@ -19,18 +26,28 @@ export function textRecognitionAvailable(): boolean {
  * Kit runs on the phone; the photo and the text never leave it. Throws only
  * if both recognizers fail.
  */
-export async function recognizeText(photoUri: string, cropped: PhotoSize | null = null): Promise<Reading> {
-  const [latin, devanagari] = await Promise.all([
-    TextRecognition.recognize(photoUri, TextRecognitionScript.LATIN).catch(() => null),
-    TextRecognition.recognize(photoUri, TextRecognitionScript.DEVANAGARI).catch(() => null),
-  ]);
-  if (!latin && !devanagari) throw new Error("Text recognition failed on this photo");
-  const results = [latin as OcrResult | null, devanagari as OcrResult | null];
+export async function recognizeText(
+  photoUri: string,
+  cropped: PhotoSize | null = null,
+  closeUp: { uri: string; at: CloseUpPlacement } | null = null,
+): Promise<Reading> {
+  const both = (uri: string) =>
+    Promise.all([
+      TextRecognition.recognize(uri, TextRecognitionScript.LATIN).catch(() => null) as Promise<OcrResult | null>,
+      TextRecognition.recognize(uri, TextRecognitionScript.DEVANAGARI).catch(() => null) as Promise<OcrResult | null>,
+    ]);
+  // PS14: the enlarged middle of the guide box is read too, so a distant sign
+  // (a few pixels tall in the photo) is big enough for ML Kit. Its text is
+  // moved back onto the main cut-out and replaces the blurry full-view reading.
+  const [[latin, devanagari], near] = await Promise.all([both(photoUri), cropped && closeUp ? both(closeUp.uri) : Promise.resolve(null)]);
+  const l = near && closeUp ? mergeCloseUp(latin, near[0], closeUp.at) : latin;
+  const d = near && closeUp ? mergeCloseUp(devanagari, near[1], closeUp.at) : devanagari;
+  if (!l && !d) throw new Error("Text recognition failed on this photo");
   // A crop to the guide box (PS13) has a known, upright size; otherwise the
   // photo's size comes from its header (PS11), checked against ML Kit's coordinates.
-  if (cropped) return chooseReading(results[0]!, results[1]!, cropped, { cropped: true });
-  const photo = photoSizeFor(results, await photoSize(photoUri));
-  return chooseReading(results[0]!, results[1]!, photo);
+  if (cropped) return chooseReading(l!, d!, cropped, { cropped: true });
+  const photo = photoSizeFor([l, d], await photoSize(photoUri));
+  return chooseReading(l!, d!, photo);
 }
 
 /** The photo's upright width and height, from its header (Skia applies the EXIF rotation). Best effort. */

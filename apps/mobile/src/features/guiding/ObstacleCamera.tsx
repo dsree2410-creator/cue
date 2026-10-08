@@ -57,6 +57,8 @@ const TARGET_PICTURE_SIZE = `${TARGET_SIZE.w}x${TARGET_SIZE.h}`;
 const MAX_CONSECUTIVE_ERRORS = 3;
 /** A capture that never settles (camera rebinding, released) must not stall the loop for good. */
 const CAPTURE_TIMEOUT_MS = 5000;
+/** PS14: time for the camera to switch to full resolution before a reading photo. */
+const RESIZE_SETTLE_MS = 1200;
 
 type AnyBox =
   | { format: "xyxy"; xmin: number; ymin: number; xmax: number; ymax: number }
@@ -93,6 +95,19 @@ function pickPictureSize(available: string[]): string | undefined {
   return [...pool].sort((a, b) => cost(a) - cost(b))[0]!.s;
 }
 
+/** The camera's largest 4:3 size (or largest of any shape): distant signs need every pixel. */
+function pickLargestSize(available: string[]): string | undefined {
+  const parsed = available
+    .map((s) => {
+      const [w, h] = s.split("x").map(Number);
+      return { s, w: w ?? 0, h: h ?? 0 };
+    })
+    .filter((x) => x.w > 0 && x.h > 0);
+  const fourThree = parsed.filter((x) => Math.abs(x.w / x.h - 4 / 3) < 0.03);
+  const pool = fourThree.length ? fourThree : parsed;
+  return [...pool].sort((a, b) => b.w * b.h - a.w * a.h)[0]?.s;
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms} ms`)), ms);
@@ -126,6 +141,7 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
   // capture loop began, so the first frames failed against a closing camera.
   const [pictureSize, setPictureSize] = useState(TARGET_PICTURE_SIZE);
   const sizeChecked = useRef(false);
+  const sizes = useRef<{ detect: string; read?: string }>({ detect: TARGET_PICTURE_SIZE });
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [announcer] = useState(() => new ObstacleAnnouncer());
 
@@ -218,7 +234,9 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
   }, [active, cameraReady, detect, announcer]);
 
   // During Guiding this is the open camera, so "Read text" (voice or button)
-  // uses it. Photos here are 640×480: fine for signs, too small for fine print.
+  // uses it. Detection photos are 640×480, far too small for a distant sign
+  // (PS14), so for a reading the camera switches to its full size, takes one
+  // photo, and switches back. Detection pauses for those ~2 seconds.
   useEffect(() => {
     if (!cameraReady || !reader) return;
     return reader.lendCamera({
@@ -226,10 +244,19 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
         const started = Date.now();
         while (busy.current && Date.now() - started < 4000) await new Promise((r) => setTimeout(r, 100));
         busy.current = true;
+        const { detect, read } = sizes.current;
+        const resized = Boolean(read && read !== detect);
         try {
-          const photo = await cameraRef.current?.takePictureAsync({ shutterSound: false, quality: 0.9 });
+          if (resized) {
+            setPictureSize(read!);
+            await new Promise((r) => setTimeout(r, RESIZE_SETTLE_MS));
+          }
+          const take = () => withTimeout(cameraRef.current!.takePictureAsync({ shutterSound: false, quality: 0.95 }), CAPTURE_TIMEOUT_MS, "Taking a photo");
+          // The first capture after a resize can land on the closing camera; one retry.
+          const photo = await take().catch(() => (resized ? take() : null));
           return photo?.uri ? { uri: photo.uri } : null;
         } finally {
+          if (resized) setPictureSize(detect);
           busy.current = false;
         }
       },
@@ -253,7 +280,9 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
             try {
               // Only changes on a phone without 640×480. The rebind that
               // follows may fail a frame or two; the loop shrugs those off.
-              const best = pickPictureSize((await cameraRef.current?.getAvailablePictureSizesAsync()) ?? []);
+              const available = (await cameraRef.current?.getAvailablePictureSizesAsync()) ?? [];
+              const best = pickPictureSize(available);
+              sizes.current = { detect: best ?? TARGET_PICTURE_SIZE, read: pickLargestSize(available) };
               if (best) setPictureSize(best);
             } catch {
               // Keep the target size; CameraX picks the closest it has.

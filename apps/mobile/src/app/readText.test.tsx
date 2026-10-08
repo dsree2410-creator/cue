@@ -23,12 +23,12 @@ jest.mock("@/features/reading/TextCamera.tsx", () => ({
   },
 }));
 
-const mockRecognize = jest.fn<Promise<Reading>, [string, unknown]>();
+const mockRecognize = jest.fn<Promise<Reading>, [string, unknown, unknown]>();
 const mockAvailable = jest.fn(() => true);
 const mockTooDark = jest.fn(async () => false);
 jest.mock("@/features/reading/recognizeText.ts", () => ({
   textRecognitionAvailable: () => mockAvailable(),
-  recognizeText: (uri: string, cropped: unknown) => mockRecognize(uri, cropped),
+  recognizeText: (uri: string, cropped: unknown, closeUp: unknown) => mockRecognize(uri, cropped, closeUp),
   looksTooDark: () => mockTooDark(),
 }));
 
@@ -46,7 +46,11 @@ const mockCrop = jest.fn<Promise<Crop>, [string, unknown]>();
 jest.mock("@/features/reading/cropToGuide.ts", () => ({
   cropToGuide: (uri: string, view: unknown) => mockCrop(uri, view),
 }));
-const CROP = { uri: "file:///cache/crop.jpg", size: { width: 900, height: 600 } };
+const CROP = {
+  uri: "file:///cache/crop.jpg",
+  size: { width: 900, height: 600 },
+  closeUp: { uri: "file:///cache/close.jpg", at: { left: 225, top: 150, scale: 2, width: 900, height: 600 } },
+};
 
 jest.mock("expo-file-system", () => ({
   File: jest.fn().mockImplementation(() => ({ delete: jest.fn() })),
@@ -198,7 +202,8 @@ describe("ReadTextScreen (PS9/PS10)", () => {
     await fireEvent.press(screen.getByText(readCopy.readButton));
     await waitFor(() => expect(screen.getByText("EXIT")).toBeTruthy());
     expect(mockCrop).toHaveBeenCalledWith("file:///cache/photo.jpg", { width: 360, height: 260 });
-    expect(mockRecognize).toHaveBeenCalledWith(CROP.uri, CROP.size);
+    // PS14: the enlarged middle of the box goes along, for distant signs.
+    expect(mockRecognize).toHaveBeenCalledWith(CROP.uri, CROP.size, CROP.closeUp);
     // English, found at the first look: one photo only.
     expect(mockTakePhoto).toHaveBeenCalledTimes(1);
   });
@@ -210,7 +215,7 @@ describe("ReadTextScreen (PS9/PS10)", () => {
     await cameraIsReady();
     await fireEvent.press(screen.getByText(readCopy.readButton));
     await waitFor(() => expect(screen.getByText("EXIT")).toBeTruthy());
-    expect(mockRecognize).toHaveBeenCalledWith("file:///cache/photo.jpg", null);
+    expect(mockRecognize).toHaveBeenCalledWith("file:///cache/photo.jpg", null, null);
   });
 
   it("takes a second photo for Hindi and keeps the more confident reading (PS13)", async () => {
