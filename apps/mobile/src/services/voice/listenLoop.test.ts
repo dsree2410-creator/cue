@@ -148,4 +148,47 @@ describe("ListenLoop", () => {
     t.loop.resume();
     expect(t.recognizer.starts).toHaveLength(2);
   });
+
+  describe("listening for a place name (step C)", () => {
+    it("returns the next thing said, not a command", async () => {
+      const t = setup();
+      t.loop.resume();
+      const heard = t.loop.listenForText(8000);
+      t.hear({ isFinal: false, transcripts: ["Apollo"] });
+      t.hear({ isFinal: true, transcripts: ["Apollo Pharmacy Dilsukhnagar", "Apollo pharmacy"] });
+      await expect(heard).resolves.toBe("Apollo Pharmacy Dilsukhnagar");
+      // Back to commands afterwards.
+      t.hear({ isFinal: true, transcripts: ["repeat"] });
+      expect(t.commands).toEqual(["repeat"]);
+    });
+
+    it("treats 'bus stop' as a place, but 'stop' alone as cancel", async () => {
+      const t = setup();
+      t.loop.resume();
+      const place = t.loop.listenForText(8000);
+      t.hear({ isFinal: true, transcripts: ["bus stop"] });
+      await expect(place).resolves.toBe("bus stop");
+      const cancelled = t.loop.listenForText(8000);
+      t.tick(3000);
+      t.hear({ isFinal: true, transcripts: ["stop"] });
+      await expect(cancelled).resolves.toBeNull();
+      expect(t.commands).toEqual(["stop"]);
+    });
+
+    it("ignores Cue's own prompt, and gives up after the timeout", async () => {
+      const t = setup("Say the place you want to go to");
+      t.loop.resume();
+      const heard = t.loop.listenForText(8000);
+      t.hear({ isFinal: true, transcripts: ["say the place"] });
+      const due = t.timers.filter((x) => x.ms === 8000);
+      expect(due).toHaveLength(1);
+      due[0]!.fn();
+      await expect(heard).resolves.toBeNull();
+    });
+
+    it("is null at once when Cue isn't listening", async () => {
+      const t = setup();
+      await expect(t.loop.listenForText(8000)).resolves.toBeNull();
+    });
+  });
 });

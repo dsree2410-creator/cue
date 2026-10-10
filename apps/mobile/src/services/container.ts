@@ -11,6 +11,7 @@ import {
   MockProfileRepository,
   MockSettingsRepository,
   MockUpdateService,
+  MockPlaceSearch,
   MockWalkingRouter,
 } from "./mock/index.ts";
 import {
@@ -21,6 +22,7 @@ import {
   RealProfileRepository,
   RealSettingsRepository,
   RealUpdateService,
+  RealPlaceSearch,
   RealWalkingRouter,
 } from "./real/index.ts";
 import {
@@ -59,6 +61,7 @@ const backend =
         update: new MockUpdateService(),
         activity: new MockActivityService(),
         walkingRouter: new MockWalkingRouter(),
+        placeSearch: new MockPlaceSearch(),
       }
     : {
         auth: new RealAuthService(),
@@ -69,6 +72,7 @@ const backend =
         update: new RealUpdateService(),
         activity: new RealActivityService(),
         walkingRouter: new RealWalkingRouter(),
+        placeSearch: new RealPlaceSearch(),
       };
 
 export const services = {

@@ -23,6 +23,7 @@ import { VisibilityMonitor } from "@/services/perception/visibility.ts";
 import { RouteGuidance, type GuidanceState } from "@/features/navigation/RouteGuidance.ts";
 import { PracticeWalk, practiceStart } from "@/features/navigation/practiceWalk.ts";
 import { getPracticeWalk } from "@/features/navigation/practiceSetting.ts";
+import { findDestination } from "@/features/navigation/searchDestination.ts";
 import { routeCopy, spokenDistance, spokenMinutes } from "@/services/navigation/routeSpeech.ts";
 
 interface LiveAlert extends Omit<FormattedAlert, "kind"> {
@@ -129,7 +130,8 @@ export default function GuidingScreen() {
 
     async function start() {
       const places = await services.places.listPlaces();
-      const found = places.find((p) => p.id === placeId) ?? null;
+      // A saved place, or (step C) one found by search.
+      const found = findDestination(places, placeId);
       if (cancelled || !found) return;
       setPlace(found);
 
@@ -221,7 +223,7 @@ export default function GuidingScreen() {
     ? "Arrived"
     : route?.remainingMeters != null
       ? `${spokenDistance(route.remainingMeters)}${route.remainingSeconds != null ? ` · ${spokenMinutes(route.remainingSeconds)}` : ""}`
-      : place && !route
+      : place && !route && !place.id.startsWith("search:") // a searched place has no stored walk time
         ? (placeDetail(place).split("·").pop()?.trim() ?? "")
         : "";
 

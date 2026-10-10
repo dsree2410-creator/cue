@@ -18,3 +18,17 @@ export interface WalkingRouter {
   /** A walking route between two points. Throws RouteError. */
   getWalkingRoute(origin: LatLng, destination: LatLng): Promise<WalkingRoute>;
 }
+
+/** A place found by name or address (navigation step C). */
+export interface PlaceResult {
+  id: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface PlaceSearch {
+  /** Places matching a name or address, nearest to `near` first. Throws RouteError ("not_configured" | "unavailable"). */
+  search(query: string, near: LatLng | null): Promise<PlaceResult[]>;
+}

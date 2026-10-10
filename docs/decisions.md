@@ -1312,3 +1312,13 @@ device.
 - **Not yet (later steps):** background navigation with the screen locked (needs a foreground service and a new build; Guiding still stops when Cue leaves the screen), searching places by name (Places API), real walk times on the Places list (still the simulated ones), Hindi directions.
 - **Fix after first device test:** a place saved with "Add place" is where you stood, so a practice walk from there arrived at once. A practice walk now starts 400 m south-west of the place when you are within 150 m of it. Directions now show in their own "Directions" card above the live alerts (tap it for the route status), so a run of obstacle alerts can't push them off screen; the live alert list is hazards only.
 - **Street names said in full:** Google shortens names ("High Sch", "VV Nagar Rd/VV Nagar Bus Stand Rd"); Rd, St, Sch, Hosp, Opp, Nr and similar are expanded and "/" is read as "or" before Cue speaks or shows a direction.
+
+## Navigation step C — Finding places by name or address
+
+**Request:** search any place from Start guiding, not only saved places.
+
+**Decisions:**
+- **Server:** new Edge Function `place-search` (deployed, `verify_jwt` on, signed-in users only, same Google key secret) calls Places API (New) Text Search with `regionCode: IN`, `languageCode: en-IN`, and a 10 km location bias around the user when Cue knows where they are. Returns at most 5 places: id, name, short address, position. Deno tests: `place-search/index.test.ts`.
+- **Screen:** Start guiding keeps the saved-place filter ("Recent"/"Matches") and adds **Find places** (or the keyboard's search key). Results are listed and read out with straight-line distance: "2 places found. 1. Apollo Pharmacy, Dilsukhnagar Main Road, about 400 metres. 2. … Say a number or tap one to go there." Tapping a result starts Guiding to it; each has a **Save** button (label includes the address, so two branches of the same shop are told apart) that adds it to Places with the map-pin icon.
+- **Voice:** "Say a destination" now really listens (it was a placeholder that always filled "Office"). It borrows the always-on on-device command listener (`ListenLoop.listenForText`) for one phrase, then, after Cue has finished reading the results (so Cue's own "2." isn't taken as the answer), for a number ("two", "number 3", "second", "ek", or "yes" for a single result; "to"/"for"/"do" are ignored as numbers). Only "stop" on its own cancels — "bus stop" is a place. Without voice input (no microphone permission, no on-device recognizer) Cue says to type instead.
+- **Guiding to a result:** a search result has no database row, so it is kept in memory under a `search:<id>` id that Guiding (and SOS returning to Guiding) look up; it is not saved unless the user taps Save.

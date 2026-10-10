@@ -7,7 +7,7 @@
 // No React or native modules: the recognizer is passed in, so this is
 // unit-tested with a fake.
 
-import { COMMAND_HINTS, CommandGate, hearsStop, parseAlternatives, type VoiceCommand } from "./voiceCommands.ts";
+import { COMMAND_HINTS, CommandGate, hearsStop, normalise, parseAlternatives, parseCommand, type VoiceCommand } from "./voiceCommands.ts";
 
 export interface RecognizerResult {
   isFinal: boolean;
@@ -58,6 +58,8 @@ export class ListenLoop {
   private readonly clearTimer: (t: unknown) => void;
   /** Set when an error means listening cannot work; cleared by resume(). */
   stoppedFor: string | null = null;
+  /** Step C: waiting for free speech (a place name) instead of a command. */
+  private capture: { done: (text: string | null) => void; timer: unknown } | null = null;
 
   constructor(private readonly opts: ListenLoopOptions) {
     this.now = opts.now ?? Date.now;
@@ -78,8 +80,32 @@ export class ListenLoop {
     this.start();
   }
 
+  /**
+   * Step C: the next thing the user says ("Apollo Pharmacy"), instead of a
+   * command. Null if nothing is said within `timeoutMs`, if they say
+   * "stop", or if Cue isn't listening at all (no microphone permission,
+   * no on-device recognizer).
+   */
+  listenForText(timeoutMs: number): Promise<string | null> {
+    this.endCapture(null);
+    if (!this.wanted) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const timer = this.setTimer(() => this.endCapture(null), timeoutMs);
+      this.capture = { done: resolve, timer };
+    });
+  }
+
+  private endCapture(text: string | null): void {
+    if (!this.capture) return;
+    const { done, timer } = this.capture;
+    this.capture = null;
+    this.clearTimer(timer);
+    done(text);
+  }
+
   /** Stop listening (app in the background, a call, the screen gone). */
   pause(): void {
+    this.endCapture(null);
     this.wanted = false;
     this.cancelTimer();
     if (this.running) {
@@ -113,6 +139,10 @@ export class ListenLoop {
   private handleResult(res: RecognizerResult): void {
     this.failures = 0;
     this.opts.onHeard?.(res.transcripts);
+    if (this.capture) {
+      this.handleCapture(res);
+      return;
+    }
     // "Stop" acts the moment it is heard, even inside a longer sentence (PS11).
     const recent = (this.opts.cueRecentlySaid ?? this.opts.cueIsSaying)();
     if (hearsStop(res.transcripts, recent)) {
@@ -125,6 +155,22 @@ export class ListenLoop {
     if (!res.isFinal) return;
     if (!this.gate.accept(command, res.transcripts[0] ?? "", this.now(), this.opts.cueIsSaying())) return;
     this.opts.onCommand(command);
+  }
+
+  private handleCapture(res: RecognizerResult): void {
+    if (!res.isFinal) return;
+    // Only "stop" on its own cancels: "bus stop" is a place.
+    if (res.transcripts.some((t) => parseCommand(t) === "stop")) {
+      this.endCapture(null);
+      if (this.gate.accept("stop", "stop", this.now(), null)) this.opts.onCommand("stop");
+      return;
+    }
+    const text = res.transcripts[0]?.trim();
+    if (!text) return;
+    // Cue's own prompt ("Say the place") heard back is not the answer.
+    const recent = (this.opts.cueRecentlySaid ?? this.opts.cueIsSaying)();
+    if (recent && ` ${normalise(recent)} `.includes(` ${normalise(text)} `)) return;
+    this.endCapture(text);
   }
 
   private handleEnd(): void {

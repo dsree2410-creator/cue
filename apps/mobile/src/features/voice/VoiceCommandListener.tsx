@@ -4,6 +4,7 @@ import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import { useTextReading } from "@/features/reading/TextReadingProvider.tsx";
 import { ListenLoop, type Recognizer } from "@/services/voice/listenLoop.ts";
+import { setDictation } from "./dictation.ts";
 
 // Voice commands from any screen (PS10): "Read text", "Stop", "Repeat".
 //
@@ -77,6 +78,9 @@ export function VoiceCommandListener() {
       },
     });
 
+    // Step C: "Say a destination" hears the next phrase through this loop.
+    setDictation((ms) => loop.listenForText(ms));
+
     let cancelled = false;
     let modelDownloadAsked = false;
     async function listenIfAllowed() {
@@ -100,6 +104,7 @@ export function VoiceCommandListener() {
 
     return () => {
       cancelled = true;
+      setDictation(null);
       unsubscribe();
       sub.remove();
       loop.dispose();
