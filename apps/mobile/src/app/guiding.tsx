@@ -166,7 +166,7 @@ export default function GuidingScreen() {
 
     async function startRoute(destination: SavedPlaceRecord) {
       const practice = (await getPracticeWalk())
-        ? new PracticeWalk(practiceStart(await services.locationProvider.getCurrentPosition().catch(() => destination), destination))
+        ? new PracticeWalk(practiceStart(await services.locationProvider.getCurrentPosition({ maxWaitMs: 8000, goodEnoughMeters: 30 }).catch(() => destination), destination))
         : null;
       if (cancelled) return;
       const g = new RouteGuidance(

@@ -77,7 +77,11 @@ export interface PositionFix extends GeoPosition {
 }
 
 export interface LocationProvider {
-  getCurrentPosition(): Promise<GeoPosition>;
+  /**
+   * Where the phone is now, from GPS: waits (up to `maxWaitMs`) for a fix
+   * accurate to `goodEnoughMeters`, else returns the best one it got.
+   */
+  getCurrentPosition(opts?: { maxWaitMs?: number; goodEnoughMeters?: number }): Promise<PositionFix>;
   /** Live GPS fixes, about one a second while walking. Resolves to a function that stops them. */
   watchPosition(onFix: (fix: PositionFix) => void): Promise<() => void>;
   /** The phone's compass heading in degrees (0 = north). Resolves to a function that stops it. */

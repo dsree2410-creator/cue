@@ -110,3 +110,22 @@ export class CommandGate {
     return true;
   }
 }
+
+/**
+ * Step C: what the user said, without Cue's own words in front of it. The
+ * recognizer is already listening while Cue says "Say the place you want to
+ * go to", so it can return "say the place you want to go to bus stop". The
+ * longest run of words at the start that Cue just said (at least two words,
+ * or the whole phrase) is taken off.
+ */
+export function withoutEcho(transcript: string, cueSaid: string | null): string {
+  const heard = transcript.trim().split(/\s+/).filter(Boolean);
+  if (!cueSaid || !heard.length) return heard.join(" ");
+  const cue = ` ${normalise(cueSaid)} `;
+  for (let n = heard.length; n >= 1; n--) {
+    if (n < 2 && n < heard.length) break;
+    const run = normalise(heard.slice(0, n).join(" "));
+    if (run && cue.includes(` ${run} `)) return heard.slice(n).join(" ");
+  }
+  return heard.join(" ");
+}

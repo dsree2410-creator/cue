@@ -56,7 +56,8 @@ export default function AddPlaceScreen() {
     setSaving(true);
     speech.speak(addPlaceCopy.recordingLocation);
     try {
-      const position = await services.locationProvider.getCurrentPosition();
+      // A saved place should be where you really are: wait up to 15 s for a GPS fix within 15 m.
+      const position = await services.locationProvider.getCurrentPosition({ maxWaitMs: 15000, goodEnoughMeters: 15 });
       await services.places.addPlace({
         label: trimmed,
         icon,

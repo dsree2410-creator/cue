@@ -37,6 +37,13 @@ export interface Destination extends LatLng {
 
 /** Wait this long for a first GPS fix before giving up. */
 export const FIRST_FIX_TIMEOUT_MS = 20000;
+/**
+ * The route starts from where you are, so it waits (up to SETTLE_MS) for a
+ * fix this accurate: the phone's first fixes are often rough (Wi-Fi, cell
+ * tower), which started routes from the wrong street.
+ */
+export const GOOD_FIX_METERS = 20;
+export const SETTLE_MS = 8000;
 /** At most one re-route this often… */
 export const REROUTE_COOLDOWN_MS = 20000;
 /** …and this many per walk (each one is a paid request to Google). */
@@ -48,6 +55,9 @@ export class RouteGuidance {
   private stops: (() => void)[] = [];
   private heading: number | null = null;
   private lastFix: PositionFix | null = null;
+  /** The most accurate fix while locating. */
+  private bestFix: PositionFix | null = null;
+  private startedAt = 0;
   private lastReroute = -Infinity;
   private reroutes = 0;
   private busy = false;
@@ -79,6 +89,7 @@ export class RouteGuidance {
 
   async start(): Promise<void> {
     this.setPhase("locating");
+    this.startedAt = this.now();
     this.deps.say(routeCopy.findingRoute(this.destination.label), "info");
     // The compass first, so it has a reading by the time the route arrives.
     if (this.deps.watchHeading) {
@@ -100,8 +111,11 @@ export class RouteGuidance {
     });
     this.stops.push(
       timer(() => {
+        if (this.phase === "locating" && this.usable(this.bestFix)) void this.firstRoute(this.bestFix!);
+      }, SETTLE_MS),
+      timer(() => {
         if (this.phase !== "locating") return;
-        if (this.lastFix) void this.firstRoute(this.lastFix); // only inaccurate fixes came: use the latest
+        if (this.bestFix) void this.firstRoute(this.bestFix); // only inaccurate fixes came: use the best
         else this.fail(routeCopy.noLocation);
       }, FIRST_FIX_TIMEOUT_MS),
     );
@@ -120,7 +134,9 @@ export class RouteGuidance {
     if (!this.active) return;
     this.lastFix = fix;
     if (this.phase === "locating") {
-      if (fix.accuracyMeters == null || fix.accuracyMeters <= TRACKING.maxAccuracyMeters) await this.firstRoute(fix);
+      if (!this.bestFix || accuracy(fix) <= accuracy(this.bestFix)) this.bestFix = fix;
+      const settled = this.now() - this.startedAt >= SETTLE_MS;
+      if (accuracy(fix) <= GOOD_FIX_METERS || (settled && this.usable(this.bestFix))) await this.firstRoute(this.bestFix);
       return;
     }
     if (!this.tracker || this.busy) return;
@@ -183,6 +199,10 @@ export class RouteGuidance {
     }
   }
 
+  private usable(fix: PositionFix | null): boolean {
+    return fix !== null && accuracy(fix) <= TRACKING.maxAccuracyMeters;
+  }
+
   private useRoute(route: WalkingRoute): void {
     if (!route.steps.length) throw new RouteError("no_route", "Route has no steps");
     this.tracker = new RouteTracker(route);
@@ -214,6 +234,9 @@ export class RouteGuidance {
     this.deps.onChange?.(this.state);
   }
 }
+
+/** A fix without a reported accuracy is taken as good (practice walks, some phones). */
+const accuracy = (fix: PositionFix) => fix.accuracyMeters ?? 0;
 
 function failureSentence(err: unknown, place: string): string {
   if (err instanceof RouteError) {

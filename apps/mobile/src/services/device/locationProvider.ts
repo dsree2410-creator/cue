@@ -1,13 +1,43 @@
 import * as Location from "expo-location";
-import type { GeoPosition, LocationProvider, PositionFix } from "@/services/contracts/device.ts";
+import type { LocationProvider, PositionFix } from "@/services/contracts/device.ts";
+
+const toFix = (p: Location.LocationObject): PositionFix => ({
+  latitude: p.coords.latitude,
+  longitude: p.coords.longitude,
+  accuracyMeters: p.coords.accuracy ?? null,
+});
 
 export class DeviceLocationProvider implements LocationProvider {
-  async getCurrentPosition(): Promise<GeoPosition> {
-    const position = await Location.getCurrentPositionAsync({});
-    return {
-      latitude: position.coords.latitude,
-      longitude: position.coords.longitude,
-    };
+  // Step C fix: Location.getCurrentPositionAsync({}) gives a quick, rough
+  // position (Wi-Fi or cell tower, often 100 m+ off, sometimes an old one),
+  // which put routes and "about 400 metres" in the wrong place. Instead,
+  // GPS at full accuracy is watched until a fix is good enough, or the
+  // wait is over (then the best fix seen).
+  async getCurrentPosition(opts: { maxWaitMs?: number; goodEnoughMeters?: number } = {}): Promise<PositionFix> {
+    const maxWaitMs = opts.maxWaitMs ?? 10000;
+    const goodEnough = opts.goodEnoughMeters ?? 20;
+    let best: PositionFix | null = null;
+    let subscription: Location.LocationSubscription | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let done = false;
+    try {
+      return await new Promise<PositionFix>((resolve, reject) => {
+        timer = setTimeout(() => (best ? resolve(best) : reject(new Error("No GPS fix in time"))), maxWaitMs);
+        Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 500, distanceInterval: 0 }, (p) => {
+          const fix = toFix(p);
+          if (!best || (fix.accuracyMeters ?? Infinity) <= (best.accuracyMeters ?? Infinity)) best = fix;
+          if ((fix.accuracyMeters ?? Infinity) <= goodEnough) resolve(fix);
+        }).then(
+          // A fix can arrive before the subscription does: stop it then.
+          (s) => (done ? s.remove() : (subscription = s)),
+          (err: unknown) => reject(err instanceof Error ? err : new Error(String(err))),
+        );
+      });
+    } finally {
+      done = true;
+      if (timer) clearTimeout(timer);
+      (subscription as Location.LocationSubscription | null)?.remove();
+    }
   }
 
   // Navigation step A: the most accurate mode the phone has (GPS, not just
@@ -15,7 +45,7 @@ export class DeviceLocationProvider implements LocationProvider {
   async watchPosition(onFix: (fix: PositionFix) => void): Promise<() => void> {
     const subscription = await Location.watchPositionAsync(
       { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 1 },
-      (p) => onFix({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracyMeters: p.coords.accuracy ?? null }),
+      (p) => onFix(toFix(p)),
     );
     return () => subscription.remove();
   }

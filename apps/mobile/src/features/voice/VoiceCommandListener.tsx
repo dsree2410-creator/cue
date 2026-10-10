@@ -4,7 +4,7 @@ import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import { useTextReading } from "@/features/reading/TextReadingProvider.tsx";
 import { ListenLoop, type Recognizer } from "@/services/voice/listenLoop.ts";
-import { setDictation } from "./dictation.ts";
+import { notifyStopCommand, setDictation } from "./dictation.ts";
 
 // Voice commands from any screen (PS10): "Read text", "Stop", "Repeat".
 //
@@ -73,7 +73,10 @@ export function VoiceCommandListener() {
       },
       onCommand: (command) => {
         if (command === "readText") void reader.readNow();
-        else if (command === "stop") reader.stop();
+        else if (command === "stop") {
+          reader.stop();
+          notifyStopCommand();
+        }
         else reader.repeat();
       },
     });

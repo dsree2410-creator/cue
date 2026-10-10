@@ -20,3 +20,16 @@ export function dictate(timeoutMs = 8000): Promise<string | null> {
 export function canDictate(): boolean {
   return current !== null;
 }
+
+// "Stop" heard by the voice listener, for screens that move on when the
+// user cuts Cue short (step C: skip the list of results, then choose).
+const stopListeners = new Set<() => void>();
+
+export function onStopCommand(listener: () => void): () => void {
+  stopListeners.add(listener);
+  return () => stopListeners.delete(listener);
+}
+
+export function notifyStopCommand(): void {
+  [...stopListeners].forEach((l) => l());
+}

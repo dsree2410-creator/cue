@@ -175,6 +175,20 @@ describe("ListenLoop", () => {
       expect(t.commands).toEqual(["stop"]);
     });
 
+    it("takes Cue's prompt off the front of what it heard (device test, step C)", async () => {
+      const t = setup("Say the place you want to go to.");
+      t.loop.resume();
+      const place = t.loop.listenForText(8000);
+      t.hear({ isFinal: true, transcripts: ["say the place you want to go to bus stop"] });
+      await expect(place).resolves.toBe("bus stop");
+      // …and "stop" glued to the prompt still cancels.
+      const cancelled = t.loop.listenForText(8000);
+      t.tick(3000);
+      t.hear({ isFinal: true, transcripts: ["you want to go to stop"] });
+      await expect(cancelled).resolves.toBeNull();
+      expect(t.commands).toEqual(["stop"]);
+    });
+
     it("ignores Cue's own prompt, and gives up after the timeout", async () => {
       const t = setup("Say the place you want to go to");
       t.loop.resume();

@@ -12,11 +12,12 @@ export const searchCopy = {
   notConfigured: "Place search isn't set up yet. Pick a saved place.",
   resultsHeading: "Found nearby",
   savedHeading: "Your places",
-  /** One spoken result: "1. Apollo Pharmacy, Dilsukhnagar Main Road, about 400 metres." */
-  result: (n: number, name: string, address: string, meters: number | null) =>
-    `${n}. ${name}${address ? `, ${address}` : ""}${meters !== null ? `, about ${spokenDistance(meters)}` : ""}.`,
-  found: (count: number, lines: string[]) =>
-    `${count === 1 ? "1 place" : `${count} places`} found. ${lines.join(" ")} ${count === 1 ? "Say yes or tap it to go there." : "Say a number or tap one to go there."}`,
+  /** Read out first, as its own sentence; "stop" skips the rest of the list. */
+  foundHeader: (count: number) => (count === 1 ? "1 place found." : `${count} places found. Say stop to skip the list.`),
+  /** One result, short: "2. Apollo Pharmacy, 400 metres." The area only when two results share a name. */
+  result: (n: number, name: string, area: string | null, meters: number | null) =>
+    `${n}. ${name}${area ? `, ${area}` : ""}${meters !== null ? `, ${spokenDistance(meters)}` : ""}.`,
+  choose: (count: number) => (count === 1 ? "Say yes, or tap it, to go there." : "Say a number, or tap one, to go there."),
   detail: (address: string, meters: number | null) => [address, meters !== null ? spokenDistance(meters) : null].filter(Boolean).join(" · "),
   saveButton: "Save",
   saveLabel: (name: string, address: string) => `Save ${name}${address ? `, ${address},` : ""} to your places`,

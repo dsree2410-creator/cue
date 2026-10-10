@@ -35,7 +35,11 @@ jest.mock("expo-location", () => ({
   requestForegroundPermissionsAsync: jest.fn(async () => ({ status: "denied", canAskAgain: true })),
   getCurrentPositionAsync: jest.fn(async () => ({ coords: { latitude: 0, longitude: 0 } })),
   Accuracy: { BestForNavigation: 6 },
-  watchPositionAsync: jest.fn(async () => ({ remove: jest.fn() })),
+  // One accurate fix at once, so getCurrentPosition() resolves without waiting.
+  watchPositionAsync: jest.fn(async (_opts: unknown, cb: (p: unknown) => void) => {
+    cb({ coords: { latitude: 0, longitude: 0, accuracy: 5 } });
+    return { remove: jest.fn() };
+  }),
   watchHeadingAsync: jest.fn(async () => ({ remove: jest.fn() })),
 }));
 

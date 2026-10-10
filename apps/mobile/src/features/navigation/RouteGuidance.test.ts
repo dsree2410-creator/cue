@@ -129,3 +129,42 @@ describe("practiceStart", () => {
     expect(distanceMeters(practiceStart(offset(DEST, 0, 5), DEST), DEST)).toBeCloseTo(400, 0);
   });
 });
+
+describe("waiting for an accurate first fix", () => {
+  it("routes from a good fix, not the rough first one", async () => {
+    const r = router();
+    const calls: LatLng[] = [];
+    const spy = { ...r, getWalkingRoute: async (o: LatLng, d: LatLng) => (calls.push(o), r.getWalkingRoute(o, d)) };
+    let send: ((f: PositionFix) => void) | null = null;
+    let clock = 0;
+    const g = new RouteGuidance(DEST, {
+      router: spy,
+      watchPosition: async (on) => ((send = on), () => {}),
+      say: () => {},
+      now: () => clock,
+      setTimer: () => () => {},
+    });
+    await g.start();
+    const rough = { ...offset(START, 90, 300), accuracyMeters: 45 };
+    await send!(rough); // rough Wi-Fi fix: wait for better
+    expect(calls).toHaveLength(0);
+    clock = 2000;
+    await send!({ ...START, accuracyMeters: 8 });
+    await new Promise((res) => setImmediate(res));
+    expect(calls[0]).toMatchObject({ latitude: START.latitude, longitude: START.longitude });
+  });
+
+  it("uses the best fix after a few seconds if none is very accurate", async () => {
+    const r = router();
+    let send: ((f: PositionFix) => void) | null = null;
+    let clock = 0;
+    const g = new RouteGuidance(DEST, { router: r, watchPosition: async (on) => ((send = on), () => {}), say: () => {}, now: () => clock, setTimer: () => () => {} });
+    await g.start();
+    await send!({ ...START, accuracyMeters: 35 });
+    expect(r.calls).toBe(0);
+    clock = 9000;
+    await send!({ ...START, accuracyMeters: 40 });
+    await new Promise((res) => setImmediate(res));
+    expect(r.calls).toBe(1);
+  });
+});

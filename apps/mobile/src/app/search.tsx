@@ -12,14 +12,14 @@ import type { SavedPlaceRecord } from "@/services/contracts/backend.ts";
 import { RouteError, type PlaceResult } from "@/services/contracts/navigation.ts";
 import { distanceMeters, type LatLng } from "@/services/navigation/geo.ts";
 import { setSearchDestination } from "@/features/navigation/searchDestination.ts";
-import { canDictate, dictate } from "@/features/voice/dictation.ts";
+import { canDictate, dictate, onStopCommand } from "@/features/voice/dictation.ts";
 import { placeDetail } from "./places.tsx";
 import { mainCopy, parseChoice, searchCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 
-/** Waiting longer than this for a GPS fix to sort results by distance isn't worth it. */
-const NEAR_TIMEOUT_MS = 5000;
+/** Waiting longer than this for a GPS fix to sort results by distance isn't worth it (the best fix so far is used). */
+const NEAR_TIMEOUT_MS = 6000;
 /** How long to wait for a place name, or a number, after Cue's prompt. */
 const LISTEN_MS = 8000;
 
@@ -37,14 +37,14 @@ const heading = {
 };
 const note = { fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.body, color: colors.text.muted };
 
+/** "Dilsukhnagar Main Road, Hyderabad" → "Dilsukhnagar Main Road". */
+const area = (address: string) => address.split(",")[0]?.trim() || null;
+
 /** Where the user is, if location is allowed and a fix comes quickly; null otherwise. */
 async function whereAmI(): Promise<LatLng | null> {
   try {
     if ((await services.permissions.getLocationStatus()) !== "granted") return null;
-    return await Promise.race([
-      services.locationProvider.getCurrentPosition(),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), NEAR_TIMEOUT_MS)),
-    ]);
+    return await services.locationProvider.getCurrentPosition({ maxWaitMs: NEAR_TIMEOUT_MS, goodEnoughMeters: 30 });
   } catch {
     return null;
   }
@@ -102,15 +102,36 @@ export default function SearchScreen() {
         say(searchCopy.noneFound(q));
         return;
       }
-      const lines = withDistance.map((p, i) => searchCopy.result(i + 1, p.name, p.address, p.meters));
-      // Listen for "two" only once Cue has finished reading the list, so its own voice isn't the answer.
-      say(searchCopy.found(withDistance.length, lines), canDictate() ? () => void listenForChoice(withDistance, mine) : undefined);
+      readResults(withDistance, mine);
     } catch (err) {
       if (mine !== generation.current) return;
       say(err instanceof RouteError && err.code === "not_configured" ? searchCopy.notConfigured : searchCopy.unavailable);
     } finally {
       if (mine === generation.current) setBusy(false);
     }
+  }
+
+  /**
+   * The list, one short sentence per result, so "stop" (voice) skips the
+   * rest at once — even with TalkBack on. Then Cue listens for the number:
+   * after the last sentence, or straight after "stop", never while it is
+   * still talking (its own "2." isn't the answer).
+   */
+  function readResults(list: Found[], mine: number) {
+    const sameName = (p: Found) => list.filter((q) => q.name === p.name).length > 1;
+    const lines = list.map((p, i) => searchCopy.result(i + 1, p.name, sameName(p) ? area(p.address) : null, p.meters));
+    setStatus([searchCopy.foundHeader(list.length), ...lines, searchCopy.choose(list.length)].join(" "));
+    let listening = false;
+    const listen = () => {
+      offStop();
+      if (listening || mine !== generation.current || !canDictate()) return;
+      listening = true;
+      void listenForChoice(list, mine);
+    };
+    const offStop = onStopCommand(listen);
+    speech.speak(searchCopy.foundHeader(list.length));
+    lines.forEach((line) => speech.speak(line));
+    speech.speak(searchCopy.choose(list.length), { onDone: listen });
   }
 
   async function listenForChoice(list: Found[], mine: number) {

@@ -1,4 +1,4 @@
-import { CommandGate, hearsStop, normalise, parseAlternatives, parseCommand } from "./voiceCommands.ts";
+import { CommandGate, hearsStop, normalise, parseAlternatives, parseCommand, withoutEcho } from "./voiceCommands.ts";
 
 describe("parseCommand", () => {
   it("understands the three commands and common ways of saying them", () => {
@@ -58,4 +58,18 @@ describe("hearsStop (PS11)", () => {
     expect(hearsStop(["stop look both ways"], "It says: STOP. Look both ways.")).toBe(false);
     expect(hearsStop(["stop look both ways stop"], "It says: STOP. Look both ways.")).toBe(true);
   });
+});
+
+describe("withoutEcho (step C)", () => {
+  const PROMPT = "Say the place you want to go to.";
+  it.each([
+    ["say the place you want to go to bus stop", "bus stop"],
+    ["want to go to Apollo Pharmacy", "Apollo Pharmacy"],
+    ["Apollo Pharmacy", "Apollo Pharmacy"],
+    ["say the place you want to go to", ""],
+    // One word that happens to be in the prompt isn't taken off.
+    ["place de la gare", "place de la gare"],
+  ])("%s → %s", (heard, place) => expect(withoutEcho(heard, PROMPT)).toBe(place));
+
+  it("leaves everything when Cue said nothing", () => expect(withoutEcho("bus stop", null)).toBe("bus stop"));
 });

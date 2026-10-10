@@ -7,7 +7,7 @@
 // No React or native modules: the recognizer is passed in, so this is
 // unit-tested with a fake.
 
-import { COMMAND_HINTS, CommandGate, hearsStop, normalise, parseAlternatives, parseCommand, type VoiceCommand } from "./voiceCommands.ts";
+import { COMMAND_HINTS, CommandGate, hearsStop, parseAlternatives, parseCommand, withoutEcho, type VoiceCommand } from "./voiceCommands.ts";
 
 export interface RecognizerResult {
   isFinal: boolean;
@@ -159,17 +159,17 @@ export class ListenLoop {
 
   private handleCapture(res: RecognizerResult): void {
     if (!res.isFinal) return;
+    // Cue's own prompt ("Say the place you want to go to") heard in front of the answer is taken off.
+    const recent = (this.opts.cueRecentlySaid ?? this.opts.cueIsSaying)();
+    const said = res.transcripts.map((t) => withoutEcho(t, recent));
     // Only "stop" on its own cancels: "bus stop" is a place.
-    if (res.transcripts.some((t) => parseCommand(t) === "stop")) {
+    if (said.some((t) => parseCommand(t) === "stop")) {
       this.endCapture(null);
       if (this.gate.accept("stop", "stop", this.now(), null)) this.opts.onCommand("stop");
       return;
     }
-    const text = res.transcripts[0]?.trim();
-    if (!text) return;
-    // Cue's own prompt ("Say the place") heard back is not the answer.
-    const recent = (this.opts.cueRecentlySaid ?? this.opts.cueIsSaying)();
-    if (recent && ` ${normalise(recent)} `.includes(` ${normalise(text)} `)) return;
+    const text = said[0]?.trim();
+    if (!text) return; // only Cue's own voice: keep waiting
     this.endCapture(text);
   }
 
