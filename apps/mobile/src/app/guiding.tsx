@@ -21,7 +21,7 @@ import type { ObstacleCameraStatus } from "@/features/guiding/ObstacleCamera.tsx
 import { describeScene, type SeenObject } from "@/services/perception/obstacles.ts";
 import { VisibilityMonitor } from "@/services/perception/visibility.ts";
 import { RouteGuidance, type GuidanceState } from "@/features/navigation/RouteGuidance.ts";
-import { PracticeWalk } from "@/features/navigation/practiceWalk.ts";
+import { PracticeWalk, practiceStart } from "@/features/navigation/practiceWalk.ts";
 import { getPracticeWalk } from "@/features/navigation/practiceSetting.ts";
 import { routeCopy, spokenDistance, spokenMinutes } from "@/services/navigation/routeSpeech.ts";
 
@@ -70,6 +70,8 @@ export default function GuidingScreen() {
   // Navigation step A: real turn-by-turn directions from GPS.
   const guidance = useRef<RouteGuidance | null>(null);
   const [route, setRoute] = useState<GuidanceState | null>(null);
+  // The latest direction stays on screen; obstacle alerts can't push it off.
+  const [direction, setDirection] = useState<string | null>(null);
 
   function deliverAlert(detected: DetectedAlert) {
     const alertDetail = alertDetailRef.current;
@@ -81,12 +83,12 @@ export default function GuidingScreen() {
     if (formatted.kind === "arriving") setArrived(true);
   }
 
-  // Step A: a direction from the route — listed with the alerts, logged, and
-  // spoken below hazards (a hazard interrupts it; a stale one is dropped).
+  // Step A: a direction from the route — shown in its own card above the
+  // alerts (obstacles can't push it off), logged, and spoken below hazards
+  // (a hazard interrupts it; a stale one is dropped).
   function deliverDirection(text: string, kind: "turn" | "info") {
-    const entry: LiveAlert = { tone: "safe", icon: "navigation", title: kind === "turn" ? "Turn" : "Directions", sentence: text, time: nowClock(), at: Date.now(), hazard: false };
-    setAlerts((prev) => [entry, ...prev].slice(0, 4));
-    activityLog.push({ tone: "safe", title: entry.title, detail: text, time: entry.time });
+    setDirection(text);
+    activityLog.push({ tone: "safe", title: kind === "turn" ? "Turn" : "Directions", detail: text, time: nowClock() });
     speech.speak(text, { maxAgeMs: DIRECTION_MAX_AGE_MS });
   }
 
@@ -162,7 +164,7 @@ export default function GuidingScreen() {
 
     async function startRoute(destination: SavedPlaceRecord) {
       const practice = (await getPracticeWalk())
-        ? new PracticeWalk(await services.locationProvider.getCurrentPosition().catch(() => destination))
+        ? new PracticeWalk(practiceStart(await services.locationProvider.getCurrentPosition().catch(() => destination), destination))
         : null;
       if (cancelled) return;
       const g = new RouteGuidance(
@@ -394,6 +396,12 @@ export default function GuidingScreen() {
                 {seenLine}
               </Text>
             ) : null}
+          </View>
+        ) : null}
+
+        {direction ? (
+          <View testID="guiding-direction">
+            <StatusAlert tone="safe" title="Directions" detail={direction} onPress={() => speech.speak(guidance.current?.status() ?? direction)} />
           </View>
         ) : null}
 

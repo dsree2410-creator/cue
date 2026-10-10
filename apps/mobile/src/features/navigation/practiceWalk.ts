@@ -12,7 +12,19 @@ export const PRACTICE = {
   detourAt: 0.4,
   /** …for this far, sideways. */
   detourMeters: 40,
+  /** Starting closer than this to the place (it was saved where you stand)… */
+  minStartMeters: 150,
+  /** …the practice walk starts this far away instead, so there is a route to walk. */
+  awayMeters: 400,
 } as const;
+
+/**
+ * Where a practice walk starts: where you are, unless that is already at
+ * the place — then 400 m south-west of it (Google finds the nearest street).
+ */
+export function practiceStart(here: LatLng, destination: LatLng): LatLng {
+  return distanceMeters(here, destination) < PRACTICE.minStartMeters ? offset(destination, 225, PRACTICE.awayMeters) : here;
+}
 
 export class PracticeWalk {
   private position: LatLng;

@@ -1,9 +1,9 @@
 import { RouteError, type WalkingRouter } from "@/services/contracts/navigation.ts";
 import type { PositionFix } from "@/services/contracts/device.ts";
-import { offset, type LatLng } from "@/services/navigation/geo.ts";
+import { distanceMeters, offset, type LatLng } from "@/services/navigation/geo.ts";
 import type { WalkingRoute } from "@/services/navigation/route.ts";
 import { RouteGuidance, type GuidanceDeps } from "./RouteGuidance.ts";
-import { PracticeWalk } from "./practiceWalk.ts";
+import { PracticeWalk, practiceStart } from "./practiceWalk.ts";
 
 const START: LatLng = { latitude: 17.4, longitude: 78.45 };
 
@@ -118,5 +118,14 @@ describe("RouteGuidance (navigation step A)", () => {
     expect(guidance.status()).toMatch(/^200 metres to Office\. Next, turn right onto MG Road in 100 metres\.$/);
     guidance.stop();
     expect(guidance.state.phase).toBe("stopped");
+  });
+});
+
+describe("practiceStart", () => {
+  it("starts where you are, unless you are already at the place", () => {
+    const far = offset(DEST, 180, 1000);
+    expect(practiceStart(far, DEST)).toEqual(far);
+    // Saved where you stand: start 400 m away so there is a route to walk.
+    expect(distanceMeters(practiceStart(offset(DEST, 0, 5), DEST), DEST)).toBeCloseTo(400, 0);
   });
 });
