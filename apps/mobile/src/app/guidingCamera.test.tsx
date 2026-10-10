@@ -10,6 +10,9 @@ import { mainCopy } from "@/copy/index.ts";
 import { SpeechController } from "@/speech/SpeechController.ts";
 import type { ObstacleCameraProps } from "@/features/guiding/ObstacleCamera.tsx";
 import { toSeenObjects } from "@/services/perception/obstacles.ts";
+import { routeCopy } from "@/services/navigation/routeSpeech.ts";
+import { offset } from "@/services/navigation/geo.ts";
+import type { PositionFix } from "@/services/contracts/device.ts";
 
 // The real ObstacleCamera needs a phone (camera + on-device model). This
 // stands in for it so the Guiding screen's camera mode can be exercised:
@@ -46,7 +49,44 @@ describe("GuidingScreen with the real camera", () => {
     await renderGuiding();
     await waitFor(() => expect(cameraProps).not.toBeNull());
     expect(startSpy).not.toHaveBeenCalled();
-    expect(screen.getByText(mainCopy.cameraWaitingHint)).toBeTruthy();
+    // Location permission is off in tests by default: no directions, said plainly.
+    await waitFor(() => expect(screen.getByText(routeCopy.locationDenied)).toBeTruthy());
+  });
+
+  it("gives real walking directions from GPS (navigation step A)", async () => {
+    jest.spyOn(services.permissions, "getLocationStatus").mockResolvedValue("granted");
+    let sendFix: ((fix: PositionFix) => void) | null = null;
+    jest.spyOn(services.locationProvider, "watchPosition").mockImplementation(async (onFix) => {
+      sendFix = onFix;
+      return () => {};
+    });
+    jest.spyOn(services.locationProvider, "watchHeading").mockResolvedValue(() => {});
+    // Home is in the mock places at 12.9254, 77.5931: start 300 m south of it.
+    const home = { latitude: 12.9254, longitude: 77.5931 };
+    const start = offset(home, 180, 300);
+    const routeSpy = jest.spyOn(services.walkingRouter, "getWalkingRoute").mockResolvedValue({
+      distanceMeters: 300,
+      durationSeconds: 240,
+      warnings: [],
+      steps: [{ instruction: "Head north on 11th Main Road", maneuver: "DEPART", distanceMeters: 300, path: [start, home] }],
+    });
+    const speakSpy = jest.spyOn(SpeechController.prototype, "speak");
+    await renderGuiding();
+    await waitFor(() => expect(sendFix).not.toBeNull());
+    await act(async () => sendFix!({ ...start, accuracyMeters: 6 }));
+    expect(routeSpy).toHaveBeenCalledWith(expect.objectContaining(start), expect.objectContaining({ ...home, label: "Home" }));
+    const intro = "Route to Home: 300 metres, about 4 minutes. Head north on 11th Main Road.";
+    await waitFor(() => expect(screen.getByText(intro)).toBeTruthy());
+    expect(speakSpy).toHaveBeenCalledWith(intro, expect.anything());
+    expect(screen.getByText("300 metres · 4 minutes")).toBeTruthy();
+
+    // Repeat on a route says where things stand.
+    await fireEvent.press(screen.getByText("Repeat"));
+    expect(speakSpy).toHaveBeenLastCalledWith("300 metres to Home. Continue to the destination.");
+
+    // Walk to the door.
+    await act(async () => sendFix!({ ...offset(home, 180, 5), accuracyMeters: 6 }));
+    expect(screen.getByText(routeCopy.arrived("Home"))).toBeTruthy();
   });
 
   it("shows model download progress, then announces the camera once ready", async () => {

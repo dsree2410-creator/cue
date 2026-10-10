@@ -11,6 +11,7 @@ import {
   MockProfileRepository,
   MockSettingsRepository,
   MockUpdateService,
+  MockWalkingRouter,
 } from "./mock/index.ts";
 import {
   RealActivityService,
@@ -20,6 +21,7 @@ import {
   RealProfileRepository,
   RealSettingsRepository,
   RealUpdateService,
+  RealWalkingRouter,
 } from "./real/index.ts";
 import {
   SimulatedDetectionEngine,
@@ -56,6 +58,7 @@ const backend =
         emergencyContact: new MockEmergencyContactRepository(),
         update: new MockUpdateService(),
         activity: new MockActivityService(),
+        walkingRouter: new MockWalkingRouter(),
       }
     : {
         auth: new RealAuthService(),
@@ -65,6 +68,7 @@ const backend =
         emergencyContact: new RealEmergencyContactRepository(),
         update: new RealUpdateService(),
         activity: new RealActivityService(),
+        walkingRouter: new RealWalkingRouter(),
       };
 
 export const services = {

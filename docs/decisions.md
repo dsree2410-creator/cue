@@ -1296,3 +1296,17 @@ device.
 - Lint fix: the `withCamera` parameter `use` was mistaken for React's `use()` hook; renamed `run`.
 
 **Cost:** four ML Kit passes instead of two per photo (run in parallel), and ~2 s extra to take a reading during Guiding. JS-only: no new build needed.
+
+## Navigation step A — Real walking directions (Google Routes API)
+
+**Request:** real-time location for actual navigation; Google chosen as the map provider.
+
+**Decisions:**
+- **Routing on the server.** New Edge Function `walking-route` (deployed to cue-production, `verify_jwt` on) calls Google Routes API `computeRoutes` with `travelMode: WALK`, `languageCode: en-IN`, metric. The key is the Edge Function secret `GOOGLE_MAPS_API_KEY` (set by the product owner; never in the app or repo). The function also checks the caller is a signed-in user (`/auth/v1/user`), not just a holder of the public anon key, so the paid key can't be used by anyone with the app bundle. Errors map to `not_configured` (no key, or Google 401/403), `no_route`, `too_far` (> 25 km straight line), `unavailable`. Deno tests: `walking-route/index.test.ts`.
+- **Tracking on the phone.** `expo-location` `watchPositionAsync` (BestForNavigation, 1 s / 1 m) and `watchHeadingAsync`. `RouteTracker` (pure) snaps each fix to the route, prefers forward progress where a route doubles back, ignores fixes worse than 50 m (says "GPS signal is weak" once), and calls off-route after 3 fixes more than 25 m (or the fix's accuracy, if worse) from the route.
+- **What is said.** For each turn, once each: "Continue 200 metres, then turn left onto MG Road" (if more than 60 m away), "In 30 metres, …", "Now, …". Start: "Route to Office: 650 metres, about 9 minutes. Head north on …" plus, with a compass reading, "With the phone pointing ahead, the route starts at your 2 o'clock." Arrival within 12 m of the end: "You are near Office. GPS is only accurate to a few metres, so the entrance may be a few steps away." Street distances are in metres; obstacle alerts stay in feet.
+- **Priority.** Hazards (danger) interrupt directions; a direction not spoken within 15 s is dropped rather than said late. Directions appear in the live alert list and activity log. Repeat (tap) says a hazard again if it was in the last 10 s, otherwise the route status ("200 metres to Office. Next, turn right onto MG Road in 100 metres.").
+- **Re-routing.** Off route → "You seem to be off the route. Finding a new one." and a new route from the current fix; at most one every 20 s and 10 per walk (each is a paid request).
+- **No silent failure.** No location permission, no fix in 20 s, not configured, no route: Cue says so and that obstacle alerts are still on. The scripted demo never plays alongside real directions.
+- **Practice walk** (Settings, stored on the phone only): a pretend GPS that walks the real Google route from the current location at 1.4 m/s and wanders 40 m off once at 40% to show re-routing — for testing indoors.
+- **Not yet (later steps):** background navigation with the screen locked (needs a foreground service and a new build; Guiding still stops when Cue leaves the screen), searching places by name (Places API), real walk times on the Places list (still the simulated ones), Hindi directions.

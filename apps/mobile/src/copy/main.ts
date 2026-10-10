@@ -49,6 +49,8 @@ export const mainCopy = {
   alertDetailSet: (level: string, example: string) => `Alert detail set to ${level}. Example: "${example}"`,
   spatialToneOn: "Spatial tone on. A tone plays before each sentence.",
   spatialToneOff: "Spatial tone off.",
+  practiceWalkOn: "Practice walk on. Directions will follow a pretend walk, not your real position.",
+  practiceWalkOff: "Practice walk off. Directions follow your real position.",
   duckOn: "Cue will pause while TalkBack speaks.",
   duckOff: "Cue will speak over TalkBack.",
 

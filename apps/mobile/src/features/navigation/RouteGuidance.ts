@@ -1,0 +1,225 @@
+// Turn-by-turn walking directions (navigation step A). Takes live GPS
+// fixes, gets a route from the routing service, and says each turn as it
+// comes up; re-routes when the walker goes off the route. No React here,
+// so it is tested directly with simulated walks.
+import { RouteError, type WalkingRouter } from "@/services/contracts/navigation.ts";
+import type { PositionFix } from "@/services/contracts/device.ts";
+import { bearingDegrees, clockPosition, distanceMeters, type LatLng } from "@/services/navigation/geo.ts";
+import type { WalkingRoute } from "@/services/navigation/route.ts";
+import { RouteTracker, TRACKING } from "@/services/navigation/routeTracker.ts";
+import { eventSentence, routeCopy } from "@/services/navigation/routeSpeech.ts";
+
+export type GuidancePhase = "locating" | "routing" | "guiding" | "rerouting" | "arrived" | "unavailable" | "stopped";
+
+export interface GuidanceState {
+  phase: GuidancePhase;
+  remainingMeters: number | null;
+  /** Walking time left, scaled from the route's own estimate. */
+  remainingSeconds: number | null;
+}
+
+export interface GuidanceDeps {
+  router: WalkingRouter;
+  watchPosition(onFix: (fix: PositionFix) => void): Promise<() => void>;
+  watchHeading?(onHeading: (degrees: number) => void): Promise<() => void>;
+  /** "turn" is a direction the walker must act on; "info" anything else. */
+  say(text: string, kind: "turn" | "info"): void;
+  onChange?(state: GuidanceState): void;
+  /** Told every new route (practice walks follow it). */
+  onRoute?(route: WalkingRoute): void;
+  now?(): number;
+  setTimer?(fn: () => void, ms: number): () => void;
+}
+
+export interface Destination extends LatLng {
+  label: string;
+}
+
+/** Wait this long for a first GPS fix before giving up. */
+export const FIRST_FIX_TIMEOUT_MS = 20000;
+/** At most one re-route this often… */
+export const REROUTE_COOLDOWN_MS = 20000;
+/** …and this many per walk (each one is a paid request to Google). */
+export const MAX_REROUTES = 10;
+
+export class RouteGuidance {
+  private tracker: RouteTracker | null = null;
+  private phase: GuidancePhase = "locating";
+  private stops: (() => void)[] = [];
+  private heading: number | null = null;
+  private lastFix: PositionFix | null = null;
+  private lastReroute = -Infinity;
+  private reroutes = 0;
+  private busy = false;
+  private readonly now: () => number;
+
+  constructor(
+    private readonly destination: Destination,
+    private readonly deps: GuidanceDeps,
+  ) {
+    this.now = deps.now ?? Date.now;
+  }
+
+  get state(): GuidanceState {
+    const t = this.tracker;
+    const remaining = t && (this.phase === "guiding" || this.phase === "rerouting") ? t.remainingMeters : null;
+    return {
+      phase: this.phase,
+      remainingMeters: remaining,
+      remainingSeconds: remaining !== null && t && t.totalMeters > 0 ? (t.route.durationSeconds * remaining) / t.totalMeters : null,
+    };
+  }
+
+  /** Where things stand, for Repeat; null when there is no route. */
+  status(): string | null {
+    if (this.phase === "locating" || this.phase === "routing") return routeCopy.findingRoute(this.destination.label);
+    if (!this.tracker || (this.phase !== "guiding" && this.phase !== "rerouting")) return null;
+    return routeCopy.status(this.destination.label, this.tracker.remainingMeters, this.tracker.nextTurn());
+  }
+
+  async start(): Promise<void> {
+    this.setPhase("locating");
+    this.deps.say(routeCopy.findingRoute(this.destination.label), "info");
+    // The compass first, so it has a reading by the time the route arrives.
+    if (this.deps.watchHeading) {
+      try {
+        this.stops.push(await this.deps.watchHeading((h) => (this.heading = h)));
+      } catch {
+        // No compass: directions still work, just without the starting clock position.
+      }
+    }
+    try {
+      this.stops.push(await this.deps.watchPosition((fix) => void this.onFix(fix)));
+    } catch {
+      this.fail(routeCopy.noLocation);
+      return;
+    }
+    const timer = this.deps.setTimer ?? ((fn, ms) => {
+      const id = setTimeout(fn, ms);
+      return () => clearTimeout(id);
+    });
+    this.stops.push(
+      timer(() => {
+        if (this.phase !== "locating") return;
+        if (this.lastFix) void this.firstRoute(this.lastFix); // only inaccurate fixes came: use the latest
+        else this.fail(routeCopy.noLocation);
+      }, FIRST_FIX_TIMEOUT_MS),
+    );
+  }
+
+  stop(): void {
+    if (this.phase !== "arrived" && this.phase !== "unavailable") this.setPhase("stopped");
+    this.stops.splice(0).forEach((s) => s());
+  }
+
+  private get active(): boolean {
+    return this.phase !== "stopped" && this.phase !== "arrived" && this.phase !== "unavailable";
+  }
+
+  private async onFix(fix: PositionFix): Promise<void> {
+    if (!this.active) return;
+    this.lastFix = fix;
+    if (this.phase === "locating") {
+      if (fix.accuracyMeters == null || fix.accuracyMeters <= TRACKING.maxAccuracyMeters) await this.firstRoute(fix);
+      return;
+    }
+    if (!this.tracker || this.busy) return;
+
+    for (const e of this.tracker.update(fix)) {
+      if (e.kind === "arrived") {
+        this.deps.say(routeCopy.arrived(this.destination.label), "turn");
+        this.setPhase("arrived");
+        this.stop();
+        return;
+      }
+      if (e.kind === "offRoute") this.deps.say(routeCopy.offRoute, "turn");
+      const sentence = eventSentence(e);
+      if (sentence) this.deps.say(sentence, e.kind === "now" || e.kind === "near" ? "turn" : "info");
+    }
+    if (this.tracker.isOffRoute) await this.reroute(fix);
+    this.emit();
+  }
+
+  private async firstRoute(fix: PositionFix): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.setPhase("routing");
+    try {
+      const route = await this.deps.router.getWalkingRoute(fix, this.destination);
+      if (!this.active) return;
+      this.useRoute(route);
+      this.setPhase("guiding");
+      this.deps.say(routeCopy.start(this.destination.label, route.distanceMeters, route.durationSeconds, route.steps[0]!.instruction), "info");
+      const facing = this.facing(route);
+      if (facing) this.deps.say(facing, "info");
+    } catch (err) {
+      if (!this.active) return;
+      this.fail(failureSentence(err, this.destination.label));
+      return;
+    } finally {
+      this.busy = false;
+    }
+    await this.onFix(fix);
+  }
+
+  private async reroute(fix: PositionFix): Promise<void> {
+    const t = this.now();
+    if (this.busy || this.reroutes >= MAX_REROUTES || t - this.lastReroute < REROUTE_COOLDOWN_MS) return;
+    this.busy = true;
+    this.lastReroute = t;
+    this.reroutes += 1;
+    this.setPhase("rerouting");
+    try {
+      const route = await this.deps.router.getWalkingRoute(fix, this.destination);
+      if (!this.active) return;
+      this.useRoute(route);
+      this.deps.say(routeCopy.rerouted(route.distanceMeters, route.steps[0]!.instruction), "turn");
+    } catch {
+      if (!this.active) return;
+      this.deps.say(routeCopy.rerouteFailed, "turn");
+    } finally {
+      this.busy = false;
+      if (this.active) this.setPhase("guiding");
+    }
+  }
+
+  private useRoute(route: WalkingRoute): void {
+    if (!route.steps.length) throw new RouteError("no_route", "Route has no steps");
+    this.tracker = new RouteTracker(route);
+    this.deps.onRoute?.(route);
+  }
+
+  /** "The route starts at your 2 o'clock", from the compass, when the phone has one. */
+  private facing(route: WalkingRoute): string | null {
+    if (this.heading === null) return null;
+    const path = route.steps[0]!.path;
+    const from = path[0]!;
+    const to = path.find((p) => distanceMeters(from, p) >= 10) ?? path[path.length - 1]!;
+    if (distanceMeters(from, to) < 3) return null;
+    return routeCopy.startFacing(clockPosition(bearingDegrees(from, to), this.heading));
+  }
+
+  private fail(sentence: string): void {
+    this.deps.say(sentence, "info");
+    this.setPhase("unavailable");
+    this.stop();
+  }
+
+  private setPhase(phase: GuidancePhase): void {
+    this.phase = phase;
+    this.emit();
+  }
+
+  private emit(): void {
+    this.deps.onChange?.(this.state);
+  }
+}
+
+function failureSentence(err: unknown, place: string): string {
+  if (err instanceof RouteError) {
+    if (err.code === "not_configured") return routeCopy.notConfigured;
+    if (err.code === "no_route") return routeCopy.noRoute(place);
+    if (err.code === "too_far") return routeCopy.tooFar(place);
+  }
+  return routeCopy.unavailable;
+}

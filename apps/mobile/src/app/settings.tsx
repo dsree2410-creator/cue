@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
 import { Switch } from "@/components/ds/Switch.tsx";
+import { getPracticeWalk, setPracticeWalk } from "@/features/navigation/practiceSetting.ts";
 import { ListRow } from "@/components/ds/ListRow.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
@@ -35,6 +36,7 @@ export default function SettingsScreen() {
 
   const [alertDetail, setAlertDetail] = useState<AlertDetail>("normal");
   const [spatialTone, setSpatialTone] = useState(true);
+  const [practiceWalk, setPracticeWalkState] = useState(false);
   const [duckUnderTalkback, setDuckUnderTalkback] = useState(true);
   const [contacts, setContacts] = useState<EmergencyContactRecord[]>([]);
 
@@ -47,6 +49,9 @@ export default function SettingsScreen() {
         setSpatialTone(settings.spatialTone);
         setDuckUnderTalkback(settings.duckUnderTalkback);
         setContacts(contactList);
+      });
+      void getPracticeWalk().then((on) => {
+        if (!cancelled) setPracticeWalkState(on);
       });
       return () => {
         cancelled = true;
@@ -125,6 +130,16 @@ export default function SettingsScreen() {
 
       <Switch checked={spatialTone} onChange={toggleSpatial} label="Spatial tone before speech" description="A short tone panned left or right, then the sentence." />
       <Switch checked={duckUnderTalkback} onChange={toggleDuck} label="Duck under TalkBack" description="Cue pauses while the screen reader is speaking." />
+      <Switch
+        checked={practiceWalk}
+        onChange={(value) => {
+          setPracticeWalkState(value);
+          void setPracticeWalk(value);
+          speech.speak(value ? mainCopy.practiceWalkOn : mainCopy.practiceWalkOff);
+        }}
+        label="Practice walk"
+        description="Directions without going outside: Cue pretends to walk the real route from where you are, and wanders off once to show re-routing."
+      />
 
       <Text
         style={{

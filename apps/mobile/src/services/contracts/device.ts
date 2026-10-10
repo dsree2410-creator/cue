@@ -70,8 +70,18 @@ export interface GeoPosition {
   longitude: number;
 }
 
+/** A live GPS reading (navigation step A). */
+export interface PositionFix extends GeoPosition {
+  /** Horizontal accuracy in metres, when the phone reports it. */
+  accuracyMeters: number | null;
+}
+
 export interface LocationProvider {
   getCurrentPosition(): Promise<GeoPosition>;
+  /** Live GPS fixes, about one a second while walking. Resolves to a function that stops them. */
+  watchPosition(onFix: (fix: PositionFix) => void): Promise<() => void>;
+  /** The phone's compass heading in degrees (0 = north). Resolves to a function that stops it. */
+  watchHeading(onHeading: (degrees: number) => void): Promise<() => void>;
 }
 
 export interface KeepAwake {

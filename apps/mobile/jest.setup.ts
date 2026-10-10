@@ -34,6 +34,9 @@ jest.mock("expo-location", () => ({
   getForegroundPermissionsAsync: jest.fn(async () => ({ status: "denied", canAskAgain: true })),
   requestForegroundPermissionsAsync: jest.fn(async () => ({ status: "denied", canAskAgain: true })),
   getCurrentPositionAsync: jest.fn(async () => ({ coords: { latitude: 0, longitude: 0 } })),
+  Accuracy: { BestForNavigation: 6 },
+  watchPositionAsync: jest.fn(async () => ({ remove: jest.fn() })),
+  watchHeadingAsync: jest.fn(async () => ({ remove: jest.fn() })),
 }));
 
 // expo-intent-launcher has no native module under Jest's Android platform
