@@ -1,5 +1,5 @@
 import { moveTowards, offset, type LatLng } from "./geo.ts";
-import { toWalkingRoute, type WalkingRoute } from "./route.ts";
+import { speakable, toWalkingRoute, type WalkingRoute } from "./route.ts";
 import { RouteTracker, type TrackEvent } from "./routeTracker.ts";
 import { eventSentence, routeCopy, spokenDistance } from "./routeSpeech.ts";
 
@@ -115,5 +115,16 @@ describe("toWalkingRoute", () => {
     });
     expect(route.steps[0]).toEqual({ instruction: "Turn left onto MG Road", maneuver: "TURN_LEFT", distanceMeters: 300, path: [START, END] });
     expect(route.warnings).toEqual([]);
+  });
+});
+
+describe("speakable (street names said in full)", () => {
+  it("expands Indian street short forms and reads a slash as 'or'", () => {
+    expect(speakable("Turn left at S.R.K.S Vidayalaya High Sch onto VV Nagar Rd/VV Nagar Bus Stand Rd")).toBe(
+      "Turn left at S.R.K.S Vidayalaya High School onto VV Nagar Road or VV Nagar Bus Stand Road",
+    );
+    expect(speakable("Head north on Rd. No. 12 near Apollo Hosp")).toBe("Head north on Road No. 12 near Apollo Hospital");
+    // Words that only start like a short form are left alone.
+    expect(speakable("Turn right onto Stadium Road")).toBe("Turn right onto Stadium Road");
   });
 });

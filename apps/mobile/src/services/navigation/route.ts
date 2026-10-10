@@ -44,10 +44,43 @@ export function toWalkingRoute(r: WalkingRouteResponse): WalkingRoute {
   return { distanceMeters: r.distanceMeters, durationSeconds: r.durationSeconds, steps, warnings: r.warnings ?? [] };
 }
 
-/** Google's instructions can span lines ("Turn left\nRestricted usage road"); keep the first, no full stop. */
+/** Google's instructions can span lines ("Turn left\nRestricted usage road"); keep the first, no full stop, said in full. */
 function tidyInstruction(text: string): string {
   const first = (text ?? "").split("\n")[0]!.trim().replace(/[.\s]+$/, "");
-  return first || "Continue";
+  return first ? speakable(first) : "Continue";
+}
+
+/**
+ * Short forms in Indian street names, said in full: a voice reads "Rd" as
+ * "R D". Only whole words, with or without a full stop.
+ */
+const SHORT_FORMS: Record<string, string> = {
+  Rd: "Road",
+  St: "Street",
+  Sch: "School",
+  Schl: "School",
+  Hosp: "Hospital",
+  Ave: "Avenue",
+  Ln: "Lane",
+  Mkt: "Market",
+  Jn: "Junction",
+  Jct: "Junction",
+  Clg: "College",
+  Govt: "Government",
+  Apts: "Apartments",
+  Opp: "Opposite",
+  Nr: "Near",
+  Hwy: "Highway",
+  Blvd: "Boulevard",
+  Extn: "Extension",
+  Colny: "Colony",
+};
+
+export function speakable(text: string): string {
+  return text
+    .replace(/\b([A-Z][a-z]{1,4})\b\.?/g, (match, word: string) => SHORT_FORMS[word] ?? match)
+    .replace(/\s*\/\s*/g, " or ")
+    .replace(/\s{2,}/g, " ");
 }
 
 /** A one-step straight route, for when there is no routing service (mock backend in development). */
