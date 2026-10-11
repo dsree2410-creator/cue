@@ -1,7 +1,7 @@
 import { moveTowards, offset, type LatLng } from "./geo.ts";
 import { speakable, toWalkingRoute, type WalkingRoute } from "./route.ts";
 import { RouteTracker, type TrackEvent } from "./routeTracker.ts";
-import { eventSentence, routeCopy, spokenDistance } from "./routeSpeech.ts";
+import { eventSentence, firstDirection, routeCopy, speakableAddress, spokenDistance, withCaution } from "./routeSpeech.ts";
 
 // An L-shaped walk: 200 m north, then turn right and 100 m east.
 const START: LatLng = { latitude: 17.4, longitude: 78.45 };
@@ -36,7 +36,7 @@ describe("RouteTracker (navigation step A)", () => {
     expect(events.map((e) => e.kind)).toEqual(["continue", "near", "now", "arrived"]);
     expect(events[0]).toMatchObject({ kind: "continue", instruction: "Turn right onto MG Road" });
     expect(eventSentence(events[0]!)).toBe("Continue 200 metres, then turn right onto MG Road.");
-    expect(eventSentence(events[1]!)).toMatch(/^In (30|25) metres, turn right onto MG Road\.$/);
+    expect(eventSentence(events[1]!)).toMatch(/^In (40|35) metres, turn right onto MG Road\.$/);
     expect(eventSentence(events[2]!)).toBe("Now, turn right onto MG Road.");
   });
 
@@ -126,5 +126,52 @@ describe("speakable (street names said in full)", () => {
     expect(speakable("Head north on Rd. No. 12 near Apollo Hosp")).toBe("Head north on Road No. 12 near Apollo Hospital");
     // Words that only start like a short form are left alone.
     expect(speakable("Turn right onto Stadium Road")).toBe("Turn right onto Stadium Road");
+  });
+});
+
+describe("final submission: route speech", () => {
+  it("never calls a crossing safe, and reminds the user to check — but not for streets named Cross", () => {
+    expect(withCaution("Cross the road")).toBe("Cross the road. Check for traffic before crossing");
+    expect(withCaution("Take the crosswalk")).toMatch(/Check for traffic/);
+    expect(withCaution("Turn right onto 30th Cross Road")).toBe("Turn right onto 30th Cross Road");
+    expect(withCaution("Turn left onto 5th Cross")).toBe("Turn left onto 5th Cross");
+  });
+
+  it("says the first turn with the distance before it, from the route's own steps", () => {
+    expect(firstDirection([{ instruction: "Head north on MG Road", distanceMeters: 100 }, { instruction: "Turn left onto Church Street", distanceMeters: 300 }], "Office")).toBe(
+      "Head north on MG Road for 100 metres, then turn left onto Church Street.",
+    );
+    expect(firstDirection([{ instruction: "Head east", distanceMeters: 240 }], "Office")).toBe("Head east. Office is about 250 metres ahead.");
+  });
+
+  it("doesn't read coordinates out as an address", () => {
+    expect(speakableAddress("17.3712, 78.5443")).toBeNull();
+    expect(speakableAddress("Road No. 1, Banjara Hills")).toBe("Road No. 1, Banjara Hills");
+  });
+});
+
+describe("final submission: tracker safety", () => {
+  it("only announces arrival from an accurate fix", () => {
+    const t = new RouteTracker(ROUTE);
+    walk(t, START, CORNER);
+    walk(t, CORNER, moveTowards(CORNER, END, 80));
+    expect(t.update({ ...END, accuracyMeters: 40 })).toEqual([]); // rough fix at the door: not yet
+    expect(t.update({ ...END, accuracyMeters: 8 }).map((e) => e.kind)).toContain("arrived");
+  });
+
+  it("notices walking the wrong way along the route, once", () => {
+    const t = new RouteTracker(ROUTE);
+    walk(t, START, moveTowards(START, CORNER, 120));
+    const back = walk(t, moveTowards(START, CORNER, 120), moveTowards(START, CORNER, 60), 5);
+    expect(back.filter((e) => e.kind === "wrongWay")).toHaveLength(1);
+    expect(eventSentence({ kind: "wrongWay" })).toBe(routeCopy.wrongWay);
+  });
+
+  it("knows when a turn is close (routine speech should wait)", () => {
+    const t = new RouteTracker(ROUTE);
+    walk(t, START, moveTowards(START, CORNER, 100));
+    expect(t.turnImminent()).toBe(false);
+    walk(t, moveTowards(START, CORNER, 100), moveTowards(START, CORNER, 160));
+    expect(t.turnImminent()).toBe(true);
   });
 });

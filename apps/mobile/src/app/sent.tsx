@@ -58,7 +58,7 @@ export default function SentScreen() {
       await services.auth.sendRecoveryCode(email);
     } catch {
       // Never confirm/deny account existence, and never block a resend on
-      // a simulated network blip — the user can just try verifying again.
+      // a network blip — the user can just try verifying again.
     }
     setJustResent(true);
     speech.speak(authCopy.codeResent);

@@ -1,37 +1,22 @@
 // The app's one composition root. Screens import `services` rather than
-// constructing implementations themselves, so swapping a mock for a real
-// backend (Phase 4) or a simulated capability for real hardware touches
-// this file only — every screen already only knows the contracts/ types.
-import { SERVICE_MODE } from "@/lib/env.ts";
-import {
-  MockActivityService,
-  MockAuthService,
-  MockEmergencyContactRepository,
-  MockPlacesRepository,
-  MockProfileRepository,
-  MockSettingsRepository,
-  MockUpdateService,
-  MockPlaceSearch,
-  MockWalkingRouter,
-} from "./mock/index.ts";
+// constructing implementations themselves; every screen only knows the
+// contracts/ types.
+//
+// Final submission: real services only — the Supabase backend, Google
+// routing and place search (through Edge Functions), and the phone's own
+// GPS, camera, microphone and speech. There is no mock or simulated mode in
+// the app; tests swap in in-memory fakes from src/test/fakes (jest.setup.ts).
 import {
   RealActivityService,
   RealAuthService,
   RealEmergencyContactRepository,
+  RealPlaceSearch,
   RealPlacesRepository,
   RealProfileRepository,
   RealSettingsRepository,
   RealUpdateService,
-  RealPlaceSearch,
   RealWalkingRouter,
 } from "./real/index.ts";
-import {
-  SimulatedDetectionEngine,
-  SimulatedGlassesDevice,
-  SimulatedRouteGuide,
-  SimulatedTextReader,
-  SimulatedVoiceInput,
-} from "./simulated/index.ts";
 import {
   DeviceApkDownloader,
   DeviceAppLifecycle,
@@ -45,40 +30,20 @@ import {
   SecureSessionStorage,
 } from "./device/index.ts";
 
-// Phase 4 (B1): SERVICE_MODE defaults to "real" and throws at import time
-// if "mock" is ever requested outside a dev build (lib/env.ts) — a release
-// build can never end up on the mock branch below. "mock" stays available
-// for local development/testing without a Supabase project, same posture
-// Phase 2 shipped with.
-const backend =
-  SERVICE_MODE === "mock"
-    ? {
-        auth: new MockAuthService(),
-        profile: new MockProfileRepository(),
-        settings: new MockSettingsRepository(),
-        places: new MockPlacesRepository(),
-        emergencyContact: new MockEmergencyContactRepository(),
-        update: new MockUpdateService(),
-        activity: new MockActivityService(),
-        walkingRouter: new MockWalkingRouter(),
-        placeSearch: new MockPlaceSearch(),
-      }
-    : {
-        auth: new RealAuthService(),
-        profile: new RealProfileRepository(),
-        settings: new RealSettingsRepository(),
-        places: new RealPlacesRepository(),
-        emergencyContact: new RealEmergencyContactRepository(),
-        update: new RealUpdateService(),
-        activity: new RealActivityService(),
-        walkingRouter: new RealWalkingRouter(),
-        placeSearch: new RealPlaceSearch(),
-      };
-
 export const services = {
-  ...backend,
+  // Supabase-backed account data.
+  auth: new RealAuthService(),
+  profile: new RealProfileRepository(),
+  settings: new RealSettingsRepository(),
+  places: new RealPlacesRepository(),
+  emergencyContact: new RealEmergencyContactRepository(),
+  update: new RealUpdateService(),
+  activity: new RealActivityService(),
+  // Google walking routes and place search, via Edge Functions holding the key.
+  walkingRouter: new RealWalkingRouter(),
+  placeSearch: new RealPlaceSearch(),
 
-  // Real device capabilities.
+  // The phone itself.
   sessionStorage: new SecureSessionStorage(),
   permissions: new DevicePermissionsService(),
   appLifecycle: new DeviceAppLifecycle(),
@@ -89,13 +54,6 @@ export const services = {
   shareSheet: new DeviceShareSheet(),
   locationProvider: new DeviceLocationProvider(),
   keepAwake: new DeviceKeepAwake(),
-
-  // Simulated Cue hardware/AI (Section 1 — behind interfaces, never real).
-  glasses: new SimulatedGlassesDevice(),
-  detection: new SimulatedDetectionEngine(),
-  textReader: new SimulatedTextReader(),
-  voiceInput: new SimulatedVoiceInput(),
-  routeGuide: new SimulatedRouteGuide(),
-} as const;
+};
 
 export type Services = typeof services;

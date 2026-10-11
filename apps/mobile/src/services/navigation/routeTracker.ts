@@ -15,10 +15,12 @@ export interface Fix extends LatLng {
 }
 
 export const TRACKING = {
-  /** Announce "In N metres, …" within this distance of the turn. */
-  nearMeters: 30,
-  /** Announce "Now, …" within this distance. */
-  nowMeters: 8,
+  /** Announce "In N metres, …" within this distance of the turn (about 30 seconds of walking). */
+  nearMeters: 40,
+  /** Announce "Now, …" within this distance (GPS lags a few metres behind a walker). */
+  nowMeters: 10,
+  /** From this distance until the turn is passed, routine obstacle descriptions wait (see turnImminent). */
+  turnWindowMeters: 50,
   /** Only announce "Continue N metres, then …" when the turn is further than this. */
   continueAboveMeters: 60,
   /** Within this distance of the destination counts as arrived. */
@@ -29,6 +31,10 @@ export const TRACKING = {
   offRouteFixes: 3,
   /** Fixes less accurate than this are ignored (but reported as weak GPS). */
   maxAccuracyMeters: 50,
+  /** Arrival is only announced from a fix at least this accurate. */
+  arriveAccuracyMeters: 25,
+  /** Progress this far back from the furthest point reached means walking the wrong way. */
+  wrongWayMeters: 30,
 } as const;
 
 export type TrackEvent =
@@ -36,6 +42,7 @@ export type TrackEvent =
   | { kind: "near"; meters: number; instruction: string }
   | { kind: "now"; instruction: string }
   | { kind: "offRoute" }
+  | { kind: "wrongWay" }
   | { kind: "backOnRoute" }
   | { kind: "arrived" }
   | { kind: "weakGps" };
@@ -58,6 +65,8 @@ export class RouteTracker {
   private off = false;
   private arrived = false;
   private weakReported = false;
+  private furthest = 0;
+  private wrongWaySaid = false;
   /** Per upcoming turn (index of the step it leads into): stages already said. */
   private readonly said = new Map<number, Set<"continue" | "near" | "now">>();
 
@@ -93,6 +102,19 @@ export class RouteTracker {
 
   get isOffRoute(): boolean {
     return this.off;
+  }
+
+  /** A turn is close (or being made): routine speech should wait so it isn't missed. */
+  turnImminent(): boolean {
+    const t = this.nextTurn();
+    return !this.arrived && !this.off && t !== null && t.meters <= TRACKING.turnWindowMeters;
+  }
+
+  /** Mark a stage of a turn as already said (the start announcement includes the first turn). */
+  markSaid(index: number, stage: "continue" | "near" | "now"): void {
+    const said = this.said.get(index) ?? new Set();
+    said.add(stage);
+    this.said.set(index, said);
   }
 
   /** The next turn: its instruction and distance, or null if only the destination is left. */
@@ -141,10 +163,22 @@ export class RouteTracker {
     }
     this.along = best.along;
 
+    // Walking back along the route (GPS jitter is a few metres; this is tens).
+    this.furthest = Math.max(this.furthest, this.along);
+    if (this.furthest - this.along >= TRACKING.wrongWayMeters) {
+      if (!this.wrongWaySaid) {
+        this.wrongWaySaid = true;
+        events.push({ kind: "wrongWay" });
+      }
+    } else if (this.furthest - this.along < 10) {
+      this.wrongWaySaid = false;
+    }
+
     // Arrived: at the end of the route, or beside the destination once near
     // the end (a route can pass close to it earlier, across a wall or road).
     const besideDestination = distanceMeters(fix, this.destination) <= TRACKING.arriveMeters && this.remainingMeters <= 50;
-    if (this.remainingMeters <= TRACKING.arriveMeters || besideDestination) {
+    const accurate = fix.accuracyMeters == null || fix.accuracyMeters <= TRACKING.arriveAccuracyMeters;
+    if (accurate && (this.remainingMeters <= TRACKING.arriveMeters || besideDestination)) {
       this.arrived = true;
       events.push({ kind: "arrived" });
       return events;

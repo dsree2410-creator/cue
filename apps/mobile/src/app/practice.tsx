@@ -8,6 +8,7 @@ import { Badge } from "@/components/ds/Badge.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { persistSetupComplete } from "@/navigation/setupGate.ts";
+import { services } from "@/services/container.ts";
 import { setupCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
@@ -32,7 +33,7 @@ export default function PracticeScreen() {
 
   async function finishSetup() {
     await persistSetupComplete();
-    speech.speak(setupCopy.finishSetup);
+    speech.speak(setupCopy.finishSetup((await services.permissions.getCameraStatus()) === "granted"));
     router.replace("/home");
   }
 

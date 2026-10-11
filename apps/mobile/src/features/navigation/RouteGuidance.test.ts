@@ -1,9 +1,74 @@
 import { RouteError, type WalkingRouter } from "@/services/contracts/navigation.ts";
 import type { PositionFix } from "@/services/contracts/device.ts";
-import { distanceMeters, offset, type LatLng } from "@/services/navigation/geo.ts";
+import { bearingDegrees, distanceMeters, moveTowards, offset, type LatLng } from "@/services/navigation/geo.ts";
 import type { WalkingRoute } from "@/services/navigation/route.ts";
 import { RouteGuidance, type GuidanceDeps } from "./RouteGuidance.ts";
-import { PracticeWalk, practiceStart } from "./practiceWalk.ts";
+
+/**
+ * Test-only GPS: walks the route Cue was given at 1.4 m/s, one fix a
+ * second, and (optionally) once wanders 40 m off it part-way to test
+ * re-routing. A test fixture, not part of the app.
+ */
+class WalkerFixture {
+  private position: LatLng;
+  private path: LatLng[] = [];
+  private next = 1;
+  private walked = 0;
+  private length = 0;
+  private detour: "pending" | "walking" | "done";
+  private detourLeft = 40;
+  private detourBearing = 0;
+  tick: (() => void) | null = null;
+
+  constructor(start: LatLng, detour: boolean) {
+    this.position = { ...start };
+    this.detour = detour ? "pending" : "done";
+  }
+
+  async watchPosition(onFix: (fix: PositionFix) => void): Promise<() => void> {
+    onFix({ ...this.position, accuracyMeters: 5 });
+    this.tick = () => onFix(this.step());
+    return () => (this.tick = null);
+  }
+
+  follow(route: WalkingRoute): void {
+    this.path = route.steps.flatMap((s, i) => (i === 0 ? s.path : s.path.slice(1)));
+    this.next = 1;
+    this.walked = 0;
+    this.length = route.distanceMeters;
+    if (this.detour === "walking") this.detour = "done";
+  }
+
+  private step(): PositionFix {
+    let budget = 1.4;
+    if (this.detour === "walking") {
+      const d = Math.min(budget, this.detourLeft);
+      this.position = offset(this.position, this.detourBearing, d);
+      this.detourLeft -= d;
+      return { ...this.position, accuracyMeters: 5 };
+    }
+    while (budget > 0 && this.next < this.path.length) {
+      const target = this.path[this.next]!;
+      if (this.detour === "pending" && this.walked >= this.length * 0.4) {
+        this.detour = "walking";
+        this.detourBearing = (bearingDegrees(this.position, target) + 90) % 360;
+        break;
+      }
+      const left = distanceMeters(this.position, target);
+      if (left <= budget) {
+        this.position = { ...target };
+        this.walked += left;
+        budget -= left;
+        this.next += 1;
+      } else {
+        this.position = moveTowards(this.position, target, budget);
+        this.walked += budget;
+        budget = 0;
+      }
+    }
+    return { ...this.position, accuracyMeters: 5 };
+  }
+}
 
 const START: LatLng = { latitude: 17.4, longitude: 78.45 };
 
@@ -20,19 +85,12 @@ function lRoute(from: LatLng, to: LatLng): WalkingRoute {
     ],
   };
 }
-const DEST = { ...offset(offset(START, 0, 200), 90, 100), label: "Office" };
+const DEST = { ...offset(offset(START, 0, 200), 90, 100), label: "Office", address: "Banjara Hills" };
 
 function setup(router: WalkingRouter, opts: { heading?: number; detour?: boolean } = {}) {
   const said: string[] = [];
-  let tick: (() => void) | null = null;
   let clock = 0;
-  const walk = new PracticeWalk(START, {
-    detour: opts.detour ?? false,
-    setInterval: (fn) => {
-      tick = fn;
-      return () => (tick = null);
-    },
-  });
+  const walk = new WalkerFixture(START, opts.detour ?? false);
   const deps: GuidanceDeps = {
     router,
     watchPosition: (onFix: (f: PositionFix) => void) => walk.watchPosition(onFix),
@@ -47,9 +105,9 @@ function setup(router: WalkingRouter, opts: { heading?: number; detour?: boolean
   };
   const guidance = new RouteGuidance(DEST, deps);
   const run = async (seconds: number) => {
-    for (let i = 0; i < seconds && tick; i++) {
+    for (let i = 0; i < seconds && walk.tick; i++) {
       clock += 1000;
-      tick();
+      walk.tick();
       await new Promise((r) => setImmediate(r));
     }
   };
@@ -68,7 +126,7 @@ const router = (impl?: WalkingRouter["getWalkingRoute"]): WalkingRouter & { call
 };
 
 describe("RouteGuidance (navigation step A)", () => {
-  it("walks a route: start, the turn ahead, near, now, arrival", async () => {
+  it("walks a route: name, address, time, distance and first turn; then near, now, arrival", async () => {
     const r = router();
     const { guidance, said, run } = setup(r, { heading: 90 });
     await guidance.start();
@@ -76,11 +134,12 @@ describe("RouteGuidance (navigation step A)", () => {
     await run(400);
     expect(said).toEqual([
       "Finding a walking route to Office.",
-      "Route to Office: 300 metres, about 4 minutes. Head north on Road No. 12.",
+      // All from the route service's own figures and steps.
+      "You're navigating to Office, Banjara Hills. It's about 4 minutes away, about 300 metres on foot. Head north on Road No. 12 for 200 metres, then turn right onto MG Road.",
       // Facing east; the route goes north.
       "With the phone pointing ahead, the route starts at your 9 o'clock.",
-      "Continue 200 metres, then turn right onto MG Road.",
-      expect.stringMatching(/^In (30|25) metres, turn right onto MG Road\.$/),
+      // (No separate "Continue 200 metres…": the start already said it.)
+      expect.stringMatching(/^In (40|35) metres, turn right onto MG Road\.$/),
       "Now, turn right onto MG Road.",
       "You are near Office. GPS is only accurate to a few metres, so the entrance may be a few steps away.",
     ]);
@@ -118,15 +177,6 @@ describe("RouteGuidance (navigation step A)", () => {
     expect(guidance.status()).toMatch(/^200 metres to Office\. Next, turn right onto MG Road in 100 metres\.$/);
     guidance.stop();
     expect(guidance.state.phase).toBe("stopped");
-  });
-});
-
-describe("practiceStart", () => {
-  it("starts where you are, unless you are already at the place", () => {
-    const far = offset(DEST, 180, 1000);
-    expect(practiceStart(far, DEST)).toEqual(far);
-    // Saved where you stand: start 400 m away so there is a route to walk.
-    expect(distanceMeters(practiceStart(offset(DEST, 0, 5), DEST), DEST)).toBeCloseTo(400, 0);
   });
 });
 

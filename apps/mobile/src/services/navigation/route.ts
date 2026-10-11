@@ -1,6 +1,6 @@
 // A walking route as Cue uses it (Step A), and the conversion from what
 // the walking-route Edge Function returns (Google Routes API, trimmed).
-import { decodePolyline, distanceMeters, type LatLng } from "./geo.ts";
+import { decodePolyline, type LatLng } from "./geo.ts";
 
 export interface RouteStep {
   /** Google's own instruction, e.g. "Turn left onto MG Road". */
@@ -81,15 +81,4 @@ export function speakable(text: string): string {
     .replace(/\b([A-Z][a-z]{1,4})\b\.?/g, (match, word: string) => SHORT_FORMS[word] ?? match)
     .replace(/\s*\/\s*/g, " or ")
     .replace(/\s{2,}/g, " ");
-}
-
-/** A one-step straight route, for when there is no routing service (mock backend in development). */
-export function straightLineRoute(from: LatLng, to: LatLng): WalkingRoute {
-  const d = distanceMeters(from, to);
-  return {
-    distanceMeters: Math.round(d),
-    durationSeconds: Math.round(d / 1.3),
-    steps: [{ instruction: "Head towards your destination", maneuver: "", distanceMeters: Math.round(d), path: [from, to] }],
-    warnings: [],
-  };
 }

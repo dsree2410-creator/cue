@@ -27,12 +27,10 @@ const EXPECTED_PROTOTYPE_STRINGS: string[] = [
   "At least 8 characters.",
   "Contains a number.",
   "Accept the terms to create an account.",
-  "Account created. Step 1 of 4. Three permissions.",
   // signin
   "Sign in to Cue. Email field first.",
   "Enter the email address on your account.",
   "Your password is at least 8 characters.",
-  "Signed in. Cue is on, earphones connected. Read aloud is on.",
   // forgot / sent
   "Reset your password. Enter the email on your account.",
   "Code sent to a@b.com. Enter the 6 digits.",
@@ -49,34 +47,19 @@ const EXPECTED_PROTOTYPE_STRINGS: string[] = [
   "Password hidden.",
   "Password shown on screen.",
   // setup
-  "Step 1 of 4. Three permissions.",
   "Camera granted.",
   "Camera turned off.",
   "Location granted.",
-  "Step 2 of 4. Looking for your glasses.",
-  "Searching for your glasses.",
-  "Cue Glasses found. Battery 82 percent.",
-  "Connected. Step 3 of 4. Face a wall of text.",
-  "Platform 3. Trains to Central. Text is centred, the glasses are straight.",
-  "Step 4 of 4. Practise the three gestures.",
-  "Status summary sent: glasses connected, earphones connected, location on, 4 alerts today.",
   "Tap. Repeating the last alert.",
   "Swipe. Describing what is ahead.",
   "Hold. This calls your emergency contact.",
-  "Cue is on. Camera connected, earphones connected. Read aloud is on.",
   // home / chrome
-  "Glasses reconnected.",
-  "Glasses disconnected. Guiding has stopped. Use your cane.",
   "Where to? Say or type a place.",
   // search / places
-  "Heard: Office. MG Road, 8 minutes on foot.",
-  "Say the name of the place, then hold still while Cue records where you are.",
   // guiding
   "Nothing to repeat yet.",
   "Guiding stopped.",
   // settings
-  "Spatial tone on. A tone plays before each sentence.",
-  "Spatial tone off.",
   "Cue will pause while TalkBack speaks.",
   "Cue will speak over TalkBack.",
   // sos (arm/cancel lines unaffected by the M7 copy change)
@@ -97,6 +80,28 @@ const REMOVED_PROTOTYPE_STRINGS: string[] = [
   "Read a note",
   "Read the note",
   "Read again",
+  // Final submission: simulated hardware and made-up data removed — no
+  // glasses pairing or battery, no "earphones connected", no sample reading
+  // ("Platform 3"), no spoken "Tone, then" placeholder, no fixed voice-search
+  // result. Setup is now three steps.
+  "Account created. Step 1 of 4. Three permissions.",
+  "Signed in. Cue is on, earphones connected. Read aloud is on.",
+  "Step 1 of 4. Three permissions.",
+  "Step 2 of 4. Looking for your glasses.",
+  "Searching for your glasses.",
+  "Cue Glasses found. Battery 82 percent.",
+  "Connected. Step 3 of 4. Face a wall of text.",
+  "Platform 3. Trains to Central. Text is centred, the glasses are straight.",
+  "Step 4 of 4. Practise the three gestures.",
+  "Status summary sent: glasses connected, earphones connected, location on, 4 alerts today.",
+  "Cue is on. Camera connected, earphones connected. Read aloud is on.",
+  "Glasses reconnected.",
+  "Glasses disconnected. Guiding has stopped. Use your cane.",
+  "Heard: Office. MG Road, 8 minutes on foot.",
+  "Spatial tone on. A tone plays before each sentence.",
+  "Spatial tone off.",
+  // Add place now finds a real address or saves the exact GPS position.
+  "Say the name of the place, then hold still while Cue records where you are.",
 ];
 
 function allProducedStrings(): string[] {
@@ -131,26 +136,13 @@ function allProducedStrings(): string[] {
     setupCopy.permissionGranted(setupCopy.permissionTitles.camera),
     setupCopy.permissionTurnedOff(setupCopy.permissionTitles.camera),
     setupCopy.locationGranted,
-    setupCopy.stepTwoLookingForGlasses,
-    setupCopy.searchingForGlasses,
-    setupCopy.glassesFound,
-    setupCopy.connectedStepThree,
-    setupCopy.aimReadingResult,
-    setupCopy.stepFourPractice,
-    setupCopy.shareStatus,
     setupCopy.gestures.tap,
     setupCopy.gestures.swipe,
     setupCopy.gestures.hold,
-    setupCopy.finishSetup,
-    mainCopy.glassesReconnected,
-    mainCopy.glassesDisconnected,
     mainCopy.whereTo,
-    mainCopy.voiceSearchHeard("Office", "MG Road, 8 minutes on foot."),
     mainCopy.addPlace,
     mainCopy.nothingToRepeat,
     mainCopy.guidingStopped,
-    mainCopy.spatialToneOn,
-    mainCopy.spatialToneOff,
     mainCopy.duckOn,
     mainCopy.duckOff,
     sosCopy.spokenCancelled,
@@ -165,7 +157,7 @@ describe("copy catalogue completeness against the prototype", () => {
   });
 });
 
-describe("prototype strings intentionally removed from the catalogue (PS1: no currency recognition)", () => {
+describe("prototype strings intentionally removed from the catalogue (PS1 currency; final submission: simulated data)", () => {
   // Every string anywhere in the static catalogue (function-valued entries
   // can't be enumerated, so their templates are covered by the produced set
   // above and by home.test.tsx's absence check).

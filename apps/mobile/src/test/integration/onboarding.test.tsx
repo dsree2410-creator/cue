@@ -9,17 +9,16 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import SignupScreen from "@/app/signup.tsx";
 import PermissionsScreen from "@/app/permissions.tsx";
-import PairingScreen from "@/app/pairing.tsx";
 import AimScreen from "@/app/aim.tsx";
 import PracticeScreen from "@/app/practice.tsx";
 import HomeScreen from "@/app/home.tsx";
 import { services } from "@/services/container.ts";
-import { MockAuthService } from "@/services/mock/authService.ts";
+import { MockAuthService } from "@/test/fakes/authService.ts";
 import { readSetupComplete } from "@/navigation/setupGate.ts";
 
-const auth = services.auth as MockAuthService;
+const auth = services.auth as unknown as MockAuthService;
 
-describe("Onboarding journey (signup → permissions → pairing → aim → practice → home)", () => {
+describe("Onboarding journey (signup → permissions → aim → practice → home)", () => {
   beforeEach(async () => {
     auth.__reset();
     auth.__setLatencyMs(0);
@@ -28,7 +27,7 @@ describe("Onboarding journey (signup → permissions → pairing → aim → pra
 
   it("carries a new user all the way from signup to a working Home screen", async () => {
     const utils = await renderRoute(
-      { signup: SignupScreen, permissions: PermissionsScreen, pairing: PairingScreen, aim: AimScreen, practice: PracticeScreen, home: HomeScreen },
+      { signup: SignupScreen, permissions: PermissionsScreen, aim: AimScreen, practice: PracticeScreen, home: HomeScreen },
       { initialUrl: "/signup" },
     );
 
@@ -40,15 +39,12 @@ describe("Onboarding journey (signup → permissions → pairing → aim → pra
     await waitFor(() => expect(utils.getPathname()).toBe("/permissions"));
 
     await fireEvent.press(screen.getByText("Skip for now"));
-    expect(utils.getPathname()).toBe("/pairing");
+    expect(utils.getPathname()).toBe("/aim");
 
-    await waitFor(() => expect(screen.getByText("Cue Glasses")).toBeTruthy(), { timeout: 3000 });
-    await fireEvent.press(screen.getByText("Cue Glasses"));
-    await waitFor(() => expect(utils.getPathname()).toBe("/aim"));
-
+    // A real reading: Jest has no camera or ML Kit, so nothing is read — and nothing is made up.
     await fireEvent.press(screen.getByText("Read what I see"));
-    await waitFor(() => expect(screen.getByText("Aim is good")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Aim is good"));
+    await waitFor(() => expect(screen.getByText("Continue")).toBeTruthy());
+    await fireEvent.press(screen.getByText("Continue"));
     expect(utils.getPathname()).toBe("/practice");
 
     expect(await readSetupComplete()).toBe(false);

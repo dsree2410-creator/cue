@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { File } from "expo-file-system";
+import { QUIET_AFTER_STOP_MS } from "@/speech/SpeechController.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import { activityLog, nowClock } from "@/state/activityLog.ts";
@@ -229,9 +230,13 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  // "Stop" (voice or button) silences everything Cue is saying — a reading,
+  // an obstacle description, a direction — and keeps automatic descriptions
+  // quiet for a few seconds so the next one doesn't start straight away.
+  // Critical hazards and turns still get through.
   function stop() {
     generation.current += 1;
-    speech.stopAll();
+    speech.stopAll({ quietMs: QUIET_AFTER_STOP_MS });
   }
 
   function repeat() {

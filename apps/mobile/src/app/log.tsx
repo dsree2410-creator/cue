@@ -19,11 +19,9 @@ export default function LogScreen() {
   const entries = useActivityLog();
 
   async function sendStatusSummary() {
-    const glassesOn = services.glasses.getState() === "connected";
-    const locationStatus = await services.permissions.getLocationStatus();
-    const line = `${glassesOn ? "glasses connected" : "glasses off"}, earphones connected, location ${
-      locationStatus === "granted" ? "on" : "off"
-    }, ${entries.length} alerts today.`;
+    // Real status only: the phone's camera and location permissions, and today's alerts.
+    const [cameraStatus, locationStatus] = await Promise.all([services.permissions.getCameraStatus(), services.permissions.getLocationStatus()]);
+    const line = `camera ${cameraStatus === "granted" ? "on" : "off"}, location ${locationStatus === "granted" ? "on" : "off"}, ${entries.length} alerts today.`;
     speech.speak(`Status summary sent: ${line}`);
     await services.shareSheet.shareText(`Status summary: ${line}`);
   }

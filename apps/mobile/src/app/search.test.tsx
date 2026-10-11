@@ -18,19 +18,19 @@ function renderSearch() {
 describe("SearchScreen", () => {
   it("shows the first three places as Recent before typing", async () => {
     await renderSearch();
-    await waitFor(() => expect(screen.getByText("Jayanagar 4th Block · 14 min walk")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Jayanagar 4th Block")).toBeTruthy());
     expect(screen.getByText("Recent")).toBeTruthy();
-    expect(screen.getByText("MG Road · 8 min walk")).toBeTruthy();
-    expect(screen.getByText("Indiranagar · 12 min walk")).toBeTruthy();
+    expect(screen.getByText("MG Road")).toBeTruthy();
+    expect(screen.getByText("Indiranagar")).toBeTruthy();
   });
 
   it("filters to Matches once a query is typed", async () => {
     await renderSearch();
-    await waitFor(() => expect(screen.getByText("Jayanagar 4th Block · 14 min walk")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Jayanagar 4th Block")).toBeTruthy());
     await fireEvent.changeText(screen.getByLabelText("Destination"), "off");
     expect(screen.getByText("Matches")).toBeTruthy();
-    expect(screen.getByText("MG Road · 8 min walk")).toBeTruthy();
-    expect(screen.queryByText("Jayanagar 4th Block · 14 min walk")).toBeNull();
+    expect(screen.getByText("MG Road")).toBeTruthy();
+    expect(screen.queryByText("Jayanagar 4th Block")).toBeNull();
   });
 
   it("shows a no-results message for an unmatched query", async () => {
@@ -135,8 +135,8 @@ describe("SearchScreen", () => {
 
   it("starts guiding to a matched place", async () => {
     const utils = await renderSearch();
-    await waitFor(() => expect(screen.getByText("MG Road · 8 min walk")).toBeTruthy());
-    await fireEvent.press(screen.getByText("MG Road · 8 min walk"));
+    await waitFor(() => expect(screen.getByText("MG Road")).toBeTruthy());
+    await fireEvent.press(screen.getByText("MG Road"));
     await waitFor(() => expect(utils.getPathname()).toBe("/guiding"));
     expect(utils.getSearchParams()).toMatchObject({ placeId: "office" });
   });

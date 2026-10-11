@@ -1,5 +1,5 @@
-// Pure alert formatting (Section 7). DetectionEngine (src/services/simulated
-// /detectionEngine.ts) emits structured DetectedAlert values, never
+// Pure alert formatting (Section 7). The camera obstacle pipeline
+// (src/services/perception/obstacles.ts) emits structured DetectedAlert values, never
 // sentences — formatAlert is the one place that turns them into the Title
 // Case title and the brief/normal/detailed sentence, so every surface
 // (live feed, log, replay, TTS) renders identically from the same data.
@@ -170,8 +170,8 @@ export function formatAlert(alert: DetectedAlert, detail: AlertDetail): Formatte
 }
 
 // The exact six alerts, in order, the prototype's SCRIPT constant encodes —
-// used both by the simulated DetectionEngine (so guiding reproduces the
-// design's demo precisely) and by formatAlert.test.ts's golden tests.
+// a golden-test fixture for formatAlert.test.ts only; nothing in the app
+// plays it (the scripted demo was removed for the final submission).
 export const DEMO_ALERTS: DetectedAlert[] = [
   { kind: "path-clear", approxDistanceMeters: 20 },
   { kind: "obstacle", distanceMeters: 2, direction: "left", label: "Chair" },

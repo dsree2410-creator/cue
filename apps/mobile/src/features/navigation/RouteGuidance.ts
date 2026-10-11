@@ -7,7 +7,7 @@ import type { PositionFix } from "@/services/contracts/device.ts";
 import { bearingDegrees, clockPosition, distanceMeters, type LatLng } from "@/services/navigation/geo.ts";
 import type { WalkingRoute } from "@/services/navigation/route.ts";
 import { RouteTracker, TRACKING } from "@/services/navigation/routeTracker.ts";
-import { eventSentence, routeCopy } from "@/services/navigation/routeSpeech.ts";
+import { eventSentence, firstDirection, lowerFirst, routeCopy, speakableAddress, spokenDistance, withCaution } from "@/services/navigation/routeSpeech.ts";
 
 export type GuidancePhase = "locating" | "routing" | "guiding" | "rerouting" | "arrived" | "unavailable" | "stopped";
 
@@ -33,6 +33,8 @@ export interface GuidanceDeps {
 
 export interface Destination extends LatLng {
   label: string;
+  /** Said at the start when it is a real address (not coordinates). */
+  address?: string;
 }
 
 /** Wait this long for a first GPS fix before giving up. */
@@ -78,6 +80,19 @@ export class RouteGuidance {
       remainingMeters: remaining,
       remainingSeconds: remaining !== null && t && t.totalMeters > 0 ? (t.route.durationSeconds * remaining) / t.totalMeters : null,
     };
+  }
+
+  /** A turn is close: routine obstacle descriptions should wait so it isn't missed. */
+  turnImminent(): boolean {
+    return (this.phase === "guiding" || this.phase === "rerouting") && (this.tracker?.turnImminent() ?? false);
+  }
+
+  /** The next turn said fresh (current distance) — to repeat it after a hazard cut it off. Null if no turn is close. */
+  turnReminder(): string | null {
+    if (!this.turnImminent()) return null;
+    const t = this.tracker!.nextTurn()!;
+    const instruction = lowerFirst(withCaution(t.instruction));
+    return t.meters <= TRACKING.nowMeters ? `Now, ${instruction}.` : `In ${spokenDistance(t.meters)}, ${instruction}.`;
   }
 
   /** Where things stand, for Repeat; null when there is no route. */
@@ -150,7 +165,7 @@ export class RouteGuidance {
       }
       if (e.kind === "offRoute") this.deps.say(routeCopy.offRoute, "turn");
       const sentence = eventSentence(e);
-      if (sentence) this.deps.say(sentence, e.kind === "now" || e.kind === "near" ? "turn" : "info");
+      if (sentence) this.deps.say(sentence, e.kind === "now" || e.kind === "near" || e.kind === "continue" || e.kind === "wrongWay" ? "turn" : "info");
     }
     if (this.tracker.isOffRoute) await this.reroute(fix);
     this.emit();
@@ -165,7 +180,17 @@ export class RouteGuidance {
       if (!this.active) return;
       this.useRoute(route);
       this.setPhase("guiding");
-      this.deps.say(routeCopy.start(this.destination.label, route.distanceMeters, route.durationSeconds, route.steps[0]!.instruction), "info");
+      // Name and address, then the route service's own time, distance and first turn.
+      this.deps.say(
+        routeCopy.start(
+          this.destination.label,
+          speakableAddress(this.destination.address),
+          route.distanceMeters,
+          route.durationSeconds,
+          firstDirection(route.steps, this.destination.label),
+        ),
+        "turn",
+      );
       const facing = this.facing(route);
       if (facing) this.deps.say(facing, "info");
     } catch (err) {
@@ -189,7 +214,7 @@ export class RouteGuidance {
       const route = await this.deps.router.getWalkingRoute(fix, this.destination);
       if (!this.active) return;
       this.useRoute(route);
-      this.deps.say(routeCopy.rerouted(route.distanceMeters, route.steps[0]!.instruction), "turn");
+      this.deps.say(routeCopy.rerouted(route.distanceMeters, firstDirection(route.steps, this.destination.label)), "turn");
     } catch {
       if (!this.active) return;
       this.deps.say(routeCopy.rerouteFailed, "turn");
@@ -206,6 +231,8 @@ export class RouteGuidance {
   private useRoute(route: WalkingRoute): void {
     if (!route.steps.length) throw new RouteError("no_route", "Route has no steps");
     this.tracker = new RouteTracker(route);
+    // The start (or new-route) announcement already says the first turn.
+    if (route.steps.length > 1) this.tracker.markSaid(1, "continue");
     this.deps.onRoute?.(route);
   }
 

@@ -3,7 +3,22 @@ import * as Speech from "expo-speech";
 import type { AlertDetail } from "@cue/shared";
 import type { FormattedAlert } from "./formatAlert.ts";
 
-export type SpeechPriority = "emergency" | "danger" | "routine";
+/**
+ * Who goes first (final-submission rework). Highest first:
+ *  - emergency: SOS. Interrupts everything and clears the queue.
+ *  - danger: an imminent hazard right in front of the user. Interrupts turns
+ *    and routine speech; a turn it cuts off is told (onInterrupted) so it can
+ *    be said again.
+ *  - turn: a navigation instruction the user must act on. Interrupts routine
+ *    speech, is never dropped by it, and is queued ahead of it.
+ *  - routine: everything else — obstacle descriptions, status, screen speech.
+ */
+export type SpeechPriority = "emergency" | "danger" | "turn" | "routine";
+
+const RANK: Record<SpeechPriority, number> = { emergency: 0, danger: 1, turn: 2, routine: 3 };
+
+/** After the user says "Stop", automatic routine speech (obstacle descriptions) stays quiet this long. */
+export const QUIET_AFTER_STOP_MS = 8000;
 
 export interface SpeakOptions {
   priority?: SpeechPriority;
@@ -23,6 +38,12 @@ export interface SpeakOptions {
   voice?: string;
   /** Speaking rate; 1 is normal. */
   rate?: number;
+  /** Not asked for by the user (obstacle descriptions, guidance status): held back for a while after "Stop". */
+  automatic?: boolean;
+  /** The user started something new: stop routine speech already playing or queued, then say this. */
+  interrupt?: boolean;
+  /** Cut off (or dropped) by something more urgent before it finished. */
+  onInterrupted?: () => void;
 }
 
 interface QueueItem {
@@ -31,9 +52,11 @@ interface QueueItem {
   createdAt: number;
   maxAgeMs?: number;
   onDone?: () => void;
+  onInterrupted?: () => void;
   language?: string;
   voice?: string;
   rate?: number;
+  automatic: boolean;
 }
 
 export interface SpeechEngine {
@@ -66,23 +89,32 @@ async function resolvePreferredLanguage(engine: SpeechEngine): Promise<string | 
 type Listener = (line: string) => void;
 
 /**
- * Owns every sentence Cue speaks (Section 7). Writes each one to the
- * spoken-line strip (via subscribe) and to TTS — or, when TalkBack is on
- * and "duck under TalkBack" is enabled, through an accessibility
- * announcement instead of competing TTS, so only one voice speaks
- * (M4 — this is the concrete, verified-possible half of "duck"; see
- * docs/decisions.md M4 for what could not be built).
+ * "You were cut off" runs after the interrupting sentence has started, so
+ * whatever it queues (a fresh turn reminder) lines up behind the hazard
+ * instead of starting first and being cut off again.
+ */
+function later(fn: (() => void) | undefined): void {
+  if (fn) void Promise.resolve().then(fn);
+}
+
+/**
+ * Owns every sentence Cue speaks (Section 7): one queue, one sentence at a
+ * time, ordered by priority (see SpeechPriority). Writes each one to the
+ * spoken-line strip (via subscribe) and to TTS — or, for screen speech the
+ * user asked for while TalkBack is on and "duck under TalkBack" is enabled,
+ * through an accessibility announcement, so only one voice speaks (M4).
  */
 export class SpeechController {
   private queue: QueueItem[] = [];
-  private speaking = false;
-  private currentPriority: SpeechPriority | null = null;
+  /** The sentence playing now. Its engine callbacks only count while it is still current. */
+  private current: QueueItem | null = null;
   private listeners = new Set<Listener>();
   private lastSpoken = "";
   private preferredLanguage: string | undefined;
   private languageResolved = false;
   private duckUnderTalkBack = true;
   private screenReaderEnabled = false;
+  private quietUntil = 0;
 
   constructor(private engine: SpeechEngine = defaultEngine) {
     AccessibilityInfo.isScreenReaderEnabled().then((v) => {
@@ -109,7 +141,7 @@ export class SpeechController {
   /** What Cue is saying right now, or null when silent. Voice commands use
    * it to tell Cue's own voice from the user's (PS10). */
   currentlySaying(): string | null {
-    return this.speaking ? this.lastSpoken : null;
+    return this.current ? this.current.text : null;
   }
 
   private recent: { text: string; at: number }[] = [];
@@ -123,63 +155,92 @@ export class SpeechController {
     return texts.length ? texts.join(" ") : null;
   }
 
-  /** Plain routine/danger/emergency speech — validation errors, navigation
-   * confirmations, status lines. */
   speak(text: string, options: SpeakOptions = {}): void {
     const priority = options.priority ?? "routine";
-    const item: QueueItem = { text, priority, createdAt: Date.now(), maxAgeMs: options.maxAgeMs, onDone: options.onDone, language: options.language, voice: options.voice, rate: options.rate };
+    const item: QueueItem = {
+      text,
+      priority,
+      createdAt: Date.now(),
+      maxAgeMs: options.maxAgeMs,
+      onDone: options.onDone,
+      onInterrupted: options.onInterrupted,
+      language: options.language,
+      voice: options.voice,
+      rate: options.rate,
+      automatic: options.automatic ?? false,
+    };
+    // Shortly after "Stop", background chatter stays quiet; hazards, turns and what the user asks for don't.
+    if (item.automatic && priority === "routine" && Date.now() < this.quietUntil) return;
 
     if (priority === "emergency") {
       this.queue = [];
-      this.engine.stop();
-      this.speaking = false;
-      this.enqueueFront(item);
-      return;
+      this.cutCurrent(() => true);
+    } else if (priority === "danger") {
+      // Stale obstacle descriptions go; turns and what the user asked for wait behind the hazard.
+      this.dropQueued((q) => q.priority === "routine" && q.automatic);
+      this.cutCurrent((c) => RANK[c.priority] > RANK.danger);
+    } else if (priority === "turn") {
+      this.cutCurrent((c) => c.priority === "routine");
+    } else if (options.interrupt) {
+      this.dropQueued((q) => q.priority === "routine");
+      this.cutCurrent((c) => c.priority === "routine");
     }
-
-    if (priority === "danger") {
-      if (this.currentPriority === "routine") {
-        this.engine.stop();
-        this.speaking = false;
-      }
-      this.queue = this.queue.filter((q) => q.priority !== "routine");
-      this.enqueueFront(item);
-      return;
-    }
-
-    this.queue.push(item);
+    this.enqueue(item);
     this.pump();
   }
 
-  /** Guiding alerts: wraps the sentence with the spatial-tone spoken prefix
-   * exactly as the prototype does ('Tone, then: "Title. Sentence"') when
-   * the setting is on — see docs/decisions.md M4 for why this is a spoken
-   * placeholder rather than real stereo-panned audio (no native module in
-   * Phase 2). Dropped instead of read late once stale (maxAgeMs). */
-  speakAlert(alert: FormattedAlert, detail: AlertDetail, opts: { spatialTone: boolean; maxAgeMs?: number }): void {
-    const prefix = opts.spatialTone ? "Tone, then: " : "";
-    const text = `${prefix}"${alert.title}. ${alert.sentence}"`;
-    this.speak(text, {
-      priority: alert.tone === "danger" ? "danger" : "routine",
+  /** Obstacle alerts from the camera. Critical ones (imminent, in the way) are "danger"; the rest routine. */
+  speakAlert(alert: FormattedAlert, detail: AlertDetail, opts: { critical: boolean; maxAgeMs?: number }): void {
+    this.speak(`${alert.title}. ${alert.sentence}`, {
+      priority: opts.critical ? "danger" : "routine",
+      automatic: true,
       maxAgeMs: opts.maxAgeMs ?? 4000,
     });
     void detail; // detail already baked into alert.sentence by formatAlert
   }
 
-  stopAll(): void {
+  /**
+   * Silence now: stop the sentence playing and everything queued. With
+   * `quietMs` (the user said "Stop"), automatic routine speech stays quiet
+   * that long too, so the next obstacle description doesn't start right
+   * away. Hazards and turns are still spoken.
+   */
+  stopAll(opts: { quietMs?: number } = {}): void {
+    if (opts.quietMs) this.quietUntil = Date.now() + opts.quietMs;
     this.queue = [];
-    this.engine.stop();
-    this.speaking = false;
-    this.currentPriority = null;
+    const stopped = this.current;
+    this.current = null;
+    if (stopped) {
+      this.engine.stop();
+      stopped.onDone?.();
+    }
   }
 
-  private enqueueFront(item: QueueItem): void {
-    this.queue.unshift(item);
-    this.pump();
+  /** Higher priority first; same priority in arrival order. */
+  private enqueue(item: QueueItem): void {
+    const at = this.queue.findIndex((q) => RANK[q.priority] > RANK[item.priority]);
+    if (at === -1) this.queue.push(item);
+    else this.queue.splice(at, 0, item);
+  }
+
+  private dropQueued(match: (q: QueueItem) => boolean): void {
+    const dropped = this.queue.filter(match);
+    this.queue = this.queue.filter((q) => !match(q));
+    dropped.forEach((q) => later(q.onInterrupted));
+  }
+
+  /** Stop the sentence playing now if it matches; its own late engine callback is then ignored. */
+  private cutCurrent(match: (c: QueueItem) => boolean): void {
+    const cut = this.current;
+    if (!cut || !match(cut)) return;
+    this.current = null;
+    this.engine.stop();
+    cut.onDone?.();
+    later(cut.onInterrupted);
   }
 
   private pump(): void {
-    if (this.speaking || this.queue.length === 0) return;
+    if (this.current || this.queue.length === 0) return;
     const item = this.queue.shift()!;
 
     if (item.maxAgeMs !== undefined && Date.now() - item.createdAt > item.maxAgeMs) {
@@ -187,27 +248,27 @@ export class SpeechController {
       return;
     }
 
-    this.speaking = true;
-    this.currentPriority = item.priority;
+    this.current = item;
     this.lastSpoken = item.text;
     this.recent.push({ text: item.text, at: Date.now() });
     this.listeners.forEach((l) => l(item.text));
 
-    let finished = false;
+    // Only the sentence still current may finish: a cut-off sentence's late
+    // "stopped" callback must not end the one that replaced it (that let two
+    // sentences play at once).
     const finish = () => {
-      if (finished) return;
-      finished = true;
-      this.speaking = false;
-      this.currentPriority = null;
+      if (this.current !== item) return;
+      this.current = null;
       item.onDone?.();
       this.pump();
     };
 
-    // TalkBack reads announcements in its own voice — usually English — so a
-    // sentence that needs a particular language or voice (Hindi text being
-    // read aloud, PS12) always goes straight to TTS, TalkBack on or not.
-    const needsOwnVoice = Boolean(item.language || item.voice);
-    if (this.screenReaderEnabled && this.duckUnderTalkBack && !needsOwnVoice) {
+    // TalkBack reads announcements in its own voice and they can't be
+    // stopped, so only screen speech the user asked for goes that way.
+    // Anything automatic, urgent, or in another language (Hindi, PS12) is
+    // spoken by Cue itself, where "Stop" and priorities work.
+    const viaTalkBack = this.screenReaderEnabled && this.duckUnderTalkBack && !item.language && !item.voice && !item.automatic && item.priority === "routine";
+    if (viaTalkBack) {
       AccessibilityInfo.announceForAccessibility(item.text);
       // announceForAccessibility has no completion callback; approximate
       // with a short delay proportional to sentence length so the queue

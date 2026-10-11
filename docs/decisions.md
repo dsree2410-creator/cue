@@ -1326,3 +1326,32 @@ device.
   - *Voice heard Cue's own prompt* ("say the place you want to go to bus stop"): the always-on recognizer is already listening while Cue speaks. `withoutEcho` takes the longest run of words Cue just said (two or more, or the whole phrase) off the front of what was heard; "stop" glued to the prompt now cancels as it should.
   - *Wrong current location / wrong route start:* `getCurrentPosition` used expo-location's default (a quick, rough network fix, often 100 m+ off or stale). It now watches GPS at full accuracy until a fix is within 20 m (Add place: 15 m, waits up to 15 s; search: 30 m, 6 s; practice-walk start: 30 m, 8 s) and otherwise uses the best fix seen. Guiding waits up to 8 s for a fix within 20 m before asking Google for the route, instead of routing from the first (rough) fix. Places saved earlier with Add place may be slightly off and can be re-saved.
   - *Results too long, "stop" didn't cut them short:* each result is now its own short sentence — name and distance only, plus the area when two results share a name — after "N places found. Say stop to skip the list." With TalkBack on, Cue's sentences are TalkBack announcements that can't be interrupted mid-sentence, so one long sentence couldn't be stopped; short ones can. "Stop" skips the rest and Cue listens for the number straight away.
+
+## Final submission — real data only, speech priorities, saved places, navigation coordination
+
+**Request:** final version: no simulated or demo functionality; saved places with real addresses and current location; reliable "Stop"; navigation and obstacle alerts that don't drown each other out; a full route summary at the start.
+
+**Removed (simulated or made up):**
+- The mock/simulated service layer in the app: `EXPO_PUBLIC_SERVICE_MODE=mock` (and `lib/env.ts`), `services/simulated/*` (detection script, glasses, voice input that always heard "Office", sample text reader, fake walk times), the mock walking router and place search. The app container now has real services only. In-memory fakes of the Supabase repositories moved to `src/test/fakes` and are swapped in by `jest.setup.ts` for tests only.
+- Guiding's scripted demo alerts: without a camera, Cue says obstacle detection is off ("Use your cane. Directions still work.").
+- The glasses-pairing setup step (fake search, "Cue Glasses found. Battery 82 percent"). Setup is 3 steps: permissions, a **real** reading with the camera (ML Kit), gesture practice.
+- Home's fake "Glasses · Battery 82 percent" and "Earphones · Connected" rows and launch line; they now show the phone's real camera and location permissions (tap to allow; opens settings when Android won't ask again). The activity log's shared status uses the same real data.
+- The "Spatial tone" setting (it only made Cue say the words "Tone, then") and the "Practice walk" pretend GPS. The "Say 'Cue, be brief'" hint (no such command existed).
+- Fixed example strings in speech: "earphones connected", "Platform 3", fixed voice-search result. The settings verbosity example is now produced by the same formatter as real camera alerts. These prototype strings are asserted absent in `copy/completeness.test.ts`.
+
+**Speech (one queue, four priorities — `SpeechController`):**
+- emergency > danger (imminent hazard) > turn (navigation instruction) > routine (descriptions, status, screens).
+- Bug fixed: a cut-off sentence's late "stopped" callback used to mark the speaker idle while the next sentence was playing, so a second sentence could start on top of it (two queues at once). Engine callbacks now only count for the sentence still current.
+- "Stop" (voice) silences at once and keeps automatic routine speech (obstacle descriptions) quiet for 8 s (`QUIET_AFTER_STOP_MS`); hazards and turns still get through. With TalkBack on, automatic, urgent and guidance speech is always spoken by Cue itself — TalkBack announcements can't be stopped — and only screen speech the user asked for goes through TalkBack.
+- A new user action (`interrupt: true`: search, repeat, describe, choose, save…) replaces routine speech playing or queued; it never cuts a turn or a hazard.
+
+**Navigation and obstacles together:**
+- Only an obstacle in the way within 10 feet (blocking or needing a sidestep), or straight ahead with no distance, is critical (`isCriticalHazard`) and may interrupt; side or distant obstacles are routine and never interrupt.
+- From 50 m before a turn until it is passed (`turnImminent`), routine obstacle descriptions are shown but not spoken. A hazard that cuts off a turn instruction triggers a fresh reminder with the distance at that moment (`turnReminder`), queued right behind the hazard. Detection keeps running throughout.
+- Turns are announced at 40 m ("In 40 metres, …", about 30 s of walking) and at 10 m ("Now, …"); stale turn lines (>8 s queued) are dropped in favour of a fresh reminder.
+- Start announcement, all from the Routes API result: "You're navigating to {name}, {address}. It's about {minutes} away, about {distance} on foot. {first step} for {its distance}, then {second step}." (Address omitted when it is only coordinates.)
+- Arrival only from a fix accurate to 25 m. "You may be walking the wrong way" when progress drops 30 m behind the furthest point reached (once per episode). Instructions with an actual crossing ("Cross the road", "crosswalk") add "Check for traffic before crossing"; streets named "5th Cross"/"30th Cross Road" don't. Cue never says a crossing is safe.
+
+**Saved places:** Add place finds an address with Google Places (`place-search`) and saves the chosen result's real coordinates, or saves the current GPS position (waits up to 15 s for a 15 m fix) with the street address from the phone's own geocoder (`expo-location` `reverseGeocodeAsync`, no extra Google API); name editable (typed or dictated), icon chosen. With no street address known, the GPS position is stored and shown as "No street address known: saved by GPS position" (never read out as numbers). The list shows name, address and icon; no walk times. Places persist in Supabase `saved_places` as before.
+
+**Not verified here (needs a phone, and outdoors for navigation):** timing of turn announcements against real GPS lag, the 10-foot critical threshold on real camera distances, TalkBack behaviour, reverse-geocoder address quality, and voice "Stop" recognition while Cue is speaking.

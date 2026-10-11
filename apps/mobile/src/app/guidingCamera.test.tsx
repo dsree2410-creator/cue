@@ -44,11 +44,9 @@ describe("GuidingScreen with the real camera", () => {
     jest.restoreAllMocks();
   });
 
-  it("uses the camera instead of the scripted demo", async () => {
-    const startSpy = jest.spyOn(services.detection, "startGuiding");
+  it("uses the camera", async () => {
     await renderGuiding();
     await waitFor(() => expect(cameraProps).not.toBeNull());
-    expect(startSpy).not.toHaveBeenCalled();
     // Location permission is off in tests by default: no directions, said plainly.
     await waitFor(() => expect(screen.getByText(routeCopy.locationDenied)).toBeTruthy());
   });
@@ -75,18 +73,72 @@ describe("GuidingScreen with the real camera", () => {
     await waitFor(() => expect(sendFix).not.toBeNull());
     await act(async () => sendFix!({ ...start, accuracyMeters: 6 }));
     expect(routeSpy).toHaveBeenCalledWith(expect.objectContaining(start), expect.objectContaining({ ...home, label: "Home" }));
-    const intro = "Route to Home: 300 metres, about 4 minutes. Head north on 11th Main Road.";
+    // Name and address, then the route service's own time, distance and first instruction.
+    const intro =
+      "You're navigating to Home, Jayanagar 4th Block. It's about 4 minutes away, about 300 metres on foot. Head north on 11th Main Road. Home is about 300 metres ahead.";
     await waitFor(() => expect(screen.getByText(intro)).toBeTruthy());
     expect(speakSpy).toHaveBeenCalledWith(intro, expect.anything());
     expect(screen.getByText("300 metres · 4 minutes")).toBeTruthy();
 
     // Repeat on a route says where things stand.
     await fireEvent.press(screen.getByText("Repeat"));
-    expect(speakSpy).toHaveBeenLastCalledWith("300 metres to Home. Continue to the destination.");
+    expect(speakSpy).toHaveBeenLastCalledWith("300 metres to Home. Continue to the destination.", expect.anything());
 
     // Walk to the door.
     await act(async () => sendFix!({ ...offset(home, 180, 5), accuracyMeters: 6 }));
     expect(screen.getByText(routeCopy.arrived("Home"))).toBeTruthy();
+  });
+
+  it("while a turn is coming up: side obstacles wait, an imminent hazard cuts in, and the turn is said again", async () => {
+    jest.spyOn(services.permissions, "getLocationStatus").mockResolvedValue("granted");
+    let sendFix: ((fix: PositionFix) => void) | null = null;
+    jest.spyOn(services.locationProvider, "watchPosition").mockImplementation(async (onFix) => {
+      sendFix = onFix;
+      return () => {};
+    });
+    jest.spyOn(services.locationProvider, "watchHeading").mockResolvedValue(() => {});
+    const home = { latitude: 12.9254, longitude: 77.5931 };
+    const corner = offset(home, 270, 100);
+    const start = offset(corner, 180, 200);
+    jest.spyOn(services.walkingRouter, "getWalkingRoute").mockResolvedValue({
+      distanceMeters: 300,
+      durationSeconds: 240,
+      warnings: [],
+      steps: [
+        { instruction: "Head north on 11th Main Road", maneuver: "DEPART", distanceMeters: 200, path: [start, corner] },
+        { instruction: "Turn right onto 30th Cross Road", maneuver: "TURN_RIGHT", distanceMeters: 100, path: [corner, home] },
+      ],
+    });
+    const speakSpy = jest.spyOn(SpeechController.prototype, "speak");
+    const alertSpy = jest.spyOn(SpeechController.prototype, "speakAlert");
+    await renderGuiding();
+    await waitFor(() => expect(sendFix).not.toBeNull());
+    await act(async () => sendFix!({ ...start, accuracyMeters: 5 }));
+    await waitFor(() => expect(screen.getByText(/^You're navigating to Home/)).toBeTruthy());
+
+    // 30 m before the corner: the turn is announced (as a turn).
+    await act(async () => sendFix!({ ...offset(corner, 180, 30), accuracyMeters: 5 }));
+    const turn = "In 30 metres, turn right onto 30th Cross Road.";
+    expect(speakSpy).toHaveBeenCalledWith(turn, expect.objectContaining({ priority: "turn" }));
+
+    // A bench off to the side: listed, not spoken, so the turn isn't missed.
+    await act(async () =>
+      cameraProps!.onObstacle({ kind: "obstacle", label: "Bench", direction: "left", guidance: { kind: "beside", distanceFeet: 6 } }),
+    );
+    expect(screen.getByText("Bench on your left, about six feet away.")).toBeTruthy();
+    expect(alertSpy).not.toHaveBeenCalled();
+
+    // A pole right ahead, 5 feet: critical — spoken at once, as a hazard.
+    await act(async () =>
+      cameraProps!.onObstacle({ kind: "obstacle", label: "Pole", direction: "ahead", guidance: { kind: "blocked", distanceFeet: 5 } }),
+    );
+    expect(alertSpy).toHaveBeenCalledWith(expect.objectContaining({ title: "Obstacle Ahead" }), "normal", { critical: true });
+    // The turn it cut off is said again, fresh, after the hazard.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const turnCalls = speakSpy.mock.calls.filter(([, o]) => (o as { priority?: string } | undefined)?.priority === "turn");
+    expect(turnCalls.map(([t]) => t).filter((t) => t === turn)).toHaveLength(2);
   });
 
   it("shows model download progress, then announces the camera once ready", async () => {
@@ -117,7 +169,7 @@ describe("GuidingScreen with the real camera", () => {
     await waitFor(() => expect(cameraProps).not.toBeNull());
 
     await fireAccessibilityAction("describeAhead");
-    expect(speakSpy).toHaveBeenLastCalledWith(mainCopy.cameraStarting);
+    expect(speakSpy).toHaveBeenLastCalledWith(mainCopy.cameraStarting, expect.anything());
 
     const seen = toSeenObjects(
       [
@@ -129,11 +181,11 @@ describe("GuidingScreen with the real camera", () => {
     );
     await act(async () => cameraProps!.onFrame?.(seen, Date.now()));
     await fireAccessibilityAction("describeAhead");
-    expect(speakSpy).toHaveBeenLastCalledWith("I can see: Bottle, straight ahead, about 2 feet; Chair, on your left, about 7 feet.");
+    expect(speakSpy).toHaveBeenLastCalledWith("I can see: Bottle, straight ahead, about 2 feet; Chair, on your left, about 7 feet.", expect.anything());
 
     await act(async () => cameraProps!.onFrame?.([], Date.now()));
     await fireAccessibilityAction("describeAhead");
-    expect(speakSpy).toHaveBeenLastCalledWith(mainCopy.nothingRecognised);
+    expect(speakSpy).toHaveBeenLastCalledWith(mainCopy.nothingRecognised, expect.anything());
   });
 
   it("shows what the camera sees on every frame, hazard or not", async () => {
@@ -209,12 +261,12 @@ describe("GuidingScreen with the real camera", () => {
     await waitFor(() => expect(utils.getPathname()).toBe("/home"));
   });
 
-  it("falls back to the demo when camera permission is refused", async () => {
+  it("says obstacle detection is off when camera permission is refused — no demo alerts", async () => {
     jest.spyOn(services.permissions, "getCameraStatus").mockResolvedValue("denied");
     jest.spyOn(services.permissions, "requestCamera").mockResolvedValue("denied");
-    const startSpy = jest.spyOn(services.detection, "startGuiding");
     await renderGuiding();
-    await waitFor(() => expect(startSpy).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getAllByText(mainCopy.cameraUnavailable).length).toBeGreaterThan(0));
     expect(cameraProps).toBeNull();
+    expect(screen.queryByText("Path Clear")).toBeNull();
   });
 });

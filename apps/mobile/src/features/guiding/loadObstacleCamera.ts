@@ -5,8 +5,8 @@ import type { ObstacleCameraProps } from "./ObstacleCamera.tsx";
 // ObstacleCamera needs native modules (react-native-executorch, Skia) that
 // only exist in a Cue development/release build, not in Expo Go or Jest.
 // Loading it here, lazily and guarded, keeps every other screen working in
-// those environments: no camera component → Guiding falls back to the
-// simulated demo alerts exactly as before.
+// those environments: no camera component → Guiding says obstacle
+// detection is off (nothing is simulated in its place).
 let cached: ComponentType<ObstacleCameraProps> | null | undefined;
 
 export function loadObstacleCamera(): ComponentType<ObstacleCameraProps> | null {
@@ -20,9 +20,9 @@ export function loadObstacleCamera(): ComponentType<ObstacleCameraProps> | null 
     cached = (require("./ObstacleCamera.tsx") as typeof import("./ObstacleCamera.tsx")).ObstacleCamera;
   } catch (err) {
     // The one diagnostic a tester has when a build is missing the native
-    // runtime: without it, "why am I hearing demo alerts?" has no answer.
+    // runtime: without it, "why is obstacle detection off?" has no answer.
     // eslint-disable-next-line no-console
-    console.warn("[cue] Real obstacle detection unavailable in this build; using simulated alerts.", err);
+    console.warn("[cue] Obstacle detection unavailable in this build (missing native runtime).", err);
     cached = null;
   }
   return cached;

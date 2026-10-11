@@ -1,25 +1,23 @@
-// Setup flow (permissions, pairing, aim, practice) — Cue Prototype.dc.html
-// goPermissions/perms.grant/permsNext/goPairing/searchAgain/pairConnect/
-// aimNext/shareStatus/gestures.run/finishSetup.
+// Setup flow (permissions, aim, practice) — Cue Prototype.dc.html
+// goPermissions/perms.grant/permsNext/aimNext/gestures.run/finishSetup.
+// Final submission: the glasses-pairing step (simulated hardware) is gone;
+// the aim step reads real text with the phone camera.
 
 export const setupCopy = {
-  stepOne: "Step 1 of 4. Three permissions.",
+  stepOne: "Step 1 of 3. Three permissions.",
   permissionGranted: (title: string) => `${title} granted.`,
   permissionTurnedOff: (title: string) => `${title} turned off.`,
   locationGranted: "Location granted.",
-  stepTwoLookingForGlasses: "Step 2 of 4. Looking for your glasses.",
-  searchingForGlasses: "Searching for your glasses.",
-  glassesFound: "Cue Glasses found. Battery 82 percent.",
-  connectedStepThree: "Connected. Step 3 of 4. Face a wall of text.",
-  aimReadingResult: "Platform 3. Trains to Central. Text is centred, the glasses are straight.",
-  stepFourPractice: "Step 4 of 4. Practise the three gestures.",
-  shareStatus: "Status summary sent: glasses connected, earphones connected, location on, 4 alerts today.",
+  stepTwoAim: "Step 2 of 3. Face a sign or a page, then tap Read what I see.",
+  aimHelper: "Ask someone sighted to check that the sign or page is in the middle of the camera view.",
+  aimNothing: "No text found. Point the camera at a sign or a page and try again.",
+  stepThreePractice: "Step 3 of 3. Practise the three gestures.",
   gestures: {
     tap: "Tap. Repeating the last alert.",
     swipe: "Swipe. Describing what is ahead.",
     hold: "Hold. This calls your emergency contact.",
   },
-  finishSetup: "Cue is on. Camera connected, earphones connected. Read aloud is on.",
+  finishSetup: (cameraAllowed: boolean) => `Cue is on. ${cameraAllowed ? "Camera allowed" : "Camera not allowed, so obstacle detection is off"}. Read aloud is on.`,
 
   permissionTitles: {
     camera: "Camera",
@@ -32,10 +30,6 @@ export const setupCopy = {
     location: "Needed for routes and SOS",
   },
 
-  alertTitles: {
-    aimLooksRight: "Aim Looks Right",
-  },
-  aimLooksRightDetail: "Text is centred. The glasses are sitting straight.",
 
   gestureDefs: {
     tap: { title: "Tap once", detail: "Repeat the last alert" },

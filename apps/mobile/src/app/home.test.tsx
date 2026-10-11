@@ -19,12 +19,17 @@ function renderHome() {
 describe("HomeScreen", () => {
   beforeEach(async () => {
     await persistSetupComplete();
-    await services.glasses.connect();
   });
+  const spies: jest.SpyInstance[] = [];
+  afterEach(() => spies.splice(0).forEach((s) => s.mockRestore()));
 
-  it("shows the spoken-on-launch card reflecting the glasses state", async () => {
+  it("shows the phone's real camera and location permissions — no made-up glasses or earphones", async () => {
+    spies.push(jest.spyOn(services.permissions, "getCameraStatus").mockResolvedValue("granted"));
     await renderHome();
-    await waitFor(() => expect(screen.getByText(/Cue is on\. Camera connected/)).toBeTruthy());
+    // Location is off by default in tests.
+    await waitFor(() => expect(screen.getByText(/Cue is on\. Camera allowed\. Location not allowed\./)).toBeTruthy());
+    expect(screen.queryByText("Earphones")).toBeNull();
+    expect(screen.queryByText(/Battery/)).toBeNull();
   });
 
   it("navigates to search from Start guiding", async () => {
@@ -51,19 +56,23 @@ describe("HomeScreen", () => {
     expect(utils.getPathname()).toBe("/settings");
   });
 
-  it("toggles glasses off and shows the Off badge", async () => {
+  it("asks for a permission that is off when its row is tapped", async () => {
+    spies.push(jest.spyOn(services.permissions, "getCameraStatus").mockResolvedValue("denied"));
+    const request = jest.spyOn(services.permissions, "requestCamera").mockResolvedValue("granted");
+    spies.push(request);
     await renderHome();
-    await waitFor(() => expect(screen.getByText("On")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Glasses"));
-    await waitFor(() => expect(screen.getByText("Off")).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText("Not allowed: tap to allow")).toHaveLength(2));
+    await fireEvent.press(screen.getByText("Camera"));
+    expect(request).toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByText("Allowed: obstacles and reading")).toBeTruthy());
   });
 
   it("routes to permissions when setup is not complete", async () => {
     await AsyncStorage.removeItem("cue.setup.complete.v1");
 
     const utils = await renderHome();
-    await waitFor(() => expect(screen.getByText("Finish setup to connect")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Glasses"));
+    await waitFor(() => expect(screen.getByText("Finish setup to allow the camera and location")).toBeTruthy());
+    await fireEvent.press(screen.getByText("Setup"));
     expect(utils.getPathname()).toBe("/permissions");
   });
 });

@@ -150,9 +150,8 @@ export function describeScene(seen: SeenObject[], max = 3): SeenObject[] {
 }
 
 export function toObstacleAlert(obstacle: SeenObject): DetectedAlert {
-  // Distances are estimates in feet (geometry.ts), never distanceMeters,
-  // which is the scripted demo's. With no estimate, formatAlert speaks a
-  // distance-free sentence.
+  // Distances are estimates in feet (geometry.ts). With no estimate,
+  // formatAlert speaks a distance-free sentence.
   const alert: DetectedAlert = { kind: "obstacle", label: obstacle.spoken, direction: obstacle.direction };
   if (obstacle.guidance) alert.guidance = obstacle.guidance;
   return alert;
@@ -209,4 +208,21 @@ export class ObstacleAnnouncer {
     this.history = [];
     this.last = null;
   }
+}
+
+/** An obstacle in the way this close (about two seconds of walking) is an imminent hazard. */
+export const CRITICAL_FEET = 10;
+
+/**
+ * Final submission: which obstacle alerts may interrupt a navigation
+ * instruction. Critical: in the way (blocking, or needing a sidestep) within
+ * CRITICAL_FEET, or straight ahead with no distance (usually because it is
+ * so close it runs off the bottom of the frame). Everything else — off to
+ * the side, or still far — is a routine description that waits its turn.
+ */
+export function isCriticalHazard(alert: DetectedAlert): boolean {
+  const g = alert.guidance;
+  if (!g) return alert.kind === "obstacle" && alert.direction === "ahead";
+  if (g.kind === "beside") return false;
+  return g.distanceFeet <= CRITICAL_FEET;
 }

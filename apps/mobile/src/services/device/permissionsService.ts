@@ -2,10 +2,9 @@ import { Linking, PermissionsAndroid, Platform } from "react-native";
 import * as Location from "expo-location";
 import type { PermissionsService, PermissionStatus } from "@/services/contracts/device.ts";
 
-// Camera/microphone are permission-only in Phase 2 (detection and voice
-// input are simulated — Section 1), so this uses React Native's built-in
-// PermissionsAndroid rather than pulling in expo-camera/expo-av just to ask
-// for a grant nothing yet reads from.
+// Camera and microphone permissions are asked through React Native's
+// built-in PermissionsAndroid; the camera (obstacles, reading) and the
+// on-device speech recognizer read from them once granted.
 function toStatus(granted: boolean, canAskAgain: boolean): PermissionStatus {
   if (granted) return "granted";
   return canAskAgain ? "denied" : "permanently_denied";

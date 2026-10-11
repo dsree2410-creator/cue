@@ -5,9 +5,9 @@ import SentScreen from "./sent.tsx";
 import SigninScreen from "./signin.tsx";
 import { authCopy } from "@/copy/index.ts";
 import { services } from "@/services/container.ts";
-import { MockAuthService } from "@/services/mock/authService.ts";
+import { MockAuthService } from "@/test/fakes/authService.ts";
 
-const auth = services.auth as MockAuthService;
+const auth = services.auth as unknown as MockAuthService;
 auth.__setLatencyMs(0);
 
 function renderForgot() {

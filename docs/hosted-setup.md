@@ -98,7 +98,6 @@ ADMIN_PORTAL_URL=http://localhost:3000/super-admin
 # apps/mobile/.env.local
 EXPO_PUBLIC_SUPABASE_URL=https://ywzipismjtmoirekpyco.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3emlwaXNtanRtb2lyZWtweWNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk3MzE2OTgsImV4cCI6MjEwNTMwNzY5OH0.4W-faYWgmtXnIfkWLIPvjeHpaRb0r88G_ar5n1xZ3Mg
-EXPO_PUBLIC_SERVICE_MODE=real
 ```
 
 This is the legacy (JWT-format) anon key, not the newer `sb_publishable_...`

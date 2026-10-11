@@ -82,7 +82,8 @@ export default function SearchScreen() {
 
   function say(text: string, onDone?: () => void) {
     setStatus(text);
-    speech.speak(text, onDone ? { onDone } : {});
+    // Something the user just asked for: it replaces routine speech still playing.
+    speech.speak(text, { interrupt: true, ...(onDone ? { onDone } : {}) });
   }
 
   async function findPlaces(text: string) {
@@ -165,15 +166,14 @@ export default function SearchScreen() {
 
   function startGuiding(place: SavedPlaceRecord) {
     generation.current += 1;
-    const lastSegment = placeDetail(place).split("·").pop()?.trim() ?? "";
-    speech.speak(mainCopy.guidingTo(place.label, lastSegment));
+    speech.speak(mainCopy.guidingTo(place.label), { interrupt: true });
     router.push({ pathname: "/guiding", params: { placeId: place.id } });
   }
 
   function goTo(place: Found) {
     generation.current += 1;
     const id = setSearchDestination(place);
-    speech.speak(mainCopy.guidingTo(place.name, place.address));
+    speech.speak(mainCopy.guidingTo(place.name), { interrupt: true });
     router.push({ pathname: "/guiding", params: { placeId: id } });
   }
 

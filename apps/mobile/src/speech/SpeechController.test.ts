@@ -95,22 +95,16 @@ describe("SpeechController priorities", () => {
     (Date.now as jest.Mock).mockRestore();
   });
 
-  it("speakAlert wraps the sentence with the spatial-tone prefix when enabled", () => {
+  it("speakAlert speaks the title and sentence; only critical hazards are 'danger'", () => {
     const { engine, spoken } = makeFakeEngine();
     const controller = new SpeechController(engine);
-    const formatted = formatAlert({ kind: "path-clear", approxDistanceMeters: 20 }, "normal");
+    const formatted = formatAlert({ kind: "obstacle", label: "Chair", direction: "left" }, "normal");
 
-    controller.speakAlert(formatted, "normal", { spatialTone: true });
-    expect(spoken[0]).toBe('Tone, then: "Path Clear. You can continue straight."');
-  });
-
-  it("speakAlert omits the prefix when spatial tone is off", () => {
-    const { engine, spoken } = makeFakeEngine();
-    const controller = new SpeechController(engine);
-    const formatted = formatAlert({ kind: "path-clear", approxDistanceMeters: 20 }, "normal");
-
-    controller.speakAlert(formatted, "normal", { spatialTone: false });
-    expect(spoken[0]).toBe('"Path Clear. You can continue straight."');
+    controller.speak("Status line");
+    controller.speakAlert(formatted, "normal", { critical: false });
+    expect(spoken).toEqual(["Status line"]); // routine waits its turn
+    controller.speakAlert(formatted, "normal", { critical: true });
+    expect(spoken).toEqual(["Status line", "Obstacle Ahead. Chair ahead, on your left."]); // danger cuts in
   });
 
   it("calls onDone once the sentence has been spoken, and lets it speak next", () => {
@@ -153,6 +147,128 @@ describe("SpeechController with TalkBack on (PS12)", () => {
     controller.stopAll();
     controller.speak("दिल्ली।", { language: "hi-IN", voice: "hi-in-x-hia-local" });
     expect(spoken).toEqual(["दिल्ली।"]);
+
+    // Guidance and obstacle speech must be stoppable, so Cue speaks it itself, never through TalkBack.
+    controller.stopAll();
+    controller.speak("Now, turn left onto MG Road.", { priority: "turn" });
+    controller.stopAll();
+    controller.speak("Chair on your left.", { automatic: true });
+    expect(spoken).toEqual(["दिल्ली।", "Now, turn left onto MG Road.", "Chair on your left."]);
+    expect(announce).toHaveBeenCalledTimes(1);
     jest.restoreAllMocks();
+  });
+});
+
+describe("SpeechController: Stop, turns and hazards (final submission)", () => {
+  /** An engine whose stop() fires the cut sentence's onStopped later, as expo-speech does. */
+  function realisticEngine() {
+    const spoken: string[] = [];
+    const callbacks: { onDone: () => void; onStopped: () => void }[] = [];
+    const pendingStops: (() => void)[] = [];
+    let playing = 0;
+    const engine: SpeechEngine = {
+      speak: (text, { onDone, onStopped }) => {
+        spoken.push(text);
+        callbacks.push({ onDone, onStopped });
+        playing += 1;
+      },
+      stop: () => {
+        const last = callbacks[callbacks.length - 1];
+        if (last) pendingStops.push(last.onStopped);
+        playing = 0;
+      },
+      getAvailableVoicesAsync: async () => [],
+    };
+    return {
+      engine,
+      spoken,
+      finishLatest: () => callbacks[callbacks.length - 1]?.onDone(),
+      deliverLateStops: () => pendingStops.splice(0).forEach((f) => f()),
+      get playing() {
+        return playing;
+      },
+    };
+  }
+
+  it("a cut-off sentence's late 'stopped' callback doesn't let a second sentence play over the first", () => {
+    const e = realisticEngine();
+    const c = new SpeechController(e.engine);
+    c.speak("Chair on your left, about 9 feet away.", { automatic: true });
+    c.speak("Now, turn left onto MG Road.", { priority: "turn" });
+    e.deliverLateStops(); // the chair sentence's onStopped arrives after the turn started
+    c.speak("Person ahead.", { automatic: true });
+    // The turn is still playing: the person waits instead of starting on top of it.
+    expect(e.spoken).toEqual(["Chair on your left, about 9 feet away.", "Now, turn left onto MG Road."]);
+    expect(c.currentlySaying()).toBe("Now, turn left onto MG Road.");
+    e.finishLatest();
+    expect(e.spoken[e.spoken.length - 1]).toBe("Person ahead.");
+  });
+
+  it("Stop silences now, and keeps automatic descriptions quiet for a while — but not hazards or turns", () => {
+    const e = realisticEngine();
+    const c = new SpeechController(e.engine);
+    const onDone = jest.fn();
+    c.speak("Person straight ahead.", { automatic: true, onDone });
+    c.speak("Chair on your right.", { automatic: true });
+    c.stopAll({ quietMs: 8000 });
+    expect(c.currentlySaying()).toBeNull();
+    expect(onDone).toHaveBeenCalled();
+    c.speak("Table on your left.", { automatic: true });
+    expect(e.spoken).toEqual(["Person straight ahead."]);
+    c.speak("Car ahead, blocking the way.", { priority: "danger", automatic: true });
+    c.speak("Repeat: 200 metres to Office."); // the user asked
+    expect(e.spoken).toEqual(["Person straight ahead.", "Car ahead, blocking the way."]);
+    e.finishLatest();
+    expect(e.spoken[e.spoken.length - 1]).toBe("Repeat: 200 metres to Office.");
+  });
+
+  it("a turn cuts off a routine description and goes ahead of queued ones; a description never cuts a turn", () => {
+    const e = realisticEngine();
+    const c = new SpeechController(e.engine);
+    c.speak("Bench on your left.", { automatic: true });
+    c.speak("Bin on your right.", { automatic: true });
+    c.speak("In 30 metres, turn left.", { priority: "turn" });
+    expect(e.spoken).toEqual(["Bench on your left.", "In 30 metres, turn left."]);
+    c.speak("Pole on your right.", { automatic: true });
+    expect(c.currentlySaying()).toBe("In 30 metres, turn left.");
+    e.finishLatest();
+    expect(e.spoken[e.spoken.length - 1]).toBe("Bin on your right.");
+  });
+
+  it("a hazard cuts off a turn and tells it, so the turn can be said again", async () => {
+    const e = realisticEngine();
+    const c = new SpeechController(e.engine);
+    const interrupted = jest.fn();
+    c.speak("Now, turn left onto MG Road.", { priority: "turn", onInterrupted: interrupted });
+    c.speak("Person ahead, about 4 feet, blocking the way.", { priority: "danger" });
+    await Promise.resolve();
+    expect(interrupted).toHaveBeenCalledTimes(1);
+    expect(c.currentlySaying()).toBe("Person ahead, about 4 feet, blocking the way.");
+  });
+
+  it("a turn reminder queued from onInterrupted is said right after the hazard, once", async () => {
+    const e = realisticEngine();
+    const c = new SpeechController(e.engine);
+    const remind = () => c.speak("In 20 metres, turn left.", { priority: "turn", onInterrupted: remind });
+    c.speak("In 30 metres, turn left.", { priority: "turn", onInterrupted: remind });
+    c.speak("Car ahead, blocking the way.", { priority: "danger" });
+    await Promise.resolve();
+    expect(c.currentlySaying()).toBe("Car ahead, blocking the way.");
+    e.finishLatest();
+    expect(e.spoken).toEqual(["In 30 metres, turn left.", "Car ahead, blocking the way.", "In 20 metres, turn left."]);
+  });
+
+  it("something new the user starts replaces routine speech, not turns or hazards", () => {
+    const e = realisticEngine();
+    const c = new SpeechController(e.engine);
+    c.speak("1. Apollo Pharmacy, 400 metres.");
+    c.speak("2. Apollo Pharmacy, 1.8 kilometres.");
+    c.speak("Searching for bus stand.", { interrupt: true });
+    expect(e.spoken).toEqual(["1. Apollo Pharmacy, 400 metres.", "Searching for bus stand."]);
+    e.finishLatest();
+    expect(c.currentlySaying()).toBeNull(); // "2." was dropped
+    c.speak("In 30 metres, turn left.", { priority: "turn" });
+    c.speak("Repeating.", { interrupt: true });
+    expect(c.currentlySaying()).toBe("In 30 metres, turn left.");
   });
 });

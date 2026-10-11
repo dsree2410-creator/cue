@@ -3,10 +3,10 @@ import * as Location from "expo-location";
 import { Linking, PermissionsAndroid } from "react-native";
 import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import PermissionsScreen from "./permissions.tsx";
-import PairingScreen from "./pairing.tsx";
+import AimScreen from "./aim.tsx";
 
 function renderPermissions() {
-  return renderRoute({ permissions: PermissionsScreen, pairing: PairingScreen }, { initialUrl: "/permissions" });
+  return renderRoute({ permissions: PermissionsScreen, aim: AimScreen }, { initialUrl: "/permissions" });
 }
 
 describe("PermissionsScreen", () => {
@@ -44,17 +44,17 @@ describe("PermissionsScreen", () => {
     await waitFor(() => expect(openSettings).toHaveBeenCalled());
   });
 
-  it("the main CTA requests location and flips to Continue to pairing once everything is granted", async () => {
+  it("the main CTA requests location and flips to Continue once everything is granted", async () => {
     jest.spyOn(PermissionsAndroid, "check").mockResolvedValue(true);
     (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted", canAskAgain: true });
     (Location.requestForegroundPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted", canAskAgain: true });
     await renderPermissions();
-    await waitFor(() => expect(screen.getByText("Continue to pairing")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Continue")).toBeTruthy());
   });
 
-  it("navigates to pairing from Skip for now", async () => {
+  it("goes to the reading check (step 2 of 3) from Skip for now — no glasses pairing", async () => {
     const utils = await renderPermissions();
     await fireEvent.press(screen.getByText("Skip for now"));
-    expect(utils.getPathname()).toBe("/pairing");
+    expect(utils.getPathname()).toBe("/aim");
   });
 });

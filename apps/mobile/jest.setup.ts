@@ -1,14 +1,26 @@
-// Phase 4 (B1): src/services/container.ts defaults to the REAL
-// Supabase-backed services (src/lib/env.ts — a release build must never
-// silently fall back to mock). Every existing screen test, though,
-// exercises the mock's own in-memory behavior and test-only hooks
-// (__reset, __setLatencyMs, __getPendingRecoveryCode, ...) — exactly the
-// same reason a real project's unit tests run against fixtures/mocks
-// rather than a live backend. Setting this here, before any test file's
-// own `services` import runs, keeps every Phase 1-3 test exercising
-// mock behavior unchanged; it has no effect on a real dev or release
-// build, which never runs under Jest.
-process.env.EXPO_PUBLIC_SERVICE_MODE = "mock";
+// The app has only real services (src/services/container.ts). Screen tests
+// run against in-memory fakes of the Supabase-backed repositories instead
+// (src/test/fakes — test-only, never part of the app), with their test
+// hooks (__reset, __setLatencyMs, ...). Google routing and place search
+// have no fakes: a test that needs them spies on services.walkingRouter /
+// services.placeSearch and says exactly what they return.
+jest.mock("@/services/container.ts", () => {
+  const actual = jest.requireActual("@/services/container.ts");
+  const fakes = jest.requireActual("@/test/fakes/index.ts");
+  return {
+    ...actual,
+    services: {
+      ...actual.services,
+      auth: new fakes.MockAuthService(),
+      profile: new fakes.MockProfileRepository(),
+      settings: new fakes.MockSettingsRepository(),
+      places: new fakes.MockPlacesRepository(),
+      emergencyContact: new fakes.MockEmergencyContactRepository(),
+      update: new fakes.MockUpdateService(),
+      activity: new fakes.MockActivityService(),
+    },
+  };
+});
 
 // jest-expo's preset already mocks most native Expo modules. Anything that
 // still needs a manual mock lives in src/test/mocks/ and is wired up per
@@ -41,6 +53,7 @@ jest.mock("expo-location", () => ({
     return { remove: jest.fn() };
   }),
   watchHeadingAsync: jest.fn(async () => ({ remove: jest.fn() })),
+  reverseGeocodeAsync: jest.fn(async () => []),
 }));
 
 // expo-intent-launcher has no native module under Jest's Android platform
@@ -61,5 +74,7 @@ jest.mock("expo-intent-launcher", () => ({
 // permissions.tsx (e.g. after a successful signup) needs a default that
 // doesn't throw.
 import { PermissionsAndroid } from "react-native";
-jest.spyOn(PermissionsAndroid, "check").mockResolvedValue(false);
-jest.spyOn(PermissionsAndroid, "request").mockResolvedValue(PermissionsAndroid.RESULTS.DENIED);
+// Assigned, not spied: a test file's jest.restoreAllMocks() must not put
+// back the real (missing) native module, now that Home reads permissions.
+PermissionsAndroid.check = jest.fn().mockResolvedValue(false);
+PermissionsAndroid.request = jest.fn().mockResolvedValue(PermissionsAndroid.RESULTS.DENIED);

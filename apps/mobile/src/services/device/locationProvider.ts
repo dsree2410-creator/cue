@@ -40,6 +40,21 @@ export class DeviceLocationProvider implements LocationProvider {
     }
   }
 
+  async addressOf(position: { latitude: number; longitude: number }): Promise<string | null> {
+    try {
+      const [a] = await Location.reverseGeocodeAsync(position);
+      if (!a) return null;
+      // "12-2-417, Road No. 12, Banjara Hills, Hyderabad" — whatever parts the geocoder knows, without repeats.
+      const street = [a.streetNumber, a.street].filter(Boolean).join(" ");
+      const parts = [a.name && a.name !== a.streetNumber ? a.name : null, street || null, a.district, a.subregion ?? a.city, a.city]
+        .filter((p): p is string => Boolean(p && p.trim()))
+        .filter((p, i, all) => all.findIndex((q) => q.toLowerCase() === p.toLowerCase()) === i);
+      return parts.length ? parts.join(", ").slice(0, 200) : null;
+    } catch {
+      return null;
+    }
+  }
+
   // Navigation step A: the most accurate mode the phone has (GPS, not just
   // Wi-Fi/cell), a fix every second or every metre walked.
   async watchPosition(onFix: (fix: PositionFix) => void): Promise<() => void> {

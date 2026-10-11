@@ -3,6 +3,7 @@ import {
   ObstacleAnnouncer,
   describeScene,
   directionOf,
+  isCriticalHazard,
   isHazard,
   pickObstacle,
   toObstacleAlert,
@@ -206,5 +207,16 @@ describe("ObstacleAnnouncer", () => {
     a.push(chairLeft, 0);
     a.reset();
     expect(a.push(chairLeft, 1000)).toBeNull();
+  });
+});
+
+describe("isCriticalHazard (final submission)", () => {
+  it("only an obstacle in the way and close is critical", () => {
+    expect(isCriticalHazard({ kind: "obstacle", label: "Car", direction: "ahead", guidance: { kind: "blocked", distanceFeet: 6 } })).toBe(true);
+    expect(isCriticalHazard({ kind: "obstacle", label: "Chair", direction: "ahead", guidance: { kind: "sidestep", side: "left", feet: 2, distanceFeet: 9 } })).toBe(true);
+    expect(isCriticalHazard({ kind: "obstacle", label: "Chair", direction: "ahead", guidance: { kind: "sidestep", side: "left", feet: 2, distanceFeet: 25 } })).toBe(false);
+    expect(isCriticalHazard({ kind: "obstacle", label: "Bench", direction: "left", guidance: { kind: "beside", distanceFeet: 3 } })).toBe(false);
+    expect(isCriticalHazard({ kind: "obstacle", label: "Person", direction: "ahead" })).toBe(true);
+    expect(isCriticalHazard({ kind: "obstacle", label: "Person", direction: "right" })).toBe(false);
   });
 });

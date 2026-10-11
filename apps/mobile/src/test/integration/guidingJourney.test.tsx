@@ -31,7 +31,7 @@ describe("Guiding journey (home → search → guide → stop)", () => {
     await fireEvent.press(screen.getByText("Office"));
     await waitFor(() => expect(utils.getPathname()).toBe("/guiding"));
 
-    await waitFor(() => expect(screen.getByText("Path Clear")).toBeTruthy(), { timeout: 4000 });
+    await waitFor(() => expect(screen.getByText("Guiding to Office.")).toBeTruthy());
     await fireEvent.press(screen.getByText("Stop"));
     await waitFor(() => expect(utils.getPathname()).toBe("/home"));
   });

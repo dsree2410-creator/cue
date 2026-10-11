@@ -84,6 +84,11 @@ export interface LocationProvider {
   getCurrentPosition(opts?: { maxWaitMs?: number; goodEnoughMeters?: number }): Promise<PositionFix>;
   /** Live GPS fixes, about one a second while walking. Resolves to a function that stops them. */
   watchPosition(onFix: (fix: PositionFix) => void): Promise<() => void>;
+  /**
+   * The street address at a position, from the phone's own geocoder (no
+   * Google key involved). Null when none is known or there is no network.
+   */
+  addressOf(position: GeoPosition): Promise<string | null>;
   /** The phone's compass heading in degrees (0 = north). Resolves to a function that stops it. */
   watchHeading(onHeading: (degrees: number) => void): Promise<() => void>;
 }

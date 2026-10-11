@@ -216,10 +216,9 @@ Then:
 pnpm --filter @cue/mobile start
 ```
 
-`EXPO_PUBLIC_SERVICE_MODE` defaults to `real` — leave it unset or `real`
-to exercise the code in this doc. Set it to `mock` only if you want
-Phase 2's old in-memory mock instead (dev builds only; a release build
-refuses to start with this set — see `src/lib/env.ts`).
+The app always uses the real services (final submission: the old
+`EXPO_PUBLIC_SERVICE_MODE=mock` switch was removed; in-memory fakes now live
+only in `src/test/fakes` for Jest).
 
 ## Every day after the first time
 

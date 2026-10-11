@@ -12,17 +12,14 @@ import { activityLog, nowClock } from "@/state/activityLog.ts";
 import { formatAlert, type DetectedAlert, type FormattedAlert } from "@/speech/formatAlert.ts";
 import type { SavedPlaceRecord } from "@/services/contracts/backend.ts";
 import type { AlertDetail } from "@cue/shared";
-import { placeDetail } from "./places.tsx";
 import { mainCopy, setupCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 import { loadObstacleCamera } from "@/features/guiding/loadObstacleCamera.ts";
 import type { ObstacleCameraStatus } from "@/features/guiding/ObstacleCamera.tsx";
-import { describeScene, type SeenObject } from "@/services/perception/obstacles.ts";
+import { describeScene, isCriticalHazard, type SeenObject } from "@/services/perception/obstacles.ts";
 import { VisibilityMonitor } from "@/services/perception/visibility.ts";
 import { RouteGuidance, type GuidanceState } from "@/features/navigation/RouteGuidance.ts";
-import { PracticeWalk, practiceStart } from "@/features/navigation/practiceWalk.ts";
-import { getPracticeWalk } from "@/features/navigation/practiceSetting.ts";
 import { findDestination } from "@/features/navigation/searchDestination.ts";
 import { routeCopy, spokenDistance, spokenMinutes } from "@/services/navigation/routeSpeech.ts";
 
@@ -41,13 +38,16 @@ const MAX_FRAME_AGE_MS = 5000;
 const CAMERA_PREVIEW_HEIGHT = 160;
 /** Repeat says a hazard again if it was this recent; otherwise where the route stands. */
 const REPEAT_HAZARD_MS = 10000;
-/** A direction not spoken within this long (a hazard was talking) is dropped, not said late. */
+/** Status lines not spoken within this long (something more urgent was talking) are dropped, not said late. */
 const DIRECTION_MAX_AGE_MS = 15000;
+/** A turn instruction kept waiting longer than this would be late; a fresh reminder replaces it. */
+const TURN_MAX_AGE_MS = 8000;
 
 // "camera": real on-device detection (a Cue build with the native model
-// runtime and camera permission). "demo": the scripted prototype alerts —
-// Expo Go, Jest, or no camera permission. "pending": still deciding.
-type GuidingMode = "pending" | "camera" | "demo";
+// runtime and camera permission). "none": no camera (Expo Go, or camera
+// permission refused) — Cue says obstacle detection is off; nothing is
+// made up in its place. "pending": still deciding.
+type GuidingMode = "pending" | "camera" | "none";
 
 export default function GuidingScreen() {
   const speech = useSpeechController();
@@ -56,9 +56,7 @@ export default function GuidingScreen() {
   const [place, setPlace] = useState<SavedPlaceRecord | null>(null);
   const [alerts, setAlerts] = useState<LiveAlert[]>([]);
   const [arrived, setArrived] = useState(false);
-  const [glassesOn, setGlassesOn] = useState(services.glasses.getState() === "connected");
   const alertDetailRef = useRef<AlertDetail>("normal");
-  const spatialToneRef = useRef(false);
   const [ObstacleCamera] = useState(loadObstacleCamera);
   const [mode, setMode] = useState<GuidingMode>("pending");
   const modeRef = useRef<GuidingMode>("pending");
@@ -74,23 +72,37 @@ export default function GuidingScreen() {
   // The latest direction stays on screen; obstacle alerts can't push it off.
   const [direction, setDirection] = useState<string | null>(null);
 
+  // Obstacles and navigation share one speech queue (SpeechController):
+  //  - a critical hazard (in the way, within about 10 feet) interrupts
+  //    anything but an emergency, turns included;
+  //  - routine descriptions (off to the side, or still far) never interrupt,
+  //    and while a turn is coming up they are shown but not spoken, so the
+  //    turn isn't missed. Detection keeps running throughout.
   function deliverAlert(detected: DetectedAlert) {
     const alertDetail = alertDetailRef.current;
     const formatted = formatAlert(detected, alertDetail);
-    const entry: LiveAlert = { ...formatted, time: nowClock(), at: Date.now(), hazard: formatted.tone === "danger" || formatted.tone === "warning" };
+    const critical = isCriticalHazard(detected);
+    const entry: LiveAlert = { ...formatted, time: nowClock(), at: Date.now(), hazard: critical };
     setAlerts((prev) => [entry, ...prev].slice(0, 4));
     activityLog.push({ tone: formatted.tone, title: formatted.title, detail: formatted.sentence, time: entry.time });
-    speech.speakAlert(formatted, alertDetail, { spatialTone: spatialToneRef.current });
-    if (formatted.kind === "arriving") setArrived(true);
+    if (!critical && guidance.current?.turnImminent()) return;
+    speech.speakAlert(formatted, alertDetail, { critical });
   }
 
-  // Step A: a direction from the route — shown in its own card above the
-  // alerts (obstacles can't push it off), logged, and spoken below hazards
-  // (a hazard interrupts it; a stale one is dropped).
+  // A direction from the route — shown in its own card above the alerts
+  // (obstacles can't push it off), logged, and spoken: turns above routine
+  // speech and below hazards. A turn a hazard cuts off is said again with
+  // the distance as it is then.
   function deliverDirection(text: string, kind: "turn" | "info") {
     setDirection(text);
     activityLog.push({ tone: "safe", title: kind === "turn" ? "Turn" : "Directions", detail: text, time: nowClock() });
-    speech.speak(text, { maxAgeMs: DIRECTION_MAX_AGE_MS });
+    if (kind === "turn") speech.speak(text, { priority: "turn", automatic: true, maxAgeMs: TURN_MAX_AGE_MS, onInterrupted: remindTurn });
+    else speech.speak(text, { automatic: true, maxAgeMs: DIRECTION_MAX_AGE_MS });
+  }
+
+  function remindTurn() {
+    const reminder = guidance.current?.turnReminder();
+    if (reminder) deliverDirection(reminder, "turn");
   }
 
   function stopRoute() {
@@ -105,7 +117,6 @@ export default function GuidingScreen() {
   function onLowVision() {
     if (modeRef.current !== "camera") return;
     modeRef.current = "pending";
-    services.detection.stopGuiding();
     stopRoute();
     router.replace({ pathname: "/sos", params: { reason: "low-vision", placeId: placeId ?? "" } });
   }
@@ -122,7 +133,7 @@ export default function GuidingScreen() {
   }
 
   const chrome = useAppChrome("guiding", {
-    onStopGuiding: () => services.detection.stopGuiding(),
+    onStopGuiding: () => stopRoute(),
   });
 
   useEffect(() => {
@@ -135,9 +146,8 @@ export default function GuidingScreen() {
       if (cancelled || !found) return;
       setPlace(found);
 
-      const { alertDetail, spatialTone } = await services.settings.getSettings();
+      const { alertDetail } = await services.settings.getSettings();
       alertDetailRef.current = alertDetail;
-      spatialToneRef.current = spatialTone;
 
       let cameraAllowed = false;
       if (ObstacleCamera) {
@@ -145,38 +155,28 @@ export default function GuidingScreen() {
         cameraAllowed = status === "granted" || (await services.permissions.requestCamera()) === "granted";
       }
       if (cancelled) return;
-      const nextMode: GuidingMode = cameraAllowed ? "camera" : "demo";
+      const nextMode: GuidingMode = cameraAllowed ? "camera" : "none";
       modeRef.current = nextMode;
       setMode(nextMode);
+      // No camera: say so plainly. Nothing is simulated in its place.
+      if (nextMode === "none") speech.speak(mainCopy.cameraUnavailable, { priority: "turn" });
 
-      // Step A: directions from the phone's GPS (or a practice walk).
+      // Directions from the phone's GPS and the Google route.
       const locationStatus = await services.permissions.getLocationStatus();
       const locationAllowed = locationStatus === "granted" || (await services.permissions.requestLocation()) === "granted";
       if (cancelled) return;
       if (locationAllowed) await startRoute(found);
-      else if (nextMode === "camera") deliverDirection(routeCopy.locationDenied, "info");
-      if (cancelled) return;
-
-      // P5: the camera only ever produces "obstacle" alerts. The scripted
-      // demo (path clear, turn right, arriving...) is not mixed in, so
-      // nothing the user hears in camera mode is made up — and it never
-      // plays alongside real directions.
-      if (nextMode === "demo" && !guidance.current) services.detection.startGuiding(deliverAlert, () => {});
+      else deliverDirection(routeCopy.locationDenied, "turn");
     }
 
     async function startRoute(destination: SavedPlaceRecord) {
-      const practice = (await getPracticeWalk())
-        ? new PracticeWalk(practiceStart(await services.locationProvider.getCurrentPosition({ maxWaitMs: 8000, goodEnoughMeters: 30 }).catch(() => destination), destination))
-        : null;
-      if (cancelled) return;
       const g = new RouteGuidance(
-        { label: destination.label, latitude: destination.latitude, longitude: destination.longitude },
+        { label: destination.label, address: destination.addressText, latitude: destination.latitude, longitude: destination.longitude },
         {
           router: services.walkingRouter,
-          watchPosition: (onFix) => (practice ? practice.watchPosition(onFix) : services.locationProvider.watchPosition(onFix)),
+          watchPosition: (onFix) => services.locationProvider.watchPosition(onFix),
           watchHeading: (onHeading) => services.locationProvider.watchHeading(onHeading),
           say: deliverDirection,
-          onRoute: (r) => practice?.follow(r),
           onChange: (state) => {
             setRoute(state);
             if (state.phase === "arrived") setArrived(true);
@@ -188,16 +188,14 @@ export default function GuidingScreen() {
     }
 
     void start();
-    const unsubscribe = services.glasses.subscribe((state) => setGlassesOn(state === "connected"));
 
     // M2: the prototype has no concept of backgrounding (it's a web demo) —
     // on a real device, guiding only makes sense in the foreground, so
     // losing focus stops it outright rather than letting it run unseen.
     services.keepAwake.activate(KEEP_AWAKE_TAG);
     const unsubscribeLifecycle = services.appLifecycle.addStateListener((state) => {
-      if (state !== "active" && (services.detection.isGuiding() || modeRef.current === "camera" || guidance.current)) {
+      if (state !== "active" && (modeRef.current !== "pending" || guidance.current)) {
         modeRef.current = "pending";
-        services.detection.stopGuiding();
         stopRoute();
         speech.speak(mainCopy.guidingBackgrounded, { priority: "danger" });
         router.replace("/home");
@@ -207,52 +205,49 @@ export default function GuidingScreen() {
     return () => {
       cancelled = true;
       stopRoute();
-      unsubscribe();
       unsubscribeLifecycle();
       services.keepAwake.deactivate(KEEP_AWAKE_TAG);
-      services.detection.stopGuiding();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [placeId]);
 
   const lastAlert = alerts[0];
-  const voiceState = !glassesOn ? "muted" : arrived ? "arrived" : lastAlert ? "speaking" : "listening";
-  const voiceTitle = !glassesOn ? "Guiding stopped" : arrived ? "Arrived" : lastAlert ? "Speaking" : "Listening";
-  const voiceDetail = !glassesOn ? "Glasses disconnected. Use your cane." : place ? `Guiding to ${place.label}.` : "Guiding.";
+  const voiceState = arrived ? "arrived" : lastAlert ? "speaking" : "listening";
+  const voiceTitle = arrived ? "Arrived" : lastAlert ? "Speaking" : "Listening";
+  const voiceDetail = place ? `Guiding to ${place.label}.` : "Guiding.";
+  // Only the route service's own figures; nothing before a route arrives.
   const etaLine = arrived
     ? "Arrived"
     : route?.remainingMeters != null
       ? `${spokenDistance(route.remainingMeters)}${route.remainingSeconds != null ? ` · ${spokenMinutes(route.remainingSeconds)}` : ""}`
-      : place && !route && !place.id.startsWith("search:") // a searched place has no stored walk time
-        ? (placeDetail(place).split("·").pop()?.trim() ?? "")
-        : "";
+      : "";
 
   // Repeat: a hazard from the last few seconds again; otherwise, on a
   // route, where things stand ("200 metres to Office. Next, turn right…").
   function repeatLast() {
     const status = guidance.current?.status();
     if (status && !(lastAlert?.hazard && Date.now() - lastAlert.at < REPEAT_HAZARD_MS)) {
-      speech.speak(status);
+      speech.speak(status, { interrupt: true });
       return;
     }
-    speech.speak(lastAlert ? mainCopy.repeating(lastAlert.title, lastAlert.sentence) : mainCopy.nothingToRepeat);
+    speech.speak(lastAlert ? mainCopy.repeating(lastAlert.title, lastAlert.sentence) : mainCopy.nothingToRepeat, { interrupt: true });
   }
 
   function describeAhead() {
     if (modeRef.current === "camera") {
       const frame = latestFrame.current;
       if (!frame || Date.now() - frame.at > MAX_FRAME_AGE_MS) {
-        speech.speak(mainCopy.cameraStarting);
+        speech.speak(mainCopy.cameraStarting, { interrupt: true });
         return;
       }
       const items = describeScene(frame.seen);
       speech.speak(
         items.length ? mainCopy.inView(items.map((o) => mainCopy.inViewItem(o.spoken, o.direction, o.distanceFeet))) : mainCopy.nothingRecognised,
+        { interrupt: true },
       );
       return;
     }
-    const formatted = formatAlert(services.detection.describeAhead(), alertDetailRef.current);
-    speech.speak(mainCopy.replaying(formatted.title, formatted.sentence));
+    speech.speak(mainCopy.cameraUnavailableDescribe, { interrupt: true });
   }
 
   // PS7: SOS from navigation returns to navigation after the call (a
@@ -260,16 +255,14 @@ export default function GuidingScreen() {
   // the emergency screen is up rather than talking over it.
   function callEmergencyContact() {
     modeRef.current = "pending";
-    services.detection.stopGuiding();
     stopRoute();
     router.replace({ pathname: "/sos", params: { placeId: placeId ?? "" } });
   }
 
   function stopGuiding() {
     modeRef.current = "pending";
-    services.detection.stopGuiding();
     stopRoute();
-    speech.speak(mainCopy.guidingStopped);
+    speech.speak(mainCopy.guidingStopped, { interrupt: true });
     router.replace("/home");
   }
 
@@ -353,7 +346,7 @@ export default function GuidingScreen() {
         {mode === "camera" && ObstacleCamera ? (
           <View style={{ gap: 6 }}>
             <ObstacleCamera
-              active={glassesOn}
+              active
               style={{ height: CAMERA_PREVIEW_HEIGHT }}
               onObstacle={deliverAlert}
               onFrame={(seen, at) => {
@@ -403,7 +396,7 @@ export default function GuidingScreen() {
 
         {direction ? (
           <View testID="guiding-direction">
-            <StatusAlert tone="safe" title="Directions" detail={direction} onPress={() => speech.speak(guidance.current?.status() ?? direction)} />
+            <StatusAlert tone="safe" title="Directions" detail={direction} onPress={() => speech.speak(guidance.current?.status() ?? direction, { interrupt: true })} />
           </View>
         ) : null}
 
@@ -435,7 +428,7 @@ export default function GuidingScreen() {
 
         {alerts.length === 0 ? (
           <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.body, color: colors.text.muted }}>
-            {mode === "camera" ? mainCopy.cameraWaitingHint : "Listening to the path. The first alert arrives in a moment."}
+            {mode === "camera" ? mainCopy.cameraWaitingHint : mode === "none" ? mainCopy.cameraUnavailable : ""}
           </Text>
         ) : null}
 

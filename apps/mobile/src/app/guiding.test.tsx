@@ -8,7 +8,8 @@ import { services } from "@/services/container.ts";
 import { mainCopy } from "@/copy/index.ts";
 import { SpeechController } from "@/speech/SpeechController.ts";
 
-// These tests cover the simulated demo mode (Expo Go / no camera); the
+// Without a camera (Expo Go, or camera permission refused) Guiding says
+// obstacle detection is off — nothing is simulated in its place. The
 // real-camera mode is covered in guidingCamera.test.tsx.
 jest.mock("@/features/guiding/loadObstacleCamera.ts", () => ({ loadObstacleCamera: () => null }));
 
@@ -20,29 +21,27 @@ function fireAccessibilityAction(actionName: string) {
   return fireEvent(screen.getByTestId("guiding-gesture-area"), "accessibilityAction", { nativeEvent: { actionName } });
 }
 
-describe("GuidingScreen", () => {
+describe("GuidingScreen without a camera", () => {
   afterEach(() => {
     activityLog.__reset();
     jest.restoreAllMocks();
   });
 
-  it("starts listening and shows the empty-feed message before the first alert", async () => {
+  it("says obstacle detection is off and invents no alerts", async () => {
+    const speakSpy = jest.spyOn(SpeechController.prototype, "speak");
     await renderGuiding();
-    await waitFor(() => expect(screen.getByText("Listening")).toBeTruthy());
-    expect(screen.getByText("Listening to the path. The first alert arrives in a moment.")).toBeTruthy();
+    await waitFor(() => expect(speakSpy).toHaveBeenCalledWith(mainCopy.cameraUnavailable, expect.anything()));
+    expect(screen.getAllByText(mainCopy.cameraUnavailable).length).toBeGreaterThan(0);
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(screen.queryByText("Path Clear")).toBeNull();
+    expect(activityLog.getAll().filter((e) => e.tone === "danger" || e.title === "Path Clear")).toEqual([]);
   });
 
-  it("delivers the first alert (Path Clear) and pushes it to the shared activity log", async () => {
-    await renderGuiding();
-    await waitFor(() => expect(screen.getByText("Path Clear")).toBeTruthy(), { timeout: 4000 });
-    expect(activityLog.getAll().some((e) => e.title === "Path Clear")).toBe(true);
-  });
-
-  it("shows nothing to repeat before any alert, then repeats the last one after one arrives", async () => {
+  it("has nothing to repeat before any alert", async () => {
+    const speakSpy = jest.spyOn(SpeechController.prototype, "speak");
     await renderGuiding();
     await fireEvent.press(screen.getByText("Repeat"));
-    await waitFor(() => expect(screen.getByText("Path Clear")).toBeTruthy(), { timeout: 4000 });
-    await fireEvent.press(screen.getByText("Repeat"));
+    expect(speakSpy).toHaveBeenCalledWith(mainCopy.nothingToRepeat, expect.anything());
   });
 
   it("stops guiding and returns home when Stop is pressed", async () => {
@@ -68,26 +67,24 @@ describe("GuidingScreen", () => {
     });
     const speakSpy = jest.spyOn(SpeechController.prototype, "speak");
     const utils = await renderGuiding();
-    await waitFor(() => expect(screen.getByText("Path Clear")).toBeTruthy(), { timeout: 4000 });
-    expect(services.detection.isGuiding()).toBe(true);
+    await waitFor(() => expect(speakSpy).toHaveBeenCalledWith(mainCopy.cameraUnavailable, expect.anything()));
 
     await act(async () => backgroundApp?.("background"));
 
     await waitFor(() => expect(utils.getPathname()).toBe("/home"));
-    expect(services.detection.isGuiding()).toBe(false);
     expect(speakSpy).toHaveBeenCalledWith(mainCopy.guidingBackgrounded, { priority: "danger" });
   });
 
   it("mirrors tap/swipe/hold as accessibility actions on the gesture area (M3)", async () => {
     const speakSpy = jest.spyOn(SpeechController.prototype, "speak");
     const utils = await renderGuiding();
-    await waitFor(() => expect(screen.getByText("Path Clear")).toBeTruthy(), { timeout: 4000 });
+    await waitFor(() => expect(speakSpy).toHaveBeenCalledWith(mainCopy.cameraUnavailable, expect.anything()));
 
     await fireAccessibilityAction("describeAhead");
-    expect(speakSpy).toHaveBeenCalledWith('Replaying: "Path Clear. You can continue straight."');
+    expect(speakSpy).toHaveBeenCalledWith(mainCopy.cameraUnavailableDescribe, expect.anything());
 
     await fireAccessibilityAction("repeat");
-    expect(speakSpy).toHaveBeenCalledWith(mainCopy.repeating("Path Clear", "You can continue straight."));
+    expect(speakSpy).toHaveBeenCalledWith(mainCopy.nothingToRepeat, expect.anything());
 
     await fireAccessibilityAction("callEmergencyContact");
     await waitFor(() => expect(utils.getPathname()).toBe("/sos"));

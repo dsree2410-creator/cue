@@ -12,17 +12,17 @@ function renderPlaces() {
 }
 
 describe("PlacesScreen", () => {
-  it("lists the seeded places with address and eta, except the clinic's note", async () => {
+  it("lists places with their real address (no made-up walk time), except the clinic's note", async () => {
     await renderPlaces();
-    await waitFor(() => expect(screen.getByText("Jayanagar 4th Block · 14 min walk")).toBeTruthy());
-    expect(screen.getByText("MG Road · 8 min walk")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Jayanagar 4th Block")).toBeTruthy());
+    expect(screen.getByText("MG Road")).toBeTruthy();
     expect(screen.getByText("Dr Rao · Wednesdays")).toBeTruthy();
   });
 
   it("starts guiding to a tapped place", async () => {
     const utils = await renderPlaces();
-    await waitFor(() => expect(screen.getByText("Jayanagar 4th Block · 14 min walk")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Jayanagar 4th Block · 14 min walk"));
+    await waitFor(() => expect(screen.getByText("Jayanagar 4th Block")).toBeTruthy());
+    await fireEvent.press(screen.getByText("Jayanagar 4th Block"));
     await waitFor(() => expect(utils.getPathname()).toBe("/guiding"));
     expect(utils.getSearchParams()).toMatchObject({ placeId: "home" });
   });

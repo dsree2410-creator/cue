@@ -8,16 +8,21 @@ import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import type { SavedPlaceRecord } from "@/services/contracts/backend.ts";
-import { mainCopy } from "@/copy/index.ts";
+import { addPlaceCopy, mainCopy } from "@/copy/index.ts";
+import { speakableAddress } from "@/services/navigation/routeSpeech.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 
-/** The prototype's own PLACES.detail: address + eta, except a place with a
- * note (the clinic's "Dr Rao · Wednesdays") shows the note alone instead. */
+/**
+ * What a saved place shows under its name: its real address (or its note).
+ * Final submission: no walk time — a real one needs a route request per
+ * place; Guiding says the route service's own time and distance instead.
+ * A place saved by GPS position with no street address says so rather than
+ * showing bare coordinates.
+ */
 export function placeDetail(place: SavedPlaceRecord): string {
   if (place.note) return place.note;
-  const { etaLabel } = services.routeGuide.getRouteSummary(place);
-  return `${place.addressText} · ${etaLabel}`;
+  return speakableAddress(place.addressText) ?? addPlaceCopy.noAddress;
 }
 
 export default function PlacesScreen() {
@@ -38,8 +43,7 @@ export default function PlacesScreen() {
   );
 
   function startGuiding(place: SavedPlaceRecord) {
-    const lastSegment = placeDetail(place).split("·").pop()?.trim() ?? "";
-    speech.speak(mainCopy.guidingTo(place.label, lastSegment));
+    speech.speak(mainCopy.guidingTo(place.label), { interrupt: true });
     router.push({ pathname: "/guiding", params: { placeId: place.id } });
   }
 
@@ -53,7 +57,7 @@ export default function PlacesScreen() {
         <ListRow
           key={place.id}
           icon={place.icon}
-          tone={place.id === "home" || place.id === "office" ? "teal" : "default"}
+          tone={place.icon === "house" || place.icon === "briefcase" ? "teal" : "default"}
           title={place.label}
           detail={placeDetail(place)}
           onPress={() => startGuiding(place)}
@@ -67,7 +71,7 @@ export default function PlacesScreen() {
         icon="plus"
         style={{ marginTop: "auto" }}
         onPress={() => {
-          speech.speak(mainCopy.addPlace);
+          speech.speak(mainCopy.addPlace, { interrupt: true });
           router.push("/addPlace");
         }}
       >

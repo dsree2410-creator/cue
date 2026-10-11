@@ -75,13 +75,13 @@ export default function PermissionsScreen() {
       speech.speak(setupCopy.locationGranted);
       return;
     }
-    speech.speak(setupCopy.stepTwoLookingForGlasses);
-    router.push("/pairing");
+    speech.speak(setupCopy.stepTwoAim);
+    router.push("/aim");
   }
 
   function skipForNow() {
-    speech.speak(setupCopy.stepTwoLookingForGlasses);
-    router.push("/pairing");
+    speech.speak(setupCopy.stepTwoAim);
+    router.push("/aim");
   }
 
   const permDefs: { key: PermissionKey; title: string; detail: string }[] = [
@@ -117,7 +117,7 @@ export default function PermissionsScreen() {
 
       <View style={{ marginTop: "auto", gap: 12 }}>
         <Button tone="primary" size="lg" fullWidth onPress={permsNext}>
-          {allGranted ? "Continue to pairing" : "Allow location"}
+          {allGranted ? "Continue" : "Allow location"}
         </Button>
         <Button tone="ghost" size="md" fullWidth onPress={skipForNow}>
           Skip for now

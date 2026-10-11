@@ -30,7 +30,7 @@ export function resolveChromeBack(route: RouteKey, resetOrigin: ResetOrigin): Ro
   }
 
   if (isSetupRoute(route)) {
-    const order: readonly RouteKey[] = ["welcome", "permissions", "pairing", "aim", "practice"];
+    const order: readonly RouteKey[] = ["welcome", "permissions", "aim", "practice"];
     const i = order.indexOf(route);
     return i > 0 ? order[i - 1]! : null;
   }

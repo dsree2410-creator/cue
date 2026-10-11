@@ -3,14 +3,13 @@ import { Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
 import { Switch } from "@/components/ds/Switch.tsx";
-import { getPracticeWalk, setPracticeWalk } from "@/features/navigation/practiceSetting.ts";
 import { ListRow } from "@/components/ds/ListRow.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import type { EmergencyContactRecord } from "@/services/contracts/backend.ts";
 import { mainCopy } from "@/copy/index.ts";
-import { SCRIPT } from "@/copy/script.ts";
+import { formatAlert } from "@/speech/formatAlert.ts";
 import type { AlertDetail } from "@cue/shared";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
@@ -30,13 +29,18 @@ function contactsSummary(contacts: EmergencyContactRecord[]): string {
   return `${first.name} · ${first.relationship}${rest ? `, then ${rest} more` : ""}`;
 }
 
+const SETTINGS_EXAMPLE = {
+  kind: "obstacle" as const,
+  label: "Chair",
+  direction: "ahead" as const,
+  guidance: { kind: "sidestep" as const, side: "left" as const, feet: 2, distanceFeet: 6 },
+};
+
 export default function SettingsScreen() {
   const chrome = useAppChrome("settings");
   const speech = useSpeechController();
 
   const [alertDetail, setAlertDetail] = useState<AlertDetail>("normal");
-  const [spatialTone, setSpatialTone] = useState(true);
-  const [practiceWalk, setPracticeWalkState] = useState(false);
   const [duckUnderTalkback, setDuckUnderTalkback] = useState(true);
   const [contacts, setContacts] = useState<EmergencyContactRecord[]>([]);
 
@@ -46,12 +50,8 @@ export default function SettingsScreen() {
       Promise.all([services.settings.getSettings(), services.emergencyContact.listContacts()]).then(([settings, contactList]) => {
         if (cancelled) return;
         setAlertDetail(settings.alertDetail);
-        setSpatialTone(settings.spatialTone);
         setDuckUnderTalkback(settings.duckUnderTalkback);
         setContacts(contactList);
-      });
-      void getPracticeWalk().then((on) => {
-        if (!cancelled) setPracticeWalkState(on);
       });
       return () => {
         cancelled = true;
@@ -62,14 +62,9 @@ export default function SettingsScreen() {
   async function pickVerbosity(value: AlertDetail, label: string) {
     setAlertDetail(value);
     await services.settings.updateSettings({ alertDetail: value });
-    const example = SCRIPT[1]![value];
+    // An example of how a camera alert sounds at this level (the same formatter Guiding uses).
+    const example = formatAlert(SETTINGS_EXAMPLE, value).sentence;
     speech.speak(mainCopy.alertDetailSet(label, example));
-  }
-
-  async function toggleSpatial(value: boolean) {
-    setSpatialTone(value);
-    await services.settings.updateSettings({ spatialTone: value });
-    speech.speak(value ? mainCopy.spatialToneOn : mainCopy.spatialToneOff);
   }
 
   async function toggleDuck(value: boolean) {
@@ -128,18 +123,7 @@ export default function SettingsScreen() {
       </View>
       <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}>{mainCopy.verbosityHint}</Text>
 
-      <Switch checked={spatialTone} onChange={toggleSpatial} label="Spatial tone before speech" description="A short tone panned left or right, then the sentence." />
-      <Switch checked={duckUnderTalkback} onChange={toggleDuck} label="Duck under TalkBack" description="Cue pauses while the screen reader is speaking." />
-      <Switch
-        checked={practiceWalk}
-        onChange={(value) => {
-          setPracticeWalkState(value);
-          void setPracticeWalk(value);
-          speech.speak(value ? mainCopy.practiceWalkOn : mainCopy.practiceWalkOff);
-        }}
-        label="Practice walk"
-        description="Directions without going outside: Cue pretends to walk the real route from where you are, and wanders off once to show re-routing."
-      />
+      <Switch checked={duckUnderTalkback} onChange={toggleDuck} label="Duck under TalkBack" description="With TalkBack on, screen messages are read by TalkBack. Directions and alerts stay in Cue's voice, so Stop always works." />
 
       <Text
         style={{

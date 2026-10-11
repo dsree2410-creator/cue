@@ -12,7 +12,7 @@ import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import { readSetupComplete } from "@/navigation/setupGate.ts";
 import { mainCopy, readCopy } from "@/copy/index.ts";
-import type { GlassesConnectionState } from "@/services/contracts/simulated.ts";
+import type { PermissionStatus } from "@/services/contracts/device.ts";
 import type { AlertDetail } from "@cue/shared";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
@@ -24,7 +24,9 @@ export default function HomeScreen() {
   const chrome = useAppChrome("home", { onRequestExitApp });
   const speech = useSpeechController();
 
-  const [glassesState, setGlassesState] = useState<GlassesConnectionState>(services.glasses.getState());
+  // Real status from the phone: is Cue allowed to use the camera and location?
+  const [camera, setCamera] = useState<PermissionStatus | null>(null);
+  const [location, setLocation] = useState<PermissionStatus | null>(null);
   const [verbosity, setVerbosity] = useState<AlertDetail>("normal");
   const [setupComplete, setSetupComplete] = useState(true);
   const [contactName, setContactName] = useState("your contact");
@@ -33,37 +35,50 @@ export default function HomeScreen() {
     useCallback(() => {
       let cancelled = false;
       async function load() {
-        const [settings, complete, contacts] = await Promise.all([services.settings.getSettings(), readSetupComplete(), services.emergencyContact.listContacts()]);
+        const [settings, complete, contacts, cameraStatus, locationStatus] = await Promise.all([
+          services.settings.getSettings(),
+          readSetupComplete(),
+          services.emergencyContact.listContacts(),
+          services.permissions.getCameraStatus(),
+          services.permissions.getLocationStatus(),
+        ]);
         if (cancelled) return;
         setVerbosity(settings.alertDetail);
         setSetupComplete(complete);
         setContactName(contacts[0]?.name ?? "your contact");
+        setCamera(cameraStatus);
+        setLocation(locationStatus);
       }
       void load();
-      const unsubscribe = services.glasses.subscribe(setGlassesState);
       return () => {
         cancelled = true;
-        unsubscribe();
       };
     }, []),
   );
 
-  const glassesOn = glassesState === "connected";
-  const launchLine = `"Cue is on. ${glassesOn ? "Camera connected" : "Camera off"}, earphones connected. Read aloud is on."`;
+  const cameraOn = camera === "granted";
+  const locationOn = location === "granted";
+  const launchLine = `"${mainCopy.statusLine(cameraOn, locationOn)}"`;
 
-  async function toggleGlasses() {
+  /** Ask for a permission that is off; if Android won't ask again, open Cue's settings page. */
+  async function allow(kind: "camera" | "location") {
     if (!setupComplete) {
       router.push("/permissions");
       return;
     }
-    if (glassesOn) {
-      await services.glasses.disconnect();
-      services.detection.stopGuiding();
-      speech.speak(mainCopy.glassesDisconnected);
-    } else {
-      await services.glasses.connect();
-      speech.speak(mainCopy.glassesReconnected);
+    const current = kind === "camera" ? camera : location;
+    if (current === "granted") {
+      speech.speak(kind === "camera" ? mainCopy.cameraAllowed : mainCopy.locationAllowed, { interrupt: true });
+      return;
     }
+    if (current === "permanently_denied") {
+      speech.speak(mainCopy.openSettingsToAllow, { interrupt: true });
+      await services.permissions.openAppSettings();
+      return;
+    }
+    const next = kind === "camera" ? await services.permissions.requestCamera() : await services.permissions.requestLocation();
+    if (kind === "camera") setCamera(next);
+    else setLocation(next);
   }
 
   function goSearch() {
@@ -131,26 +146,36 @@ export default function HomeScreen() {
       </Text>
       <View style={{ borderWidth: 1, borderColor: colors.border.subtle, borderRadius: 16, backgroundColor: colors.surface.card, overflow: "hidden" }}>
         {setupComplete ? (
-          <ListRow
-            icon="glasses"
-            tone={glassesOn ? "teal" : "amber"}
-            title="Glasses"
-            detail={glassesOn ? "Battery 82 percent" : "Guiding has stopped"}
-            chevron={false}
-            trailing={<Badge tone={glassesOn ? "safe" : "danger"}>{glassesOn ? "On" : "Off"}</Badge>}
-            onPress={toggleGlasses}
-          />
+          <>
+            <ListRow
+              icon="camera"
+              tone={cameraOn ? "teal" : "amber"}
+              title="Camera"
+              detail={cameraOn ? "Allowed: obstacles and reading" : "Not allowed: tap to allow"}
+              chevron={false}
+              trailing={<Badge tone={cameraOn ? "safe" : "danger"}>{cameraOn ? "On" : "Off"}</Badge>}
+              onPress={() => void allow("camera")}
+            />
+            <ListRow
+              icon="map-pin"
+              tone={locationOn ? "teal" : "amber"}
+              title="Location"
+              detail={locationOn ? "Allowed: directions and saving places" : "Not allowed: tap to allow"}
+              chevron={false}
+              trailing={<Badge tone={locationOn ? "safe" : "danger"}>{locationOn ? "On" : "Off"}</Badge>}
+              onPress={() => void allow("location")}
+            />
+          </>
         ) : (
           <ListRow
-            icon="glasses"
+            icon="camera"
             tone="amber"
-            title="Glasses"
-            detail="Finish setup to connect"
+            title="Setup"
+            detail="Finish setup to allow the camera and location"
             trailing={<Badge tone="warning">Needed</Badge>}
-            onPress={toggleGlasses}
+            onPress={() => router.push("/permissions")}
           />
         )}
-        <ListRow icon="headphones" tone="teal" title="Earphones" detail="Connected" chevron={false} />
         <ListRow icon="volume-2" title="Alert detail" detail={VERBOSITY_LABEL[verbosity]} onPress={goSettings} />
       </View>
     </AppShell>

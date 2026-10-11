@@ -9,7 +9,6 @@ const ALL_ROUTES: RouteKey[] = [
   "reset",
   "done",
   "permissions",
-  "pairing",
   "aim",
   "practice",
   "home",
@@ -35,13 +34,13 @@ describe("routeMeta", () => {
 
   it("classifies setup routes exactly like the prototype's onb list", () => {
     const setup = ALL_ROUTES.filter(isSetupRoute);
-    expect(setup.sort()).toEqual(["aim", "pairing", "permissions", "practice", "welcome"].sort());
+    expect(setup.sort()).toEqual(["aim", "permissions", "practice", "welcome"].sort());
   });
 
   it("hides the AppBar back button only on welcome among setup routes", () => {
     expect(showsBackButton("welcome")).toBe(false);
     expect(showsBackButton("permissions")).toBe(true);
-    expect(showsBackButton("pairing")).toBe(true);
+    expect(showsBackButton("aim")).toBe(true);
     expect(showsBackButton("aim")).toBe(true);
     expect(showsBackButton("practice")).toBe(true);
   });

@@ -3,17 +3,39 @@
 // components; every string here is new and listed in
 // docs/phase-2-report.md for approval.
 
+// Final submission: a place is either an address found with Google Places,
+// or your exact current GPS position (address from the phone's geocoder).
+// Its real coordinates are saved; nothing is made up.
 export const addPlaceCopy = {
-  intro: "Say the name of the place, then hold still while Cue records where you are.",
-  listening: "Listening for the name of the place.",
+  intro: "Find the place by its address or name, or save where you are standing now. Then give it a name.",
+  addressLabel: "Address or place name",
+  findAddress: "Find address",
+  searching: (q: string) => `Searching for ${q}.`,
+  found: (count: number) => (count === 1 ? "1 address found. Tap it to choose it." : `${count} addresses found. Tap the right one to choose it.`),
+  noneFound: (q: string) => `Couldn't find ${q}. Try adding the area or city.`,
+  searchUnavailable: "Address search isn't available right now. Check the internet, or save your current location instead.",
+  searchNotConfigured: "Address search isn't set up yet. You can save your current location instead.",
+  resultsHeading: "Choose the address",
+  useCurrent: "Save my current location",
+  locating: "Finding your exact location. Hold still.",
+  located: (address: string | null) =>
+    address ? `Got your location: ${address}. Give it a name, then save.` : "Got your location. No street address is known for it, so Cue will save its GPS position. Give it a name, then save.",
+  locationFailed: "Cue could not find your location. Check that location is on, or try outdoors.",
+  locationDenied: "Location permission is off, so Cue can't save where you are. Allow location for Cue in the phone's settings.",
+  chosen: (name: string, address: string) => `Chosen: ${name}, ${address}. Check the name, then save.`,
+  selectedTitle: "Location chosen",
+  noAddress: "No street address known: saved by GPS position",
+  nameLabel: "Name for this place",
+  sayName: "Say the name",
+  listening: "Say the name for this place.",
   heard: (name: string) => `Heard: ${name}.`,
-  typedFallbackLabel: "Or type the name",
-  recordingLocation: "Recording your location. Hold still.",
-  locationRecorded: (name: string) => `${name} saved. Cue found your location.`,
-  locationFailed: "Cue could not find your location. Try again outdoors or with location on.",
+  noVoice: "Voice input needs the microphone. Type the name instead.",
   save: "Save this place",
   cancel: "Cancel",
+  saved: (name: string) => `${name} saved.`,
+  saveFailed: "Couldn't save the place. Check the internet and try again.",
   nameRequired: "Say or type a name for this place first.",
+  locationRequired: "Choose an address, or save your current location, first.",
   placeLimitReached: "You already have 20 saved places. Remove one before adding another.",
   iconLabel: "Choose an icon",
 } as const;

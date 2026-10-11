@@ -1,5 +1,5 @@
 // Mirrors Phase 1's Supabase Auth surface exactly (docs/phase-1-report.md
-// "What Phase 2 Needs"). Mock in Phase 2 (services/mock/authService.ts);
+// "What Phase 2 Needs"). Test fake in src/test/fakes/authService.ts;
 // Phase 4 replaces this with a real @supabase/supabase-js-backed
 // implementation behind the same interface.
 

@@ -20,8 +20,7 @@ describe("resolveChromeBack (AppBar back button + hardware back on auth/setup ro
 
   it("steps back one screen at a time through setup, in order", () => {
     expect(resolveChromeBack("permissions", "forgot")).toBe("welcome");
-    expect(resolveChromeBack("pairing", "forgot")).toBe("permissions");
-    expect(resolveChromeBack("aim", "forgot")).toBe("pairing");
+    expect(resolveChromeBack("aim", "forgot")).toBe("permissions");
     expect(resolveChromeBack("practice", "forgot")).toBe("aim");
   });
 

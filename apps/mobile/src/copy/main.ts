@@ -7,17 +7,14 @@
 // currency recognition was removed from the MVP (docs/decisions.md PS1).
 
 export const mainCopy = {
-  glassesReconnected: "Glasses reconnected.",
-  glassesDisconnected: "Glasses disconnected. Guiding has stopped. Use your cane.",
   whereTo: "Where to? Say or type a place.",
   emergencyHoldTarget: (contactName: string) => `Emergency. Hold the red target to call ${contactName}.`,
   settingsAlertDetailIs: (verbosity: string) => `Settings. Alert detail is ${verbosity}.`,
 
-  voiceSearchHeard: (place: string, detail: string) => `Heard: ${place}. ${detail}`,
-  addPlace: "Say the name of the place, then hold still while Cue records where you are.",
+  addPlace: "Find a place by its address, or save where you are standing now.",
 
-  guidingTo: (placeName: string, lastDetailSegment: string) => `Guiding to ${placeName}. ${lastDetailSegment}.`,
-  alertSpoken: (spatialTone: boolean, title: string, detail: string) => `${spatialTone ? "Tone, then: " : ""}"${title}. ${detail}"`,
+  // The route's own name, address, time and distance follow from Guiding once the route arrives.
+  guidingTo: (placeName: string) => `Starting directions to ${placeName}.`,
   repeating: (title: string, detail: string) => `Repeating: "${title}. ${detail}"`,
   nothingToRepeat: "Nothing to repeat yet.",
   replaying: (title: string, detail: string) => `Replaying: "${title}. ${detail}"`,
@@ -33,6 +30,14 @@ export const mainCopy = {
   cameraLoading: (percent: number) => `Getting the obstacle model ready, ${percent} percent. The first time needs internet.`,
   cameraFailed: "The camera could not start. Use your cane.",
   cameraStarting: "The camera is still starting.",
+  // Home status, from the phone's real permissions (final submission: no glasses or earphones status is made up).
+  statusLine: (cameraOn: boolean, locationOn: boolean) =>
+    `Cue is on. Camera ${cameraOn ? "allowed" : "not allowed"}. Location ${locationOn ? "allowed" : "not allowed"}. Read aloud is on.`,
+  cameraAllowed: "The camera is allowed. Cue uses it for obstacles and reading text.",
+  locationAllowed: "Location is allowed. Cue uses it for directions and saving places.",
+  openSettingsToAllow: "Android won't ask again. Opening Cue's settings: turn the permission on there.",
+  cameraUnavailable: "The camera isn't available, so obstacle detection is off. Use your cane. Directions still work.",
+  cameraUnavailableDescribe: "The camera isn't available, so Cue can't describe what's ahead.",
   cameraWaitingHint: "Hold the phone upright, camera facing where you walk. Cue speaks when it sees an obstacle.",
   inView: (items: string[]) => `I can see: ${items.join("; ")}.`,
   inViewItem: (name: string, direction: "left" | "ahead" | "right", feet?: number | null) =>
@@ -47,10 +52,6 @@ export const mainCopy = {
   cameraVisionLow: "Camera vision is low. Object detection may vary.",
 
   alertDetailSet: (level: string, example: string) => `Alert detail set to ${level}. Example: "${example}"`,
-  spatialToneOn: "Spatial tone on. A tone plays before each sentence.",
-  spatialToneOff: "Spatial tone off.",
-  practiceWalkOn: "Practice walk on. Directions will follow a pretend walk, not your real position.",
-  practiceWalkOff: "Practice walk off. Directions follow your real position.",
   duckOn: "Cue will pause while TalkBack speaks.",
   duckOff: "Cue will speak over TalkBack.",
 
@@ -62,5 +63,5 @@ export const mainCopy = {
   placesIntro: "A vertical list, never a carousel. One tap starts guiding to that place.",
   logIntro: "Today's alerts, newest first. Tap a row to hear it again.",
   logEmpty: "No alerts yet. Start guiding and they collect here.",
-  verbosityHint: 'Say "Cue, be brief" mid-walk to change this without stopping.',
+  verbosityHint: "Brief is shortest. Detailed adds distances and how to get past.",
 } as const;

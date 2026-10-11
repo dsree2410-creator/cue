@@ -17,7 +17,6 @@ export type RouteKey =
   | "reset"
   | "done"
   | "permissions"
-  | "pairing"
   | "aim"
   | "practice"
   | "home"
@@ -37,8 +36,8 @@ export type RouteKey =
 // `AUTH_SCREENS` from the prototype, verbatim.
 const AUTH_ROUTES: readonly RouteKey[] = ["signin", "signup", "forgot", "sent", "reset", "done"];
 
-// The prototype's `onb` list (`['welcome','permissions','pairing','aim','practice']`).
-const SETUP_ROUTES: readonly RouteKey[] = ["welcome", "permissions", "pairing", "aim", "practice"];
+// The prototype's `onb` list, without the glasses-pairing step (simulated hardware, removed).
+const SETUP_ROUTES: readonly RouteKey[] = ["welcome", "permissions", "aim", "practice"];
 
 export function isAuthRoute(route: RouteKey): boolean {
   return AUTH_ROUTES.includes(route);

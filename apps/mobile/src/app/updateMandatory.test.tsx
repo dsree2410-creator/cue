@@ -3,10 +3,10 @@ import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import UpdateMandatoryScreen from "./updateMandatory.tsx";
 import SosScreen from "./sos.tsx";
 import { services } from "@/services/container.ts";
-import { MockUpdateService } from "@/services/mock/updateService.ts";
+import { MockUpdateService } from "@/test/fakes/updateService.ts";
 import { updateCopy } from "@/copy/index.ts";
 
-const update = services.update as MockUpdateService;
+const update = services.update as unknown as MockUpdateService;
 
 function renderUpdateMandatory() {
   return renderRoute({ updateMandatory: UpdateMandatoryScreen, sos: SosScreen }, { initialUrl: "/updateMandatory" });
