@@ -40,6 +40,20 @@ export const addPlaceCopy = {
   iconLabel: "Choose an icon",
 } as const;
 
+/** Deleting a saved place: long press on Places (final submission). */
+export const placesCopy = {
+  rowHint: "Double tap to start guiding. Double tap and hold to delete.",
+  deleteAction: "Delete place",
+  confirmTitle: (name: string) => `Delete ${name}?`,
+  confirmBody: "It will be removed from your saved places.",
+  confirmSpoken: (name: string) => `Delete ${name}? Choose Delete or Cancel.`,
+  delete: "Delete",
+  cancel: "Cancel",
+  kept: (name: string) => `${name} kept.`,
+  deleted: (name: string) => `${name} deleted.`,
+  deleteFailed: (name: string) => `Couldn't delete ${name}. Check the internet and try again.`,
+} as const;
+
 export const emergencyContactCopy = {
   title: "Emergency contacts",
   intro:

@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
-import { Switch } from "@/components/ds/Switch.tsx";
 import { ListRow } from "@/components/ds/ListRow.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
@@ -41,7 +40,6 @@ export default function SettingsScreen() {
   const speech = useSpeechController();
 
   const [alertDetail, setAlertDetail] = useState<AlertDetail>("normal");
-  const [duckUnderTalkback, setDuckUnderTalkback] = useState(true);
   const [contacts, setContacts] = useState<EmergencyContactRecord[]>([]);
 
   useFocusEffect(
@@ -50,7 +48,6 @@ export default function SettingsScreen() {
       Promise.all([services.settings.getSettings(), services.emergencyContact.listContacts()]).then(([settings, contactList]) => {
         if (cancelled) return;
         setAlertDetail(settings.alertDetail);
-        setDuckUnderTalkback(settings.duckUnderTalkback);
         setContacts(contactList);
       });
       return () => {
@@ -65,13 +62,6 @@ export default function SettingsScreen() {
     // An example of how a camera alert sounds at this level (the same formatter Guiding uses).
     const example = formatAlert(SETTINGS_EXAMPLE, value).sentence;
     speech.speak(mainCopy.alertDetailSet(label, example));
-  }
-
-  async function toggleDuck(value: boolean) {
-    setDuckUnderTalkback(value);
-    await services.settings.updateSettings({ duckUnderTalkback: value });
-    speech.setDuckUnderTalkBack(value);
-    speech.speak(value ? mainCopy.duckOn : mainCopy.duckOff);
   }
 
   async function signOut() {
@@ -123,7 +113,6 @@ export default function SettingsScreen() {
       </View>
       <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}>{mainCopy.verbosityHint}</Text>
 
-      <Switch checked={duckUnderTalkback} onChange={toggleDuck} label="Duck under TalkBack" description="With TalkBack on, screen messages are read by TalkBack. Directions and alerts stay in Cue's voice, so Stop always works." />
 
       <Text
         style={{

@@ -135,6 +135,16 @@ export class RealPlacesRepository implements PlacesRepository {
     }
     return toSavedPlaceRecord(data);
   }
+
+  async deletePlace(id: string): Promise<void> {
+    const userId = await currentUserId();
+    // RLS (saved_places_all_own) already limits this to the caller's own rows;
+    // the user_id filter says so explicitly. Asking for the deleted rows back
+    // tells a real delete apart from one that matched nothing.
+    const { data, error } = await supabaseClient().from("saved_places").delete().eq("id", id).eq("user_id", userId).select("id");
+    if (error) throw error;
+    if (!data?.length) throw new Error("That place was not found.");
+  }
 }
 
 export class RealEmergencyContactRepository implements EmergencyContactRepository {

@@ -22,13 +22,17 @@ export interface ListRowProps {
   chevron?: boolean;
   tone?: ListRowTone;
   onPress?: () => void;
+  /** Long press (with TalkBack: double-tap and hold). Also offered as a named TalkBack action when `longPressLabel` is set. */
+  onLongPress?: () => void;
+  /** TalkBack's actions-menu name for the long press, e.g. "Delete place". */
+  longPressLabel?: string;
   testID?: string;
   accessibilityHint?: string;
 }
 
 /** Ported from components/navigation/ListRow.jsx — 76px minimum height
  * (handoff §6). */
-export function ListRow({ icon, title, detail, trailing, chevron = true, tone = "default", onPress, testID, accessibilityHint }: ListRowProps) {
+export function ListRow({ icon, title, detail, trailing, chevron = true, tone = "default", onPress, onLongPress, longPressLabel, testID, accessibilityHint }: ListRowProps) {
   const disc = DISC[tone];
 
   // Only a Pressable understands a style *function*; a plain View silently
@@ -82,9 +86,12 @@ export function ListRow({ icon, title, detail, trailing, chevron = true, tone = 
     <Pressable
       testID={testID}
       onPress={onPress}
+      onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${detail ?? ""}`}
       accessibilityHint={accessibilityHint}
+      accessibilityActions={onLongPress && longPressLabel ? [{ name: "longpress", label: longPressLabel }] : undefined}
+      onAccessibilityAction={onLongPress ? (e) => e.nativeEvent.actionName === "longpress" && onLongPress() : undefined}
       style={({ pressed }) => rowStyle(pressed)}
     >
       {content}

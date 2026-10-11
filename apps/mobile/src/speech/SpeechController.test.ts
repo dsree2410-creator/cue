@@ -131,30 +131,24 @@ describe("SpeechController priorities", () => {
   });
 });
 
-describe("SpeechController with TalkBack on (PS12)", () => {
-  it("announces through TalkBack normally, but speaks Hindi with its own voice", async () => {
+describe("SpeechController with TalkBack on (final submission)", () => {
+  it("speaks everything with Cue's own voice — never through TalkBack announcements, which Android can drop", async () => {
     const { AccessibilityInfo } = jest.requireActual<typeof import("react-native")>("react-native");
     jest.spyOn(AccessibilityInfo, "isScreenReaderEnabled").mockResolvedValue(true);
     const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
-    const { engine, spoken } = makeFakeEngine();
+    const { engine, spoken, finishCurrent } = makeFakeEngine();
     const controller = new SpeechController(engine);
     await Promise.resolve();
 
-    controller.speak("It says:");
-    expect(announce).toHaveBeenCalledWith("It says:");
-    expect(spoken).toEqual([]);
-
-    controller.stopAll();
-    controller.speak("दिल्ली।", { language: "hi-IN", voice: "hi-in-x-hia-local" });
-    expect(spoken).toEqual(["दिल्ली।"]);
-
-    // Guidance and obstacle speech must be stoppable, so Cue speaks it itself, never through TalkBack.
-    controller.stopAll();
-    controller.speak("Now, turn left onto MG Road.", { priority: "turn" });
-    controller.stopAll();
+    controller.speak("Starting directions to Office.");
+    finishCurrent();
     controller.speak("Chair on your left.", { automatic: true });
-    expect(spoken).toEqual(["दिल्ली।", "Now, turn left onto MG Road.", "Chair on your left."]);
-    expect(announce).toHaveBeenCalledTimes(1);
+    finishCurrent();
+    controller.speak("Now, turn left onto MG Road.", { priority: "turn" });
+    finishCurrent();
+    controller.speak("दिल्ली।", { language: "hi-IN", voice: "hi-in-x-hia-local" });
+    expect(spoken).toEqual(["Starting directions to Office.", "Chair on your left.", "Now, turn left onto MG Road.", "दिल्ली।"]);
+    expect(announce).not.toHaveBeenCalled();
     jest.restoreAllMocks();
   });
 });

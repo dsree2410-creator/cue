@@ -327,7 +327,9 @@ export default function GuidingScreen() {
         <View
           testID="guiding-gesture-area"
           accessible
-          accessibilityLabel={`${voiceTitle}. ${voiceDetail}`}
+          // A label that doesn't change with every alert: TalkBack re-reads
+          // the focused element when its label changes, over Cue's voice.
+          accessibilityLabel={arrived ? `Arrived. ${voiceDetail}` : voiceDetail}
           accessibilityActions={[
             { name: "repeat", label: setupCopy.gestureDefs.tap.detail },
             { name: "describeAhead", label: setupCopy.gestureDefs.swipe.detail },
@@ -386,6 +388,9 @@ export default function GuidingScreen() {
             {seenLine && cameraStatus.kind === "ready" ? (
               <Text
                 testID="guiding-camera-seen"
+                // Changes every second; Cue speaks what matters, so TalkBack skips it.
+                importantForAccessibility="no"
+                accessibilityElementsHidden
                 style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}
               >
                 {seenLine}

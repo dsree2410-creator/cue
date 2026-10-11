@@ -91,6 +91,13 @@ export class MockPlacesRepository implements PlacesRepository {
     this.places.push(record);
     return { ...record };
   }
+
+  async deletePlace(id: string): Promise<void> {
+    await delay(200);
+    const before = this.places.length;
+    this.places = this.places.filter((p) => p.id !== id);
+    if (this.places.length === before) throw new Error("That place was not found.");
+  }
 }
 
 export class MockEmergencyContactRepository implements EmergencyContactRepository {

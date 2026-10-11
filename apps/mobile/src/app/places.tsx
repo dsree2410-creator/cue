@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Text } from "react-native";
+import { Alert, Text } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
 import { Button } from "@/components/ds/Button.tsx";
@@ -8,7 +8,7 @@ import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import type { SavedPlaceRecord } from "@/services/contracts/backend.ts";
-import { addPlaceCopy, mainCopy } from "@/copy/index.ts";
+import { addPlaceCopy, mainCopy, placesCopy } from "@/copy/index.ts";
 import { speakableAddress } from "@/services/navigation/routeSpeech.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
@@ -42,6 +42,26 @@ export default function PlacesScreen() {
     }, []),
   );
 
+  // Long press (TalkBack: double-tap and hold, or "Delete place" in the
+  // actions menu) asks first, in a system dialog TalkBack reads out.
+  function confirmDelete(place: SavedPlaceRecord) {
+    speech.speak(placesCopy.confirmSpoken(place.label), { interrupt: true });
+    Alert.alert(placesCopy.confirmTitle(place.label), placesCopy.confirmBody, [
+      { text: placesCopy.cancel, style: "cancel", onPress: () => speech.speak(placesCopy.kept(place.label), { interrupt: true }) },
+      { text: placesCopy.delete, style: "destructive", onPress: () => void remove(place) },
+    ]);
+  }
+
+  async function remove(place: SavedPlaceRecord) {
+    try {
+      await services.places.deletePlace(place.id);
+      setPlaces(await services.places.listPlaces());
+      speech.speak(placesCopy.deleted(place.label), { interrupt: true });
+    } catch {
+      speech.speak(placesCopy.deleteFailed(place.label), { interrupt: true });
+    }
+  }
+
   function startGuiding(place: SavedPlaceRecord) {
     speech.speak(mainCopy.guidingTo(place.label), { interrupt: true });
     router.push({ pathname: "/guiding", params: { placeId: place.id } });
@@ -61,6 +81,9 @@ export default function PlacesScreen() {
           title={place.label}
           detail={placeDetail(place)}
           onPress={() => startGuiding(place)}
+          onLongPress={() => confirmDelete(place)}
+          longPressLabel={placesCopy.deleteAction}
+          accessibilityHint={placesCopy.rowHint}
         />
       ))}
 

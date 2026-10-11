@@ -60,8 +60,6 @@ const EXPECTED_PROTOTYPE_STRINGS: string[] = [
   "Nothing to repeat yet.",
   "Guiding stopped.",
   // settings
-  "Cue will pause while TalkBack speaks.",
-  "Cue will speak over TalkBack.",
   // sos (arm/cancel lines unaffected by the M7 copy change)
   "Call cancelled.",
 ];
@@ -100,6 +98,9 @@ const REMOVED_PROTOTYPE_STRINGS: string[] = [
   "Heard: Office. MG Road, 8 minutes on foot.",
   "Spatial tone on. A tone plays before each sentence.",
   "Spatial tone off.",
+  // Cue always speaks with its own voice, so the "duck under TalkBack" switch is gone.
+  "Cue will pause while TalkBack speaks.",
+  "Cue will speak over TalkBack.",
   // Add place now finds a real address or saves the exact GPS position.
   "Say the name of the place, then hold still while Cue records where you are.",
 ];
@@ -143,8 +144,6 @@ function allProducedStrings(): string[] {
     mainCopy.addPlace,
     mainCopy.nothingToRepeat,
     mainCopy.guidingStopped,
-    mainCopy.duckOn,
-    mainCopy.duckOff,
     sosCopy.spokenCancelled,
   ];
 }

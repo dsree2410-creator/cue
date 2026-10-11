@@ -52,8 +52,6 @@ export const mainCopy = {
   cameraVisionLow: "Camera vision is low. Object detection may vary.",
 
   alertDetailSet: (level: string, example: string) => `Alert detail set to ${level}. Example: "${example}"`,
-  duckOn: "Cue will pause while TalkBack speaks.",
-  duckOff: "Cue will speak over TalkBack.",
 
   profileSpoken: (name: string, email: string) => `Profile. ${name}, ${email}.`,
 

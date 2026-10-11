@@ -56,9 +56,10 @@ export const MAX_SAVED_PLACES = 20;
 
 export interface PlacesRepository {
   listPlaces(): Promise<SavedPlaceRecord[]>;
-  /** Throws when the caller already has MAX_SAVED_PLACES places — no edit
-   * or delete screen exists yet (M11: not designed, not built). */
+  /** Throws when the caller already has MAX_SAVED_PLACES places. */
   addPlace(input: NewSavedPlaceInput): Promise<SavedPlaceRecord>;
+  /** Deletes one of the caller's saved places (long press on Places). Throws if it wasn't deleted. */
+  deletePlace(id: string): Promise<void>;
 }
 
 /** Up to this many emergency contacts, called in priority order (PS7). */

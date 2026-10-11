@@ -1,4 +1,3 @@
-import { AccessibilityInfo } from "react-native";
 import * as Speech from "expo-speech";
 import type { AlertDetail } from "@cue/shared";
 import type { FormattedAlert } from "./formatAlert.ts";
@@ -67,7 +66,19 @@ export interface SpeechEngine {
 
 const defaultEngine: SpeechEngine = {
   speak: (text, { language, voice, rate, onDone, onStopped, onError }) => {
-    Speech.speak(text, { language, voice, rate, onDone, onStopped, onError });
+    Speech.speak(text, {
+      language,
+      voice,
+      rate,
+      onDone,
+      onStopped,
+      onError: (err) => {
+        // The one clue when Cue goes quiet on a phone (no TTS engine, engine busy…).
+        // eslint-disable-next-line no-console
+        console.warn("[cue] Speech failed:", err instanceof Error ? err.message : String(err), "—", text.slice(0, 60));
+        onError();
+      },
+    });
   },
   stop: () => Speech.stop(),
   getAvailableVoicesAsync: () => Speech.getAvailableVoicesAsync(),
@@ -100,9 +111,14 @@ function later(fn: (() => void) | undefined): void {
 /**
  * Owns every sentence Cue speaks (Section 7): one queue, one sentence at a
  * time, ordered by priority (see SpeechPriority). Writes each one to the
- * spoken-line strip (via subscribe) and to TTS — or, for screen speech the
- * user asked for while TalkBack is on and "duck under TalkBack" is enabled,
- * through an accessibility announcement, so only one voice speaks (M4).
+ * spoken-line strip (via subscribe) and speaks it with Cue's own voice (TTS).
+ *
+ * Always Cue's own voice, TalkBack on or off (final submission). Handing
+ * sentences to TalkBack as accessibility announcements (the old "duck under
+ * TalkBack" mode, on by default) left navigation silent for TalkBack users:
+ * announcements can't be stopped or prioritised, and recent Android
+ * versions drop them. Assistive apps used with TalkBack (Lookout, Seeing AI)
+ * speak with their own voice the same way.
  */
 export class SpeechController {
   private queue: QueueItem[] = [];
@@ -112,22 +128,9 @@ export class SpeechController {
   private lastSpoken = "";
   private preferredLanguage: string | undefined;
   private languageResolved = false;
-  private duckUnderTalkBack = true;
-  private screenReaderEnabled = false;
   private quietUntil = 0;
 
-  constructor(private engine: SpeechEngine = defaultEngine) {
-    AccessibilityInfo.isScreenReaderEnabled().then((v) => {
-      this.screenReaderEnabled = v;
-    });
-    AccessibilityInfo.addEventListener("screenReaderChanged", (v) => {
-      this.screenReaderEnabled = v;
-    });
-  }
-
-  setDuckUnderTalkBack(value: boolean): void {
-    this.duckUnderTalkBack = value;
-  }
+  constructor(private engine: SpeechEngine = defaultEngine) {}
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
@@ -262,21 +265,6 @@ export class SpeechController {
       item.onDone?.();
       this.pump();
     };
-
-    // TalkBack reads announcements in its own voice and they can't be
-    // stopped, so only screen speech the user asked for goes that way.
-    // Anything automatic, urgent, or in another language (Hindi, PS12) is
-    // spoken by Cue itself, where "Stop" and priorities work.
-    const viaTalkBack = this.screenReaderEnabled && this.duckUnderTalkBack && !item.language && !item.voice && !item.automatic && item.priority === "routine";
-    if (viaTalkBack) {
-      AccessibilityInfo.announceForAccessibility(item.text);
-      // announceForAccessibility has no completion callback; approximate
-      // with a short delay proportional to sentence length so the queue
-      // doesn't race ahead of what TalkBack is still reading.
-      const estimatedMs = Math.max(600, item.text.length * 55);
-      setTimeout(finish, estimatedMs);
-      return;
-    }
 
     if (!this.languageResolved) {
       this.languageResolved = true;

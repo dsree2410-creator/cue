@@ -188,18 +188,21 @@ describe("GuidingScreen with the real camera", () => {
     expect(speakSpy).toHaveBeenLastCalledWith(mainCopy.nothingRecognised, expect.anything());
   });
 
-  it("shows what the camera sees on every frame, hazard or not", async () => {
+  it("shows what the camera sees on every frame, hazard or not — on screen, hidden from TalkBack", async () => {
+    const hidden = { includeHiddenElements: true };
     await renderGuiding();
     await waitFor(() => expect(cameraProps).not.toBeNull());
     await act(async () => cameraProps!.onStatus?.({ kind: "ready" }));
-    expect(screen.queryByTestId("guiding-camera-seen")).toBeNull();
+    expect(screen.queryByTestId("guiding-camera-seen", hidden)).toBeNull();
 
     const seen = toSeenObjects([{ label: "laptop", confidence: 0.8, box: { xmin: 400, ymin: 100, xmax: 470, ymax: 200 } }], 480, 640);
     await act(async () => cameraProps!.onFrame?.(seen, Date.now()));
-    expect(screen.getByText("Camera sees: Laptop, on your right, about 3 feet.")).toBeTruthy();
+    expect(screen.getByText("Camera sees: Laptop, on your right, about 3 feet.", hidden)).toBeTruthy();
+    // Changes every second: TalkBack doesn't read it (Cue speaks what matters).
+    expect(screen.queryByText("Camera sees: Laptop, on your right, about 3 feet.")).toBeNull();
 
     await act(async () => cameraProps!.onFrame?.([], Date.now()));
-    expect(screen.getByText(mainCopy.cameraSeesNothing)).toBeTruthy();
+    expect(screen.getByText(mainCopy.cameraSeesNothing, hidden)).toBeTruthy();
   });
 
   describe("when the camera can't see (PS6)", () => {

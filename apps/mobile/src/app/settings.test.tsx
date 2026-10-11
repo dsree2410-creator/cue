@@ -21,13 +21,12 @@ describe("SettingsScreen", () => {
     await waitFor(async () => expect((await services.settings.getSettings()).alertDetail).toBe("detailed"));
   });
 
-  it("toggles duck-under-TalkBack and persists it; the placeholder spatial-tone switch is gone", async () => {
+  it("has no placeholder switches left: spatial tone, practice walk, duck under TalkBack", async () => {
     await renderSettings();
     await waitFor(() => expect(screen.getByText("Priya · sister")).toBeTruthy());
     expect(screen.queryByLabelText("Spatial tone before speech")).toBeNull();
     expect(screen.queryByLabelText("Practice walk")).toBeNull();
-    await fireEvent.press(screen.getByLabelText("Duck under TalkBack"));
-    await waitFor(async () => expect((await services.settings.getSettings()).duckUnderTalkback).toBe(false));
+    expect(screen.queryByLabelText("Duck under TalkBack")).toBeNull();
   });
 
   it("navigates to the emergency contact editor", async () => {
