@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { PanResponder, Text, View, type GestureResponderEvent } from "react-native";
+import { PanResponder, ScrollView, Text, View, type GestureResponderEvent } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
 import { Button } from "@/components/ds/Button.tsx";
@@ -399,45 +399,49 @@ export default function GuidingScreen() {
           </View>
         ) : null}
 
-        {direction ? (
-          <View testID="guiding-direction">
-            <StatusAlert tone="safe" title="Directions" detail={direction} onPress={() => speech.speak(guidance.current?.status() ?? direction, { interrupt: true })} />
+        {/* Directions and alerts change all the time: they scroll in the
+            space that is left, so Repeat and Stop never move. */}
+        <ScrollView testID="guiding-feed" style={{ flex: 1 }} contentContainerStyle={{ gap: 16 }}>
+          {direction ? (
+            <View testID="guiding-direction">
+              <StatusAlert tone="safe" title="Directions" detail={direction} onPress={() => speech.speak(guidance.current?.status() ?? direction, { interrupt: true })} />
+            </View>
+          ) : null}
+
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text
+              style={{
+                fontFamily: typography.fontFamily.body,
+                fontWeight: typography.fontWeight.bold,
+                fontSize: typography.fontSize.xs,
+                letterSpacing: 1.5,
+                textTransform: "uppercase",
+                color: colors.tealRamp[800],
+              }}
+            >
+              Live alerts
+            </Text>
+            <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}>{etaLine}</Text>
           </View>
-        ) : null}
 
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text
-            style={{
-              fontFamily: typography.fontFamily.body,
-              fontWeight: typography.fontWeight.bold,
-              fontSize: typography.fontSize.xs,
-              letterSpacing: 1.5,
-              textTransform: "uppercase",
-              color: colors.tealRamp[800],
-            }}
-          >
-            Live alerts
-          </Text>
-          <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}>{etaLine}</Text>
-        </View>
+          {alerts.map((alert, i) => (
+            <StatusAlert
+              key={`${alert.title}-${i}`}
+              tone={alert.tone}
+              title={alert.title}
+              detail={alert.sentence}
+              onPress={() => speech.speak(mainCopy.replaying(alert.title, alert.sentence))}
+            />
+          ))}
 
-        {alerts.map((alert, i) => (
-          <StatusAlert
-            key={`${alert.title}-${i}`}
-            tone={alert.tone}
-            title={alert.title}
-            detail={alert.sentence}
-            onPress={() => speech.speak(mainCopy.replaying(alert.title, alert.sentence))}
-          />
-        ))}
+          {alerts.length === 0 ? (
+            <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.body, color: colors.text.muted }}>
+              {mode === "camera" ? mainCopy.cameraWaitingHint : mode === "none" ? mainCopy.cameraUnavailable : ""}
+            </Text>
+          ) : null}
+        </ScrollView>
 
-        {alerts.length === 0 ? (
-          <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.body, color: colors.text.muted }}>
-            {mode === "camera" ? mainCopy.cameraWaitingHint : mode === "none" ? mainCopy.cameraUnavailable : ""}
-          </Text>
-        ) : null}
-
-        <View style={{ marginTop: "auto", flexDirection: "row", gap: 12 }}>
+        <View testID="guiding-controls" style={{ flexDirection: "row", gap: 12, flexShrink: 0 }}>
           <View style={{ flex: 1 }}>
             <Button tone="primary" size="lg" fullWidth icon="rotate-ccw" onPress={repeatLast}>
               Repeat

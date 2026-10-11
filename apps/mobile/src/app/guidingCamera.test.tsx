@@ -1,4 +1,4 @@
-import { act, screen, waitFor, fireEvent } from "@testing-library/react-native";
+import { act, screen, waitFor, fireEvent, within } from "@testing-library/react-native";
 import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import GuidingScreen from "./guiding.tsx";
 import HomeScreen from "./home.tsx";
@@ -139,6 +139,22 @@ describe("GuidingScreen with the real camera", () => {
     });
     const turnCalls = speakSpy.mock.calls.filter(([, o]) => (o as { priority?: string } | undefined)?.priority === "turn");
     expect(turnCalls.map(([t]) => t).filter((t) => t === turn)).toHaveLength(2);
+  });
+
+  it("keeps Repeat and Stop in place: alerts pile up in their own scrolling area, not above the buttons", async () => {
+    await renderGuiding();
+    await waitFor(() => expect(cameraProps).not.toBeNull());
+    for (const label of ["Chair", "Table", "Person", "Bench", "Pole"]) {
+      await act(async () => cameraProps!.onObstacle({ kind: "obstacle", label, direction: "left" }));
+    }
+    const feed = screen.getByTestId("guiding-feed");
+    const controls = screen.getByTestId("guiding-controls");
+    // The alerts are inside the scrolling feed; the buttons are not.
+    expect(within(feed).getAllByText(/Obstacle Ahead/).length).toBeGreaterThan(0);
+    expect(within(feed).queryByText("Stop")).toBeNull();
+    expect(within(controls).getByText("Stop")).toBeTruthy();
+    expect(within(controls).getByText("Repeat")).toBeTruthy();
+    expect(feed.props.style).toEqual(expect.objectContaining({ flex: 1 }));
   });
 
   it("shows model download progress, then announces the camera once ready", async () => {
