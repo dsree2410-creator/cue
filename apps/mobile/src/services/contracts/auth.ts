@@ -59,7 +59,11 @@ export interface UpdatePasswordInput {
  * entered — that proves the address exists and belongs to the user.
  * With it off, sign-up signs in at once, as before.
  */
-export type SignUpResult = { kind: "signedIn"; session: Session } | { kind: "confirmEmail"; email: string };
+export type SignUpResult =
+  | { kind: "signedIn"; session: Session }
+  | { kind: "confirmEmail"; email: string }
+  /** The email already has a Cue account: no code is sent, so send the user to Sign in. */
+  | { kind: "alreadyRegistered"; email: string };
 
 export interface AuthService {
   signUp(input: SignUpInput): Promise<SignUpResult>;

@@ -31,6 +31,9 @@ export const authCopy = {
   passwordChangedInPlace: "Password changed. Other devices were signed out.",
   passwordChangedFromReset: "Password changed. Sign in with your new password.",
 
+  // Create account with an email that already has an account → Sign in
+  alreadyRegistered: "This email already has a Cue account. Enter your password to sign in.",
+
   // validation messages, in the exact order each form checks them
   errors: {
     nameRequired: "Enter the name Cue should call you by.",
@@ -46,6 +49,7 @@ export const authCopy = {
   alertTitles: {
     signupOrSigninOrForgot: "Check Your Details",
     codeNotAccepted: "Code Not Accepted",
+    alreadyRegistered: "You Already Have an Account",
     passwordNotSaved: "Password Not Saved",
     passwordChanged: "Password Changed",
   },

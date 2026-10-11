@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
 import { Button } from "@/components/ds/Button.tsx";
 import { Input } from "@/components/ds/Input.tsx";
@@ -19,7 +19,10 @@ export default function SigninScreen() {
   const chrome = useAppChrome("signin");
   const speech = useSpeechController();
 
-  const [email, setEmail] = useState("");
+  // From Create account, when the email there already has an account.
+  const params = useLocalSearchParams<{ email?: string; existing?: string }>();
+  const cameFromExistingSignup = params.existing === "1";
+  const [email, setEmail] = useState(params.email ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [keepSignedIn, setKeepSignedIn] = useState(true);
@@ -63,6 +66,8 @@ export default function SigninScreen() {
       <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.body, lineHeight: typography.fontSize.body * 1.55, color: colors.text.body }}>
         Your saved places and alert settings come with your account. Cue reads every field aloud.
       </Text>
+
+      {cameFromExistingSignup ? <StatusAlert tone="info" title={authCopy.alertTitles.alreadyRegistered} detail={authCopy.alreadyRegistered} chevron={false} /> : null}
 
       <Input
         label="Email"

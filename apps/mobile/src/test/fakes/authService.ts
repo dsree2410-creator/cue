@@ -97,7 +97,7 @@ export class MockAuthService implements AuthService {
   async signUp(input: SignUpInput): Promise<SignUpResult> {
     await this.simulateLatency();
     if (this.users.has(input.email.toLowerCase())) {
-      throw new AuthError("invalid_credentials", "An account with this email already exists.");
+      return { kind: "alreadyRegistered", email: input.email.toLowerCase() };
     }
     const user: MockUser = {
       id: nextId(),

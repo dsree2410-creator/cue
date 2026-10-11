@@ -61,6 +61,11 @@ export default function SignupScreen() {
       if (!(await emailLooksReal(email.trim()))) return;
       const result = await services.auth.signUp({ fullName: name.trim(), email: email.trim(), password, termsAccepted: agree });
       setPassword("");
+      if (result.kind === "alreadyRegistered") {
+        speech.speak(authCopy.alreadyRegistered, { interrupt: true });
+        router.replace({ pathname: "/signin", params: { email: result.email, existing: "1" } });
+        return;
+      }
       if (result.kind === "confirmEmail") {
         // The emailed code proves the address is real and the user's.
         router.replace({ pathname: "/verifyEmail", params: { email: result.email } });

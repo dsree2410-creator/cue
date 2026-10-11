@@ -49,11 +49,11 @@ describe("MockAuthService", () => {
     expect(session.fullName).toBe("New User");
   });
 
-  it("rejects sign up when the email is already registered", async () => {
+  it("answers alreadyRegistered when the email already has an account", async () => {
     const service = makeService();
     await expect(
       service.signUp({ fullName: "Dup", email: "asha.kumar@gmail.com", password: "Password1", termsAccepted: true }),
-    ).rejects.toMatchObject({ code: "invalid_credentials" });
+    ).resolves.toEqual({ kind: "alreadyRegistered", email: "asha.kumar@gmail.com" });
   });
 
   it("clears the session on sign out and notifies listeners", async () => {

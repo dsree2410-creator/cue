@@ -63,14 +63,16 @@ describe("SignupScreen", () => {
     expect(screen.getByText(authCopy.errors.termsRequired)).toBeTruthy();
   });
 
-  it("rejects an email that is already registered (the seeded demo account)", async () => {
-    await renderSignup();
+  it("sends an email that already has an account to Sign in (the seeded demo account)", async () => {
+    const utils = await renderSignup();
     await fireEvent.changeText(screen.getByLabelText("Your name"), "Asha Kumar");
     await fireEvent.changeText(screen.getByLabelText("Email"), "asha.kumar@gmail.com");
     await fireEvent.changeText(screen.getByLabelText("Password"), "Password1");
     await fireEvent.press(screen.getByLabelText("I accept the terms and privacy notice"));
     await fireEvent.press(screen.getByText("Create account and continue"));
-    await waitFor(() => expect(screen.getByText("An account with this email already exists.")).toBeTruthy());
+    await waitFor(() => expect(utils.getPathname()).toBe("/signin"));
+    expect(screen.getByText(authCopy.alreadyRegistered)).toBeTruthy();
+    expect(screen.getByLabelText("Email").props.value).toBe("asha.kumar@gmail.com");
   });
 
   it("navigates to permissions after a successful signup", async () => {

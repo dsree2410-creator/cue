@@ -32,10 +32,18 @@ export class RealAuthService implements AuthService {
       password: input.password,
       options: { data: { full_name: input.fullName, terms_accepted: input.termsAccepted } },
     });
-    if (error) throw mapAuthError(error);
+    if (error) {
+      if (error.code === "user_already_exists" || error.code === "email_exists") return { kind: "alreadyRegistered", email: input.email };
+      throw mapAuthError(error);
+    }
+    // An address that already has an account gets no code; Supabase marks
+    // that answer with a user that has no identities. Saying so (rather than
+    // waiting for a code that never comes) is the product choice here, at the
+    // cost of revealing that the address has an account.
+    if (!data.session && data.user && (data.user.identities?.length ?? 0) === 0) {
+      return { kind: "alreadyRegistered", email: input.email };
+    }
     // Email confirmation on: no session until the emailed code is entered.
-    // (For an address that already has an account, Supabase answers the
-    // same way and sends no code — it never reveals which addresses exist.)
     if (!data.session) return { kind: "confirmEmail", email: input.email };
     return { kind: "signedIn", session: await this.toSession(data.session) };
   }
