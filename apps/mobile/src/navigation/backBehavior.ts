@@ -25,6 +25,8 @@ export function resolveChromeBack(route: RouteKey, resetOrigin: ResetOrigin): Ro
       forgot: "signin",
       sent: "forgot",
       done: "signin",
+      terms: "signup",
+      verifyEmail: "signup",
     };
     return authBack[route] ?? "signin";
   }

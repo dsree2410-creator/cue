@@ -32,9 +32,21 @@ describe("MockAuthService", () => {
 
   it("signs up a new user and starts a session", async () => {
     const service = makeService();
-    const session = await service.signUp({ fullName: "New User", email: "new@example.com", password: "Password1", termsAccepted: true });
+    const result = await service.signUp({ fullName: "New User", email: "new@example.com", password: "Password1", termsAccepted: true });
+    if (result.kind !== "signedIn") throw new Error("expected signed in");
+    expect(result.session.fullName).toBe("New User");
+    expect(await service.getSession()).toEqual(result.session);
+  });
+
+  it("with email confirmation on, signs in only after the emailed code (final submission)", async () => {
+    const service = makeService();
+    service.__requireEmailCode(true);
+    const result = await service.signUp({ fullName: "New User", email: "new@example.com", password: "Password1", termsAccepted: true });
+    expect(result).toEqual({ kind: "confirmEmail", email: "new@example.com" });
+    expect(await service.getSession()).toBeNull();
+    await expect(service.verifySignupCode("new@example.com", "000000")).rejects.toMatchObject({ code: "code_invalid_or_expired" });
+    const session = await service.verifySignupCode("new@example.com", service.__getPendingSignupCode("new@example.com")!);
     expect(session.fullName).toBe("New User");
-    expect(await service.getSession()).toEqual(session);
   });
 
   it("rejects sign up when the email is already registered", async () => {

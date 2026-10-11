@@ -31,10 +31,12 @@ export type RouteKey =
   | "emergencyContact"
   | "updateOptional"
   | "updateMandatory"
-  | "readText";
+  | "readText"
+  | "terms"
+  | "verifyEmail";
 
 // `AUTH_SCREENS` from the prototype, verbatim.
-const AUTH_ROUTES: readonly RouteKey[] = ["signin", "signup", "forgot", "sent", "reset", "done"];
+const AUTH_ROUTES: readonly RouteKey[] = ["signin", "signup", "forgot", "sent", "reset", "done", "terms", "verifyEmail"];
 
 // The prototype's `onb` list, without the glasses-pairing step (simulated hardware, removed).
 const SETUP_ROUTES: readonly RouteKey[] = ["welcome", "permissions", "aim", "practice"];

@@ -17,6 +17,7 @@ import {
   RealUpdateService,
   RealWalkingRouter,
 } from "./real/index.ts";
+import { checkEmailDomain } from "@/lib/emailCheck.ts";
 import {
   DeviceApkDownloader,
   DeviceAppLifecycle,
@@ -42,6 +43,8 @@ export const services = {
   // Google walking routes and place search, via Edge Functions holding the key.
   walkingRouter: new RealWalkingRouter(),
   placeSearch: new RealPlaceSearch(),
+  // Sign-up: does the email's domain exist and accept mail? (public DNS lookup, domain only)
+  emailCheck: { check: (email: string) => checkEmailDomain(email) },
 
   // The phone itself.
   sessionStorage: new SecureSessionStorage(),

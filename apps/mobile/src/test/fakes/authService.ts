@@ -1,4 +1,4 @@
-import { AuthError, type AuthService, type Session, type SignInInput, type SignUpInput, type UpdatePasswordInput } from "@/services/contracts/auth.ts";
+import { AuthError, type AuthService, type Session, type SignInInput, type SignUpInput, type SignUpResult, type UpdatePasswordInput } from "@/services/contracts/auth.ts";
 
 interface MockUser {
   id: string;
@@ -31,6 +31,9 @@ export class MockAuthService implements AuthService {
   private currentSession: Session | null = null;
   private listeners = new Set<(session: Session | null) => void>();
   private pendingRecovery: { email: string; code: string; expiresAt: number } | null = null;
+  /** Test hook: behave like Supabase with "Confirm email" on. */
+  private requireEmailCode = false;
+  private pendingSignups = new Map<string, { user: MockUser; code: string }>();
   private latencyMs = 250;
   private forceNetworkError = false;
 
@@ -62,6 +65,12 @@ export class MockAuthService implements AuthService {
   __getPendingRecoveryCode(): string | null {
     return this.pendingRecovery?.code ?? null;
   }
+  __requireEmailCode(on: boolean): void {
+    this.requireEmailCode = on;
+  }
+  __getPendingSignupCode(email: string): string | null {
+    return this.pendingSignups.get(email.toLowerCase())?.code ?? null;
+  }
   /** Test/dev hook — this class is a module-level singleton in the app's
    * service container (services.auth), so screen tests that sign up, sign
    * in, or change a password need a way back to a clean seeded state
@@ -70,6 +79,8 @@ export class MockAuthService implements AuthService {
     this.seed();
     this.currentSession = null;
     this.pendingRecovery = null;
+    this.requireEmailCode = false;
+    this.pendingSignups.clear();
   }
 
   private async simulateLatency(): Promise<void> {
@@ -83,7 +94,7 @@ export class MockAuthService implements AuthService {
     this.listeners.forEach((l) => l(this.currentSession));
   }
 
-  async signUp(input: SignUpInput): Promise<Session> {
+  async signUp(input: SignUpInput): Promise<SignUpResult> {
     await this.simulateLatency();
     if (this.users.has(input.email.toLowerCase())) {
       throw new AuthError("invalid_credentials", "An account with this email already exists.");
@@ -95,11 +106,34 @@ export class MockAuthService implements AuthService {
       fullName: input.fullName,
       termsAcceptedAt: new Date().toISOString(),
     };
+    if (this.requireEmailCode) {
+      this.pendingSignups.set(user.email, { user, code: String(100000 + Math.floor(Math.random() * 900000)) });
+      return { kind: "confirmEmail", email: user.email };
+    }
     this.users.set(user.email, user);
+    return { kind: "signedIn", session: this.startSession(user) };
+  }
+
+  private startSession(user: MockUser): Session {
     const session: Session = { userId: user.id, email: user.email, fullName: user.fullName, accessToken: `mock-token-${user.id}`, refreshToken: "", keepSignedIn: true };
     this.currentSession = session;
     this.emit();
     return session;
+  }
+
+  async verifySignupCode(email: string, code: string): Promise<Session> {
+    await this.simulateLatency();
+    const pending = this.pendingSignups.get(email.toLowerCase());
+    if (!pending || pending.code !== code) throw new AuthError("code_invalid_or_expired", "That code is incorrect or has expired.");
+    this.pendingSignups.delete(email.toLowerCase());
+    this.users.set(pending.user.email, pending.user);
+    return this.startSession(pending.user);
+  }
+
+  async resendSignupCode(email: string): Promise<void> {
+    await this.simulateLatency();
+    const pending = this.pendingSignups.get(email.toLowerCase());
+    if (pending) pending.code = String(100000 + Math.floor(Math.random() * 900000));
   }
 
   async signIn(input: SignInInput): Promise<Session> {

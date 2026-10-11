@@ -18,6 +18,8 @@ jest.mock("@/services/container.ts", () => {
       emergencyContact: new fakes.MockEmergencyContactRepository(),
       update: new fakes.MockUpdateService(),
       activity: new fakes.MockActivityService(),
+      // No real DNS lookups in tests: every domain "accepts mail" unless a test says otherwise.
+      emailCheck: { check: async () => ({ status: "ok" }) },
     },
   };
 });

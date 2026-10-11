@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { handler, renderRecoveryEmail, verifyHookSignature } from "./index.ts";
+import { handler, renderRecoveryEmail, renderSignupEmail, verifyHookSignature } from "./index.ts";
 
 function base64Url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -81,6 +81,16 @@ Deno.test("renderRecoveryEmail sends the reset-link template to an admin account
   assertEquals(email.to, "admin@cue.app");
   assertEquals(email.html.includes("abc123hash"), true);
   assertEquals(email.html.includes("123456"), false);
+});
+
+Deno.test("renderSignupEmail sends the 6-digit sign-up code (final submission)", () => {
+  const email = renderSignupEmail({
+    user: { email: "asha@example.com" },
+    email_data: { token: "482913", token_hash: "h", redirect_to: "", email_action_type: "signup", site_url: "" },
+  });
+  assertEquals(email.to, "asha@example.com");
+  assertEquals(email.subject, "Your Cue sign-up code");
+  assertEquals(email.html.includes("482913"), true);
 });
 
 Deno.test("handler rejects non-POST requests with 405", async () => {

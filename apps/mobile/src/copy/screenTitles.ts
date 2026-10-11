@@ -18,6 +18,8 @@ export const SCREEN_TITLES: Record<string, string> = {
   sent: "Check your email",
   reset: "New password",
   done: "Password updated",
+  terms: "Terms and privacy",
+  verifyEmail: "Confirm your email",
   // Design-gap screens (M8/M11) — no title in the source, chosen to match
   // its "Setup · Step N of 4" / plain-noun style.
   addPlace: "Add a place",

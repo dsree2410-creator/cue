@@ -1,5 +1,5 @@
 import type { Session as SupabaseSession } from "@supabase/supabase-js";
-import { AuthError, type AuthService, type Session, type SignInInput, type SignUpInput, type UpdatePasswordInput } from "@/services/contracts/auth.ts";
+import { AuthError, type AuthService, type Session, type SignInInput, type SignUpInput, type SignUpResult, type UpdatePasswordInput } from "@/services/contracts/auth.ts";
 import { supabaseClient } from "./supabaseClient.ts";
 import { mapAuthError } from "./errors.ts";
 
@@ -26,20 +26,30 @@ export class RealAuthService implements AuthService {
     };
   }
 
-  async signUp(input: SignUpInput): Promise<Session> {
+  async signUp(input: SignUpInput): Promise<SignUpResult> {
     const { data, error } = await supabaseClient().auth.signUp({
       email: input.email,
       password: input.password,
       options: { data: { full_name: input.fullName, terms_accepted: input.termsAccepted } },
     });
     if (error) throw mapAuthError(error);
-    if (!data.session) {
-      // D7: email confirmation is disabled, so a real project always
-      // returns a session immediately — a null session here means the
-      // project's own Auth settings don't match D7, not a normal outcome.
-      throw new AuthError("unknown", "Your account was created, but signing you in failed. Try signing in.");
-    }
+    // Email confirmation on: no session until the emailed code is entered.
+    // (For an address that already has an account, Supabase answers the
+    // same way and sends no code — it never reveals which addresses exist.)
+    if (!data.session) return { kind: "confirmEmail", email: input.email };
+    return { kind: "signedIn", session: await this.toSession(data.session) };
+  }
+
+  async verifySignupCode(email: string, code: string): Promise<Session> {
+    const { data, error } = await supabaseClient().auth.verifyOtp({ email, token: code, type: "signup" });
+    if (error) throw mapAuthError(error);
+    if (!data.session) throw new AuthError("code_invalid_or_expired", "That code is incorrect or has expired.");
     return this.toSession(data.session);
+  }
+
+  async resendSignupCode(email: string): Promise<void> {
+    const { error } = await supabaseClient().auth.resend({ type: "signup", email });
+    if (error) throw mapAuthError(error);
   }
 
   async signIn(input: SignInInput): Promise<Session> {

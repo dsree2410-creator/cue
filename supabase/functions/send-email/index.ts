@@ -11,7 +11,7 @@
 // call this hook, and no real Resend key. Signature verification logic is
 // unit-tested against a hand-built payload/signature pair in
 // supabase/functions/send-email/index.test.ts.
-import { adminRecoveryEmailHtml, appRecoveryEmailHtml, sendEmail } from "../_shared/email.ts";
+import { adminRecoveryEmailHtml, appRecoveryEmailHtml, appSignupEmailHtml, sendEmail } from "../_shared/email.ts";
 import { errorResponse, HttpError, jsonResponse } from "../_shared/errors.ts";
 
 interface HookPayload {
@@ -83,6 +83,15 @@ export function renderRecoveryEmail(payload: HookPayload): { to: string; subject
   };
 }
 
+/** Final submission: the sign-up code that proves a new account's email address is real (Supabase "Confirm email"). */
+export function renderSignupEmail(payload: HookPayload): { to: string; subject: string; html: string } {
+  return {
+    to: payload.user.email,
+    subject: "Your Cue sign-up code",
+    html: appSignupEmailHtml({ code: payload.email_data.token }),
+  };
+}
+
 export async function handler(req: Request): Promise<Response> {
   try {
     if (req.method !== "POST") {
@@ -110,10 +119,13 @@ export async function handler(req: Request): Promise<Response> {
 
     const payload = JSON.parse(rawBody) as HookPayload;
 
-    if (payload.email_data.email_action_type !== "recovery") {
-      // Signup confirmation is disabled (D7); email-change confirmation
-      // uses Supabase's default template for now — only recovery has a
-      // Cue-specific template in Phase 1.
+    const action = payload.email_data.email_action_type;
+    if (action === "signup") {
+      await sendEmail(renderSignupEmail(payload));
+      return jsonResponse({}, 200);
+    }
+    if (action !== "recovery") {
+      // Email-change confirmation uses Supabase's default template for now.
       return jsonResponse({}, 200);
     }
 

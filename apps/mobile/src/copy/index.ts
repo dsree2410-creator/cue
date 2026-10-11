@@ -10,3 +10,4 @@ export * from "./permissions.ts";
 export * from "./passwordRules.ts";
 export * from "./read.ts";
 export * from "./search.ts";
+export * from "./terms.ts";

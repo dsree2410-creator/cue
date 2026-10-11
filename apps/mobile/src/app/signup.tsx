@@ -11,7 +11,7 @@ import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import { AuthError } from "@/services/contracts/auth.ts";
-import { authCopy } from "@/copy/index.ts";
+import { authCopy, termsCopy, verifyEmailCopy } from "@/copy/index.ts";
 import { signupPasswordRules } from "@/copy/passwordRules.ts";
 import { isValidEmail } from "@/lib/validation.ts";
 import { typography } from "@/theme/typography.ts";
@@ -27,11 +27,24 @@ export default function SignupScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState("");
+  // The instant email check: a corrected address to offer, if the domain looked like a typo.
+  const [suggestion, setSuggestion] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   function fail(message: string) {
     setError(message);
-    speech.speak(message);
+    speech.speak(message, { interrupt: true });
+  }
+
+  /** Does the domain after the @ exist and accept mail? Blocks only a clear "no". */
+  async function emailLooksReal(address: string): Promise<boolean> {
+    const result = await services.emailCheck.check(address);
+    if (result.status !== "bad") return true;
+    const domain = address.slice(address.lastIndexOf("@") + 1);
+    const problem = result.reason === "no_domain" ? verifyEmailCopy.noDomain(domain) : verifyEmailCopy.noMail(domain);
+    setSuggestion(result.suggestion);
+    fail(result.suggestion ? `${problem} ${verifyEmailCopy.didYouMean(result.suggestion)}` : problem);
+    return false;
   }
 
   async function submitSignup() {
@@ -42,11 +55,18 @@ export default function SignupScreen() {
     if (!agree) return fail(authCopy.errors.termsRequired);
 
     setError("");
+    setSuggestion(null);
     setSubmitting(true);
     try {
-      const session = await services.auth.signUp({ fullName: name.trim(), email: email.trim(), password, termsAccepted: agree });
-      await services.sessionStorage.save(session);
+      if (!(await emailLooksReal(email.trim()))) return;
+      const result = await services.auth.signUp({ fullName: name.trim(), email: email.trim(), password, termsAccepted: agree });
       setPassword("");
+      if (result.kind === "confirmEmail") {
+        // The emailed code proves the address is real and the user's.
+        router.replace({ pathname: "/verifyEmail", params: { email: result.email } });
+        return;
+      }
+      await services.sessionStorage.save(result.session);
       speech.speak(authCopy.accountCreated);
       router.replace("/permissions");
     } catch (e) {
@@ -110,9 +130,37 @@ export default function SignupScreen() {
 
       <PasswordRequirementsCard rules={signupPasswordRules} password={password} />
 
+      <Button
+        tone="ghost"
+        size="md"
+        fullWidth
+        icon="info"
+        onPress={() => {
+          speech.stopAll();
+          router.push("/terms");
+        }}
+      >
+        {termsCopy.link}
+      </Button>
       <Checkbox label="I accept the terms and privacy notice" checked={agree} onChange={setAgree} />
 
       {error ? <StatusAlert tone="danger" title={authCopy.alertTitles.signupOrSigninOrForgot} detail={error} chevron={false} /> : null}
+      {suggestion ? (
+        <Button
+          tone="outline"
+          size="md"
+          fullWidth
+          icon="mail"
+          onPress={() => {
+            setEmail(suggestion);
+            setSuggestion(null);
+            setError("");
+            speech.speak(verifyEmailCopy.useSuggestion(suggestion), { interrupt: true });
+          }}
+        >
+          {verifyEmailCopy.useSuggestion(suggestion)}
+        </Button>
+      ) : null}
 
       <View style={{ marginTop: "auto", gap: 12 }}>
         <Button tone="primary" size="lg" fullWidth onPress={submitSignup} disabled={submitting}>

@@ -62,6 +62,14 @@ export function adminRecoveryEmailHtml(opts: { resetUrl: string }): string {
   `.trim();
 }
 
+export function appSignupEmailHtml(opts: { code: string }): string {
+  return `
+    <p>Welcome to Cue. Your code to confirm this email address is:</p>
+    <p style="font-size:28px;font-weight:bold;letter-spacing:4px;">${escapeHtml(opts.code)}</p>
+    <p>Enter it in the Cue app to finish creating your account. If you didn't sign up for Cue, ignore this email.</p>
+  `.trim();
+}
+
 export function appRecoveryEmailHtml(opts: { code: string }): string {
   return `
     <p>Your Cue password reset code is:</p>

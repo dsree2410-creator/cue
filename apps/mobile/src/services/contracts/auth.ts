@@ -53,8 +53,20 @@ export interface UpdatePasswordInput {
   currentPassword?: string;
 }
 
+/**
+ * Final submission: with email confirmation on (Supabase "Confirm email"),
+ * a new account isn't signed in until the 6-digit code emailed to it is
+ * entered — that proves the address exists and belongs to the user.
+ * With it off, sign-up signs in at once, as before.
+ */
+export type SignUpResult = { kind: "signedIn"; session: Session } | { kind: "confirmEmail"; email: string };
+
 export interface AuthService {
-  signUp(input: SignUpInput): Promise<Session>;
+  signUp(input: SignUpInput): Promise<SignUpResult>;
+  /** The code from the sign-up email; signs the new account in. */
+  verifySignupCode(email: string, code: string): Promise<Session>;
+  /** Sends the sign-up code again. */
+  resendSignupCode(email: string): Promise<void>;
   signIn(input: SignInInput): Promise<Session>;
   signOut(): Promise<void>;
   sendRecoveryCode(email: string): Promise<void>;
