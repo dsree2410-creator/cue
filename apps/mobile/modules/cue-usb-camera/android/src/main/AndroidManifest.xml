@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+  <!-- The UVC library marks USB host as required; Cue still works with the
+       phone's own camera on a phone without it. -->
+  <uses-feature
+      android:name="android.hardware.usb.host"
+      android:required="false"
+      tools:replace="android:required" />
+</manifest>
