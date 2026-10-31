@@ -19,6 +19,8 @@ import { loadObstacleCamera } from "@/features/guiding/loadObstacleCamera.ts";
 import type { ObstacleCameraStatus } from "@/features/guiding/ObstacleCamera.tsx";
 import { describeScene, isCriticalHazard, type SeenObject } from "@/services/perception/obstacles.ts";
 import { VisibilityMonitor } from "@/services/perception/visibility.ts";
+import { usbCamera } from "@/services/device/usbCamera.ts";
+import { GlassesCameraController, type GlassesState } from "@/features/guiding/glassesCamera.ts";
 import { RouteGuidance, type GuidanceState } from "@/features/navigation/RouteGuidance.ts";
 import { findDestination } from "@/features/navigation/searchDestination.ts";
 import { routeCopy, spokenDistance, spokenMinutes } from "@/services/navigation/routeSpeech.ts";
@@ -66,6 +68,10 @@ export default function GuidingScreen() {
   const [seenLine, setSeenLine] = useState<string | null>(null);
   const [visibilityMonitor] = useState(() => new VisibilityMonitor());
   const [visionLow, setVisionLow] = useState(false);
+  // The USB camera on the glasses, used whenever it's plugged in and open.
+  const [glasses, setGlasses] = useState<GlassesState>({ kind: "absent" });
+  const glassesController = useRef<GlassesCameraController | null>(null);
+  const glassesInUse = glasses.kind === "open";
   // Navigation step A: real turn-by-turn directions from GPS.
   const guidance = useRef<RouteGuidance | null>(null);
   const [route, setRoute] = useState<GuidanceState | null>(null);
@@ -122,6 +128,12 @@ export default function GuidingScreen() {
   }
 
   function onCameraStatus(status: ObstacleCameraStatus) {
+    // The glasses camera stopped sending pictures: back to the phone camera
+    // (glassesFailed is said), rather than "the camera could not start".
+    if (status.kind === "error" && glassesController.current?.current.kind === "open") {
+      glassesController.current.reportBroken(status.message);
+      return;
+    }
     setCameraStatus(status);
     if (status.kind === "ready" && cameraAnnounced.current !== "ready") {
       cameraAnnounced.current = "ready";
@@ -131,6 +143,25 @@ export default function GuidingScreen() {
       speech.speak(mainCopy.cameraFailed, { priority: "danger" });
     }
   }
+
+  // Once the camera is allowed, watch for the glasses camera: plugged in →
+  // use it; unplugged or broken → the phone camera, said out loud each time.
+  useEffect(() => {
+    if (mode !== "camera" || !usbCamera) return;
+    const controller = new GlassesCameraController(usbCamera, (state, event) => {
+      setGlasses(state);
+      if (event === "connected") speech.speak(mainCopy.glassesConnected, { priority: "turn" });
+      else if (event === "disconnected") speech.speak(mainCopy.glassesDisconnected, { priority: "danger" });
+      else if (event === "failed") speech.speak(mainCopy.glassesFailed, { priority: "danger" });
+    });
+    glassesController.current = controller;
+    controller.start();
+    return () => {
+      controller.stop();
+      glassesController.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
 
   const chrome = useAppChrome("guiding", {
     onStopGuiding: () => stopRoute(),
@@ -349,6 +380,7 @@ export default function GuidingScreen() {
           <View style={{ gap: 6 }}>
             <ObstacleCamera
               active
+              source={glassesInUse ? "glasses" : "phone"}
               style={{ height: CAMERA_PREVIEW_HEIGHT }}
               onObstacle={deliverAlert}
               onFrame={(seen, at) => {
@@ -375,7 +407,9 @@ export default function GuidingScreen() {
                 ? `${mainCopy.cameraFailed} (${cameraStatus.message})`
                 : cameraStatus.kind === "loading"
                   ? mainCopy.cameraLoading(Math.round(cameraStatus.progress * 100))
-                  : mainCopy.cameraOn}
+                  : glasses.kind === "open"
+                    ? mainCopy.glassesOn(glasses.name)
+                    : mainCopy.cameraOn}
             </Text>
             {visionLow && cameraStatus.kind === "ready" ? (
               <Text
@@ -436,7 +470,7 @@ export default function GuidingScreen() {
 
           {alerts.length === 0 ? (
             <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.body, color: colors.text.muted }}>
-              {mode === "camera" ? mainCopy.cameraWaitingHint : mode === "none" ? mainCopy.cameraUnavailable : ""}
+              {mode === "camera" ? (glassesInUse ? mainCopy.glassesWaitingHint : mainCopy.cameraWaitingHint) : mode === "none" ? mainCopy.cameraUnavailable : ""}
             </Text>
           ) : null}
         </ScrollView>

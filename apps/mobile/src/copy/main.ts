@@ -50,6 +50,12 @@ export const mainCopy = {
   cameraSeesNothing: "Camera sees nothing it recognises.",
   // On-screen while frames are too dark, dim or blocked (PS6).
   cameraVisionLow: "Camera vision is low. Object detection may vary.",
+  // The USB camera on the user's glasses (used whenever it is plugged in).
+  glassesConnected: "Glasses camera connected. Cue is using it for obstacles.",
+  glassesDisconnected: "Glasses camera disconnected. Using the phone camera. Hold the phone upright.",
+  glassesFailed: "The glasses camera isn't working. Using the phone camera. Hold the phone upright.",
+  glassesOn: (name: string) => `Glasses camera on (${name}). Cue will name obstacles it can see.`,
+  glassesWaitingHint: "Face where you walk. Cue speaks when the glasses camera sees an obstacle.",
 
   alertDetailSet: (level: string, example: string) => `Alert detail set to ${level}. Example: "${example}"`,
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { CameraView } from "expo-camera";
 import { File } from "expo-file-system";
 import { models, useObjectDetector } from "react-native-executorch";
@@ -8,6 +8,7 @@ import { decodeJpegToRgba } from "@/services/perception/decodeImage.ts";
 import { GEOMETRY } from "@/services/perception/geometry.ts";
 import { assessVisibility, type VisibilityReading } from "@/services/perception/visibility.ts";
 import { useOptionalTextReading } from "@/features/reading/TextReadingProvider.tsx";
+import { usbCamera } from "@/services/device/usbCamera.ts";
 import {
   ObstacleAnnouncer,
   PERCEPTION_THRESHOLDS,
@@ -30,6 +31,11 @@ import {
 // RF-DETR Nano measured ~1.1 s per capture, so this runs at about one frame
 // a second; the busy guard means a slow frame is skipped, never queued.
 //
+// Glasses: with a USB camera clipped to the user's glasses and plugged in,
+// Guiding passes source="glasses" and the photos come from that camera
+// instead (services/device/usbCamera.ts). Same one-a-second photos, same
+// detection; the phone's camera is closed meanwhile.
+//
 // This file imports native modules that do not exist in Expo Go. Never
 // import it directly — load it through ./loadObstacleCamera.ts.
 
@@ -41,6 +47,8 @@ export type ObstacleCameraStatus =
 export interface ObstacleCameraProps {
   /** false pauses capture (the camera stays mounted). */
   active: boolean;
+  /** Which camera the photos come from. "glasses" only once Guiding has the USB camera open. */
+  source?: "phone" | "glasses";
   onObstacle: (alert: DetectedAlert) => void;
   /** Every processed frame, for "what's in front of me?". */
   onFrame?: (seen: SeenObject[], at: number) => void;
@@ -51,6 +59,9 @@ export interface ObstacleCameraProps {
 }
 
 const CAPTURE_INTERVAL_MS = 1000;
+/** JPEG quality of glasses photos: detection is downsized anyway; reading needs detail. */
+const GLASSES_DETECT_QUALITY = 60;
+const GLASSES_READ_QUALITY = 95;
 const TARGET_SIZE = { w: 640, h: 480 }; // measured on the A35: ~25 ms decode, correct orientation
 const TARGET_PICTURE_SIZE = `${TARGET_SIZE.w}x${TARGET_SIZE.h}`;
 /** Consecutive failed frames before the screen is told the camera is broken. */
@@ -132,10 +143,13 @@ function deletePhoto(uri: string) {
   }
 }
 
-export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibility, style }: ObstacleCameraProps) {
+export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, onStatus, onVisibility, style }: ObstacleCameraProps) {
   const cameraRef = useRef<CameraView>(null);
   const detector = useObjectDetector(models.objectDetection.RFDETR_NANO.DEFAULT);
-  const [cameraReady, setCameraReady] = useState(false);
+  const [phoneReady, setPhoneReady] = useState(false);
+  const glasses = source === "glasses" ? usbCamera : null;
+  // Guiding only picks "glasses" once that camera is open and streaming.
+  const cameraReady = glasses ? true : phoneReady;
   // Start at the target size, as the spike did. Starting with no size made
   // CameraX open at full resolution, then rebind to 640×480 just as the
   // capture loop began, so the first frames failed against a closing camera.
@@ -144,6 +158,16 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
   const sizes = useRef<{ detect: string; read?: string }>({ detect: TARGET_PICTURE_SIZE });
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [announcer] = useState(() => new ObstacleAnnouncer());
+
+  // A different camera starts with a clean slate. The phone camera's view
+  // is unmounted while the glasses are used, so it must report ready again.
+  // (Adjusted during render, React's pattern for state that follows a prop.)
+  const [shownSource, setShownSource] = useState(source);
+  if (shownSource !== source) {
+    setShownSource(source);
+    setCameraError(null);
+    if (source === "glasses") setPhoneReady(false);
+  }
 
   // Latest callbacks without restarting the capture loop on every render.
   // Shared with "Read text" (PS10), which borrows this camera during Guiding:
@@ -171,28 +195,36 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
     let stopped = false;
     let consecutiveErrors = 0;
     // The camera's 35 mm-equivalent focal length, read once from a photo's
-    // EXIF; distances use a typical phone value until then.
-    let focal35mm: number | undefined;
+    // EXIF; distances use a typical phone value until then. A USB camera
+    // writes no EXIF, so the glasses use their own typical value.
+    let focal35mm: number | undefined = glasses ? GEOMETRY.glassesFocal35mm : undefined;
     announcer.reset();
 
     const tick = async () => {
       const camera = cameraRef.current;
-      if (stopped || busy.current || !camera) return;
+      if (stopped || busy.current || (!glasses && !camera)) return;
       busy.current = true;
       let uri: string | undefined;
       try {
-        const photo = await withTimeout(
-          camera.takePictureAsync({ shutterSound: false, skipProcessing: true, quality: 0.5, exif: focal35mm === undefined }),
-          CAPTURE_TIMEOUT_MS,
-          "Taking a photo",
-        );
-        uri = photo?.uri;
-        if (stopped || !uri) return;
-        if (focal35mm === undefined) {
-          const reported = Number((photo.exif as Record<string, unknown> | undefined)?.FocalLengthIn35mmFilm);
-          focal35mm = reported > 0 ? reported : GEOMETRY.defaultFocal35mm;
+        if (glasses) {
+          const photo = await withTimeout(glasses.takePhoto(GLASSES_DETECT_QUALITY), CAPTURE_TIMEOUT_MS, "Taking a photo with the glasses camera");
+          uri = photo.uri;
+        } else {
+          const photo = await withTimeout(
+            camera!.takePictureAsync({ shutterSound: false, skipProcessing: true, quality: 0.5, exif: focal35mm === undefined }),
+            CAPTURE_TIMEOUT_MS,
+            "Taking a photo",
+          );
+          uri = photo?.uri;
+          if (photo && focal35mm === undefined) {
+            const reported = Number((photo.exif as Record<string, unknown> | undefined)?.FocalLengthIn35mmFilm);
+            focal35mm = reported > 0 ? reported : GEOMETRY.defaultFocal35mm;
+          }
         }
-        const image = await decodeJpegToRgba(uri);
+        if (stopped || !uri) return;
+        // The glasses camera's frames are already upright (landscape);
+        // only the phone's photos can arrive sideways.
+        const image = await decodeJpegToRgba(uri, { fixSideways: !glasses });
         if (stopped) return;
         callbacks.current.onVisibility?.(assessVisibility(image.data, image.width, image.height), Date.now());
         const detections = await detect(image, { confidenceThreshold: PERCEPTION_THRESHOLDS.describe });
@@ -231,7 +263,7 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
       stopped = true;
       clearInterval(timer);
     };
-  }, [active, cameraReady, detect, announcer]);
+  }, [active, cameraReady, detect, announcer, glasses]);
 
   // During Guiding this is the open camera, so "Read text" (voice or button)
   // uses it. Detection photos are 640×480, far too small for a distant sign
@@ -239,6 +271,22 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
   // photo, and switches back. Detection pauses for those ~2 seconds.
   useEffect(() => {
     if (!cameraReady || !reader) return;
+    if (glasses) {
+      // The glasses stream at their full size all the time: no switching.
+      return reader.lendCamera({
+        takePhoto: async () => {
+          const started = Date.now();
+          while (busy.current && Date.now() - started < 4000) await new Promise((r) => setTimeout(r, 100));
+          busy.current = true;
+          try {
+            const photo = await withTimeout(glasses.takePhoto(GLASSES_READ_QUALITY), CAPTURE_TIMEOUT_MS, "Taking a photo with the glasses camera");
+            return { uri: photo.uri };
+          } finally {
+            busy.current = false;
+          }
+        },
+      });
+    }
     return reader.lendCamera({
       takePhoto: async () => {
         const started = Date.now();
@@ -262,7 +310,17 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cameraReady]);
+  }, [cameraReady, glasses]);
+
+  if (glasses) {
+    // No live picture from the glasses (it would cost battery for nobody to
+    // see); a sighted helper is told which camera is in use.
+    return (
+      <View style={[styles.frame, styles.glasses, style]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Text style={styles.glassesText}>Glasses camera</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.frame, style]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -288,7 +346,7 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
               // Keep the target size; CameraX picks the closest it has.
             }
           }
-          setCameraReady(true);
+          setPhoneReady(true);
         }}
         onMountError={(e) => setCameraError(e.message)}
       />
@@ -298,4 +356,6 @@ export function ObstacleCamera({ active, onObstacle, onFrame, onStatus, onVisibi
 
 const styles = StyleSheet.create({
   frame: { overflow: "hidden", borderRadius: 12, backgroundColor: "#000" },
+  glasses: { alignItems: "center", justifyContent: "center" },
+  glassesText: { color: "#fff", fontSize: 16 },
 });

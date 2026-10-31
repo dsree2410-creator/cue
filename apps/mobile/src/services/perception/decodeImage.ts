@@ -25,14 +25,19 @@ export function needsQuarterTurn(decodedW: number, decodedH: number): boolean {
   return decodedW > decodedH;
 }
 
-export async function decodeJpegToRgba(uri: string): Promise<DecodedImage> {
+export interface DecodeOptions {
+  /** Turn landscape pixels to portrait (the phone's own photos). The glasses camera's are already upright. Default true. */
+  fixSideways?: boolean;
+}
+
+export async function decodeJpegToRgba(uri: string, { fixSideways = true }: DecodeOptions = {}): Promise<DecodedImage> {
   const encoded = await Skia.Data.fromURI(uri);
   const image = Skia.Image.MakeImageFromEncoded(encoded);
   if (!image) throw new Error("Could not decode the camera photo");
 
   const srcW = image.width();
   const srcH = image.height();
-  const rotate = needsQuarterTurn(srcW, srcH);
+  const rotate = fixSideways && needsQuarterTurn(srcW, srcH);
   const scale = Math.min(1, MAX_SIDE / Math.max(srcW, srcH));
   const width = Math.max(1, Math.round(srcW * scale));
   const height = Math.max(1, Math.round(srcH * scale));

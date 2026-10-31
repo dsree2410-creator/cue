@@ -19,6 +19,13 @@ export const FEET_PER_METRE = 3.28084;
 export const GEOMETRY = {
   /** Used when the photo carries no focal length: a typical phone main camera (≈ 26 mm equivalent). */
   defaultFocal35mm: 26,
+  /**
+   * The USB camera on the user's glasses (it writes no EXIF). Typical small
+   * wide-angle UVC modules see about 100° across the diagonal, ≈ 18 mm
+   * equivalent (21.6 mm / tan(50°)). Replace with the real lens's figure
+   * once the exact camera is known.
+   */
+  glassesFocal35mm: 18,
   /** A 35 mm frame's diagonal; "35 mm-equivalent" focal lengths are relative to it. */
   fullFrameDiagonalMm: 43.27,
   /** A box this close to a frame edge is cut off by it, so that dimension can't be measured. */

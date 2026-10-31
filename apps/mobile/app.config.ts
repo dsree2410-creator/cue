@@ -80,6 +80,10 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       "android.permission.SYSTEM_ALERT_WINDOW",
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
+      // Added by the glasses camera's USB library (modules/cue-usb-camera);
+      // Cue never stores files outside its own cache or runs a foreground service.
+      "android.permission.MANAGE_EXTERNAL_STORAGE",
+      "android.permission.FOREGROUND_SERVICE",
     ],
   },
   plugins: [
