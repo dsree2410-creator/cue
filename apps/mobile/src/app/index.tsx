@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { Redirect } from "expo-router";
 import { services } from "@/services/container.ts";
+import { AuthError } from "@/services/contracts/auth.ts";
 import { decideLaunchRoute } from "@/navigation/launchRoute.ts";
 import { persistMandatoryUpdateFlag, readMandatoryUpdateFlag } from "@/navigation/updateGate.ts";
 import type { RouteKey } from "@/navigation/routeMeta.ts";
@@ -33,16 +34,30 @@ export default function LaunchRouter() {
       // restoreSession() is a same-process no-op; the real one calls
       // Supabase's session-hydration API, which validates/refreshes the
       // access token as needed (AuthService's own comment has the detail).
+      let hasSession = session !== null;
       if (session) {
         try {
           await services.auth.restoreSession(session);
-        } catch {
-          // An unrecoverable session (e.g. a refresh token GoTrue has
-          // since revoked) falls through to decideLaunchRoute below with
-          // hasSession still true from the persisted copy — the first
-          // authenticated call any screen makes will fail and route
-          // through that screen's own existing sign-out/error handling,
-          // never a crash here at launch.
+        } catch (error) {
+          // Offline at launch: keep the saved session and go on. It will be
+          // validated when the connection is back, and a blind user must not
+          // be signed out just because they have no signal.
+          //
+          // Any other failure means the saved session can never work (for
+          // example a refresh token the server has revoked or expired, or an
+          // account that was deleted). Before this, the app still opened Home
+          // as "signed in", and Home's first request threw "No active
+          // session" with nothing to catch it (a red error box in a development
+          // build, a stuck screen otherwise). Forget the dead session and open
+          // the normal signed-out screens instead.
+          if (!(error instanceof AuthError && error.code === "network")) {
+            hasSession = false;
+            try {
+              await services.sessionStorage.clear();
+            } catch {
+              // Nothing more to do: the user is routed to sign in either way.
+            }
+          }
         }
       }
 
@@ -67,7 +82,7 @@ export default function LaunchRouter() {
       }
 
       if (!cancelled) {
-        setTarget(decideLaunchRoute({ hasSession: session !== null, mandatoryUpdateRequired, optionalUpdateAvailable }));
+        setTarget(decideLaunchRoute({ hasSession, mandatoryUpdateRequired, optionalUpdateAvailable }));
       }
     }
 

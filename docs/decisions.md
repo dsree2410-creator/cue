@@ -1392,3 +1392,16 @@ device.
 
 **Verified here:** unit tests for the switching logic (`glassesCamera.test.ts`) and the Guiding screen (`guidingGlasses.test.tsx`); the library's API was checked against its released classes. the Kotlin module compiled (`:cue-usb-camera:compileDebugKotlin`) against the real library in a generated Android project (a full APK was not built here). **Not verified (needs the hardware):** that the chosen camera streams on the A35, through the hub, alongside the earphones; frame orientation and focal length on the real camera; battery and heat.
 - **Fix:** the module's Android sources (`modules/cue-usb-camera/android/`: `build.gradle`, manifest, `CueUsbCameraModule.kt`) were left out of the earlier commits by mistake: `apps/mobile/.gitignore` ignored every folder named `android/`, not just the generated one. It now ignores only `/android/` and `/ios/` at the app root (plus `.gradle/`), and the sources are committed. An APK built from GitHub before this fix would have had no glasses-camera code.
+
+## Saved login that no longer works (found on the phone, 2026-11-22)
+
+**Report:** a red "Uncaught (in promise) Error: No active session." box on the phone, from `currentUserId()` in `backendServices.ts`, right after opening a fresh development APK.
+
+**Cause:** at launch the app read the saved login from the phone and tried to restore it. If the server refused it (a revoked or expired refresh token, or a deleted account), the error was swallowed and the app still opened Home as "signed in". Home's first request then threw "No active session" with nothing to catch it.
+
+**Decision:**
+- A saved login the server refuses is forgotten (`sessionStorage.clear()`) and the app opens the signed-out Welcome screen.
+- The one exception is "no signal" (`AuthError` code `network`): the saved login is kept and Home opens as before, so nobody is signed out just for being offline. It is checked again once there is a connection.
+- Covered by `src/app/index.test.tsx` (restored, rejected, offline). The rejected case fails on the old code.
+
+**Not changed:** Home (and other screens) still have no catch of their own for a session that expires while the app is open. Not verified on a phone yet. JS-only: no new build needed.
