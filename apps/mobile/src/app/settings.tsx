@@ -49,7 +49,7 @@ export default function SettingsScreen() {
         if (cancelled) return;
         setAlertDetail(settings.alertDetail);
         setContacts(contactList);
-      });
+      }).catch(() => undefined);
       return () => {
         cancelled = true;
       };

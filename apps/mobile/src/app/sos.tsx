@@ -68,7 +68,7 @@ export default function SosScreen() {
   const chrome = useAppChrome("sos", { sosState: phase.kind });
 
   useEffect(() => {
-    services.emergencyContact.listContacts().then(setContacts);
+    services.emergencyContact.listContacts().then(setContacts).catch(() => undefined);
   }, []);
 
   function goBack() {

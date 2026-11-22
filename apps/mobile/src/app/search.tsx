@@ -66,9 +66,13 @@ export default function SearchScreen() {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      services.places.listPlaces().then((list) => {
-        if (!cancelled) setPlaces(list);
-      });
+      // A failed load leaves the list as it was (a lost login opens sign-in, see _layout.tsx).
+      services.places
+        .listPlaces()
+        .then((list) => {
+          if (!cancelled) setPlaces(list);
+        })
+        .catch(() => undefined);
       return () => {
         cancelled = true;
         generation.current += 1;

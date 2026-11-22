@@ -39,7 +39,7 @@ export default function EmergencyContactScreen() {
     let cancelled = false;
     services.emergencyContact.listContacts().then((list) => {
       if (!cancelled) setContacts(list.map(({ name, relationship, phoneE164 }) => ({ name, relationship, phoneE164 })));
-    });
+    }).catch(() => undefined);
     return () => {
       cancelled = true;
     };

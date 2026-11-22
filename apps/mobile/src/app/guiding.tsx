@@ -171,13 +171,21 @@ export default function GuidingScreen() {
     let cancelled = false;
 
     async function start() {
-      const places = await services.places.listPlaces();
+      // Places and settings come from the server: say so if they can't be
+      // loaded, rather than an unhandled error and a silent screen. (A lost
+      // login also opens sign-in, see _layout.tsx.)
+      let places: SavedPlaceRecord[];
+      let alertDetail: AlertDetail;
+      try {
+        [places, { alertDetail }] = await Promise.all([services.places.listPlaces(), services.settings.getSettings()]);
+      } catch {
+        if (!cancelled) speech.speak(mainCopy.guidingLoadFailed, { priority: "danger" });
+        return;
+      }
       // A saved place, or (step C) one found by search.
       const found = findDestination(places, placeId);
       if (cancelled || !found) return;
       setPlace(found);
-
-      const { alertDetail } = await services.settings.getSettings();
       alertDetailRef.current = alertDetail;
 
       let cameraAllowed = false;

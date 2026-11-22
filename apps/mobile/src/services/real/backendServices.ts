@@ -13,35 +13,31 @@ import type {
 } from "@/services/contracts/backend.ts";
 import { withPriorities } from "@/services/contracts/backend.ts";
 import { supabaseClient } from "./supabaseClient.ts";
+import { currentUserId } from "./savedLogin.ts";
 
 /** Phase 4 (B1) — real Supabase-backed implementations of the same
  * repository contracts Phase 2's mocks implement (Section 1: no screen
  * changes). Each method resolves "who is asking" fresh via
- * auth.getUser() rather than caching a userId at construction time — this
+ * the client's login rather than caching a userId at construction time — this
  * class has no per-user state of its own, matching the same
  * per-request-safety principle apps/web's SupabaseAdminBackend follows
  * (docs/phase-4-report.md). Not exercised against a live project in this
- * sandbox — see docs/local-setup.md. */
-async function currentUserId(): Promise<string> {
-  const { data, error } = await supabaseClient().auth.getUser();
-  if (error || !data.user) throw new Error("No active session.");
-  return data.user.id;
-}
+ * sandbox — see docs/local-setup.md. "Who is asking" comes from
+ * savedLogin.ts's currentUserId, which also re-loads a lost login. */
 
 export class RealProfileRepository implements ProfileRepository {
   async getProfile(): Promise<ProfileRecord> {
     const userId = await currentUserId();
     const client = supabaseClient();
-    const [{ data: profile, error: profileError }, { data: userData, error: userError }] = await Promise.all([
+    const [{ data: profile, error: profileError }, { data: sessionData }] = await Promise.all([
       client.from("profiles").select("id, full_name, terms_accepted_at, last_active_at").eq("id", userId).single(),
-      client.auth.getUser(),
+      client.auth.getSession(),
     ]);
     if (profileError) throw profileError;
-    if (userError || !userData.user) throw new Error("No active session.");
     return {
       id: profile.id as string,
       fullName: profile.full_name as string,
-      email: userData.user.email ?? "",
+      email: sessionData.session?.user.email ?? "",
       termsAcceptedAt: profile.terms_accepted_at as string,
       lastActiveAt: profile.last_active_at as string | null,
     };
@@ -162,6 +158,7 @@ export class RealEmergencyContactRepository implements EmergencyContactRepositor
   /** One RPC (set_emergency_contacts) so a reorder is a single transaction:
    * a half-applied reorder would collide on the (user_id, priority) key. */
   async saveContacts(contacts: EmergencyContactInput[]): Promise<EmergencyContactRecord[]> {
+    await currentUserId(); // the RPC acts as the caller: make sure the client has the login
     const { error } = await supabaseClient().rpc("set_emergency_contacts", {
       p_contacts: contacts.map((c) => ({ name: c.name, relationship: c.relationship, phone_e164: c.phoneE164 })),
     });
@@ -172,6 +169,7 @@ export class RealEmergencyContactRepository implements EmergencyContactRepositor
 
 export class RealActivityService implements ActivityService {
   async recordAppActivity(versionCode: number, versionName: string): Promise<void> {
+    await currentUserId();
     const { error } = await supabaseClient().rpc("record_app_activity", { p_version_code: versionCode, p_version_name: versionName });
     if (error) throw error;
   }

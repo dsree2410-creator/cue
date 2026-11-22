@@ -30,6 +30,8 @@ export const mainCopy = {
   cameraLoading: (percent: number) => `Getting the obstacle model ready, ${percent} percent. The first time needs internet.`,
   cameraFailed: "The camera could not start. Use your cane.",
   cameraStarting: "The camera is still starting.",
+  // Guiding needs the saved places and settings from the server before it can start.
+  guidingLoadFailed: "Cue couldn't load your places. Check the internet and try again.",
   // Home status, from the phone's real permissions (final submission: no glasses or earphones status is made up).
   statusLine: (cameraOn: boolean, locationOn: boolean) =>
     `Cue is on. Camera ${cameraOn ? "allowed" : "not allowed"}. Location ${locationOn ? "allowed" : "not allowed"}. Read aloud is on.`,

@@ -149,4 +149,18 @@ describe("GlassesCameraController", () => {
     expect(camera.closes).toBeGreaterThanOrEqual(1);
     expect(controller.current).toEqual({ kind: "absent" });
   });
+
+  it("Read text and Guiding share the camera: leaving one doesn't close it for the other", async () => {
+    const { controller: guiding, camera } = setup();
+    camera.status = { attached: true, open: false, name: "USB 2.0 Camera", width: 0, height: 0 };
+    guiding.start();
+    await flush();
+    const reading = new GlassesCameraController(camera, () => undefined);
+    reading.start();
+    expect(reading.current).toEqual({ kind: "open", name: "USB 2.0 Camera" });
+    reading.stop();
+    expect(camera.closes).toBe(0);
+    guiding.stop();
+    expect(camera.closes).toBe(1);
+  });
 });

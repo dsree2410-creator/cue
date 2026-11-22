@@ -32,7 +32,7 @@ export default function ProfileScreen() {
         if (cancelled) return;
         setProfile(p);
         speech.speak(mainCopy.profileSpoken(p.fullName, p.email));
-      });
+      }).catch(() => undefined);
       return () => {
         cancelled = true;
       };

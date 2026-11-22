@@ -17,10 +17,16 @@ export type GlassesState =
 /** What the user should hear about. */
 export type GlassesEvent = "connected" | "disconnected" | "failed";
 
+// Guiding and Read text each watch the glasses camera with their own
+// controller, and one can be open while the other's screen is still mounted
+// underneath. Count users per camera, so leaving one screen doesn't close
+// the camera the other is still reading from.
+const users = new WeakMap<UsbCamera, number>();
+
 export class GlassesCameraController {
   private state: GlassesState = { kind: "absent" };
   private subscription: { remove(): void } | null = null;
-  private stopped = false;
+  private stopped = true; // until start()
 
   constructor(
     private readonly camera: UsbCamera,
@@ -33,6 +39,7 @@ export class GlassesCameraController {
 
   start(): void {
     this.stopped = false;
+    users.set(this.camera, (users.get(this.camera) ?? 0) + 1);
     this.subscription = this.camera.addListener("onChange", (status) => this.onStatus(status));
     this.camera.startWatching();
     const status = this.camera.getStatus();
@@ -42,10 +49,13 @@ export class GlassesCameraController {
 
   /** Leaving Guiding: stop listening and release the camera (it streams, and drains the battery, while open). */
   stop(): void {
+    if (this.stopped) return;
     this.stopped = true;
+    const left = Math.max(0, (users.get(this.camera) ?? 1) - 1);
+    users.set(this.camera, left);
     this.subscription?.remove();
     this.subscription = null;
-    if (this.state.kind === "open" || this.state.kind === "opening") void this.camera.close().catch(() => undefined);
+    if (left === 0 && (this.state.kind === "open" || this.state.kind === "opening")) void this.camera.close().catch(() => undefined);
     this.state = { kind: "absent" };
   }
 
@@ -76,7 +86,7 @@ export class GlassesCameraController {
     this.camera.open().then(
       (status) => {
         if (this.stopped) {
-          void this.camera.close().catch(() => undefined);
+          if (!users.get(this.camera)) void this.camera.close().catch(() => undefined);
           return;
         }
         this.set({ kind: "open", name: status.name ?? "USB camera" }, "connected");

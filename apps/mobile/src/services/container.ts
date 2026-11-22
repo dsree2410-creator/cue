@@ -17,6 +17,7 @@ import {
   RealUpdateService,
   RealWalkingRouter,
 } from "./real/index.ts";
+import { connectSavedLogin } from "./real/savedLogin.ts";
 import { checkEmailDomain } from "@/lib/emailCheck.ts";
 import {
   DeviceApkDownloader,
@@ -58,5 +59,9 @@ export const services = {
   locationProvider: new DeviceLocationProvider(),
   keepAwake: new DeviceKeepAwake(),
 };
+
+// Refreshed tokens are written back to the saved login, and a request that
+// finds the client without a login loads the saved one (savedLogin.ts).
+connectSavedLogin(services.sessionStorage);
 
 export type Services = typeof services;
