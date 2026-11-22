@@ -1405,3 +1405,9 @@ device.
 - Covered by `src/app/index.test.tsx` (restored, rejected, offline). The rejected case fails on the old code.
 
 **Not changed:** Home (and other screens) still have no catch of their own for a session that expires while the app is open. Not verified on a phone yet. JS-only: no new build needed.
+
+**Update (same day, error came back):** restoring the saved login only loaded its tokens (`setSession`), which checks the token's own expiry time and does not ask the server. A deleted account, or a session the server cancelled (password reset, "sign out other devices"), therefore still passed for up to an hour, and Home failed on its first request exactly as before. Now:
+- `RealAuthService.restoreSession` also asks the server (`getUser`) and fails if the server does not know the user. No signal still maps to the `network` error, so the saved login is kept when offline.
+- Home loads settings and emergency contacts with a catch: if the server cannot answer, it opens with defaults ("normal" detail, "your contact") instead of throwing an unhandled error.
+- Tests: `authService.restoreSession.test.ts` (5) and one in `home.test.tsx`; four of them fail on the old code. Full app suite: 678 tests pass.
+- Other screens that call the server still have no catch of their own for a login that dies while the app is open. Not verified on a phone yet.

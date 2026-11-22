@@ -32,6 +32,13 @@ describe("HomeScreen", () => {
     expect(screen.queryByText(/Battery/)).toBeNull();
   });
 
+  it("still opens with defaults when the server cannot answer, instead of failing", async () => {
+    spies.push(jest.spyOn(services.settings, "getSettings").mockRejectedValue(new Error("No active session.")));
+    spies.push(jest.spyOn(services.emergencyContact, "listContacts").mockRejectedValue(new Error("No active session.")));
+    await renderHome();
+    await waitFor(() => expect(screen.getByText("Start guiding")).toBeTruthy());
+  });
+
   it("navigates to search from Start guiding", async () => {
     const utils = await renderHome();
     await fireEvent.press(screen.getByText("Start guiding"));

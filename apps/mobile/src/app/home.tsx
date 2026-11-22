@@ -35,17 +35,21 @@ export default function HomeScreen() {
     useCallback(() => {
       let cancelled = false;
       async function load() {
+        // Settings and contacts come from the server. If it can't answer (no
+        // signal, or the login stopped working), Home still opens with the
+        // defaults instead of failing with an unhandled error; the launch
+        // check sends a login that is really dead back to Sign in.
         const [settings, complete, contacts, cameraStatus, locationStatus] = await Promise.all([
-          services.settings.getSettings(),
+          services.settings.getSettings().catch(() => null),
           readSetupComplete(),
-          services.emergencyContact.listContacts(),
+          services.emergencyContact.listContacts().catch(() => null),
           services.permissions.getCameraStatus(),
           services.permissions.getLocationStatus(),
         ]);
         if (cancelled) return;
-        setVerbosity(settings.alertDetail);
+        if (settings) setVerbosity(settings.alertDetail);
         setSetupComplete(complete);
-        setContactName(contacts[0]?.name ?? "your contact");
+        if (contacts) setContactName(contacts[0]?.name ?? "your contact");
         setCamera(cameraStatus);
         setLocation(locationStatus);
       }

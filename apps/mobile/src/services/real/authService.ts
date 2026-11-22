@@ -126,10 +126,22 @@ export class RealAuthService implements AuthService {
   }
 
   async restoreSession(session: Session): Promise<void> {
-    const { error } = await supabaseClient().auth.setSession({
+    const client = supabaseClient();
+    const { error } = await client.auth.setSession({
       access_token: session.accessToken,
       refresh_token: session.refreshToken,
     });
     if (error) throw mapAuthError(error);
+    // setSession only reads the tokens and checks their own expiry time. It
+    // does not ask the server, so a deleted account or a session the server
+    // has cancelled (a password reset, "sign out other devices") still looks
+    // valid on the phone for up to an hour. Ask the server now, so launch
+    // can send the user to sign in instead of opening Home and failing on
+    // its first request. No signal maps to the "network" error, which the
+    // launch code treats as "keep the saved login".
+    const { data, error: userError } = await client.auth.getUser();
+    if (userError || !data.user) {
+      throw mapAuthError(userError ?? new Error("The saved login no longer matches an account."));
+    }
   }
 }
