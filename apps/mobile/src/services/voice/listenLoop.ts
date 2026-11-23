@@ -192,7 +192,8 @@ export class ListenLoop {
   private handleCapture(res: RecognizerResult): void {
     // Cue's own prompt ("Say the place you want to go to") heard in front of the answer is taken off.
     const recent = (this.opts.cueRecentlySaid ?? this.opts.cueIsSaying)();
-    const said = res.transcripts.map((t) => withoutEcho(t, recent));
+    const sayingNow = this.opts.cueIsSaying();
+    const said = res.transcripts.map((t) => withoutEcho(t, recent, sayingNow));
     // 2026-11-23 (found on the phone): with continuous listening Android often
     // sends only in-progress results and then ends without a final one, so the
     // answer was thrown away ("didn't hear"). Keep the latest in-progress text;

@@ -129,15 +129,25 @@ export class CommandGate {
  * go to", so it can return "say the place you want to go to bus stop". The
  * longest run of words at the start that Cue just said (at least two words,
  * or the whole phrase) is taken off.
+ *
+ * 2026-11-23 (found on the phone): a short answer that is ALL words Cue just
+ * said — "yes" after "Say yes, or tap it", "two" after "Say a number" — was
+ * taken for Cue's own voice and dropped. A whole answer of one or two words
+ * now counts as an echo only if Cue is saying it at this moment
+ * (`cueSayingNow`); a longer whole match (Cue's prompt picked up) still does.
  */
-export function withoutEcho(transcript: string, cueSaid: string | null): string {
+export function withoutEcho(transcript: string, cueSaid: string | null, cueSayingNow: string | null = cueSaid): string {
   const heard = transcript.trim().split(/\s+/).filter(Boolean);
   if (!cueSaid || !heard.length) return heard.join(" ");
   const cue = ` ${normalise(cueSaid)} `;
+  const now = cueSayingNow ? ` ${normalise(cueSayingNow)} ` : "";
   for (let n = heard.length; n >= 1; n--) {
     if (n < 2 && n < heard.length) break;
     const run = normalise(heard.slice(0, n).join(" "));
-    if (run && cue.includes(` ${run} `)) return heard.slice(n).join(" ");
+    if (!run || !cue.includes(` ${run} `)) continue;
+    const wholeShortAnswer = n === heard.length && n <= 2;
+    if (wholeShortAnswer && !now.includes(` ${run} `)) return heard.join(" ");
+    return heard.slice(n).join(" ");
   }
   return heard.join(" ");
 }

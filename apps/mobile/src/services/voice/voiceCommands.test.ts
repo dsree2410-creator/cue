@@ -72,4 +72,17 @@ describe("withoutEcho (step C)", () => {
   ])("%s → %s", (heard, place) => expect(withoutEcho(heard, PROMPT)).toBe(place));
 
   it("leaves everything when Cue said nothing", () => expect(withoutEcho("bus stop", null)).toBe("bus stop"));
+
+  // 2026-11-23, found on the phone: "yes" after "Say yes, or tap it, to go there." was dropped as Cue's echo.
+  const CHOOSE = "1 place found. 1. KFC, 800 metres. Say yes, or tap it, to go there.";
+  it("a short answer made of words Cue just said is kept once Cue has finished speaking", () => {
+    expect(withoutEcho("yes", CHOOSE, null)).toBe("yes");
+    expect(withoutEcho("one", "Say a number, or tap one, to go there.", null)).toBe("one");
+  });
+  it("…but is Cue's own voice while Cue is still saying it", () => {
+    expect(withoutEcho("yes", CHOOSE, CHOOSE)).toBe("");
+  });
+  it("Cue's whole prompt picked up after it finished is still an echo", () => {
+    expect(withoutEcho("say yes or tap it to go there", CHOOSE, null)).toBe("");
+  });
 });

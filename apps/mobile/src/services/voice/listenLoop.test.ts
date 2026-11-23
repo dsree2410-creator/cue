@@ -316,3 +316,24 @@ describe("ListenLoop — a spoken place with no final result (2026-11-23)", () =
     await expect(heard).resolves.toBeNull();
   });
 });
+
+
+describe("ListenLoop — choosing a result by voice (2026-11-23)", () => {
+  it("'yes' right after Cue said 'Say yes, or tap it' is the answer, not Cue's echo", async () => {
+    const fake = fakeRecognizer();
+    let saying: string | null = null;
+    const loop = new ListenLoop({
+      recognizer: fake.recognizer,
+      onCommand: () => {},
+      cueIsSaying: () => saying,
+      cueRecentlySaid: () => "1 place found. 1. KFC, 800 metres. Say yes, or tap it, to go there.",
+      setTimer: (fn) => fn,
+      clearTimer: () => {},
+    });
+    loop.resume();
+    saying = null; // the prompt has finished
+    const heard = loop.listenForText(8000);
+    fake.hear({ isFinal: true, transcripts: ["yes", "yas"] });
+    await expect(heard).resolves.toBe("yes");
+  });
+});
