@@ -6,10 +6,12 @@ import { Button } from "@/components/ds/Button.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { termsCopy } from "@/copy/index.ts";
+import { setTermsAgreed } from "@/state/termsAgreement.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 
-/** Terms of use and privacy notice, opened from Create account. Readable on screen, with TalkBack, or aloud by Cue. */
+/** Terms of use and privacy notice, opened from Create account and Sign in. Readable on screen, with TalkBack, or aloud by Cue.
+ * Ends with "I agree" / "I don't agree": without agreeing, nobody can create an account or sign in. */
 export default function TermsScreen() {
   const chrome = useAppChrome("terms");
   const speech = useSpeechController();
@@ -29,10 +31,14 @@ export default function TermsScreen() {
     }
   }
 
-  function back() {
+  // The user's decision, carried back to Create account or Sign in: neither
+  // goes ahead without "I agree".
+  function decide(agree: boolean) {
     speech.stopAll();
+    setTermsAgreed(agree);
+    speech.speak(agree ? termsCopy.agreedSpoken : termsCopy.disagreedSpoken, { interrupt: true });
     if (router.canGoBack()) router.back();
-    else router.replace("/signup");
+    else router.replace("/welcome");
   }
 
   const body = { fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.body, lineHeight: typography.fontSize.body * 1.55, color: colors.text.body };
@@ -64,8 +70,11 @@ export default function TermsScreen() {
         </View>
       ))}
 
-      <Button tone="primary" size="lg" fullWidth onPress={back}>
-        {termsCopy.back}
+      <Button tone="primary" size="lg" fullWidth onPress={() => decide(true)}>
+        {termsCopy.agree}
+      </Button>
+      <Button tone="outline" size="lg" fullWidth onPress={() => decide(false)}>
+        {termsCopy.disagree}
       </Button>
     </AppShell>
   );

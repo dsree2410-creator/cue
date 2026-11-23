@@ -53,6 +53,9 @@ class CueUsbCameraModule : Module() {
   private var permissionTimeout: Runnable? = null
   private var latest: Image? = null
   private var latestAt = 0L
+  /** Reused for the live preview, so drawing a frame doesn't allocate. */
+  private var previewBitmap: Bitmap? = null
+  private var packedBuffer: ByteBuffer? = null
 
   // Read from the JS thread by getStatus().
   @Volatile private var camera: UVCCamera? = null
@@ -67,6 +70,12 @@ class CueUsbCameraModule : Module() {
     Name("CueUsbCamera")
 
     Events("onChange")
+
+    // Live picture from the glasses camera (CueUsbCameraPreviewView).
+    View(CueUsbCameraPreviewView::class) {}
+
+    // Tells JS this build has the preview view (older builds don't).
+    Function("hasPreview") { true }
 
     Function("isSupported") {
       context.packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)
@@ -269,6 +278,7 @@ class CueUsbCameraModule : Module() {
           latest?.close()
           latest = image
           latestAt = SystemClock.elapsedRealtime()
+          drawPreview(image)
         }
       }, handler)
       cam.setPreviewDisplay(imageReader.surface)
@@ -317,6 +327,47 @@ class CueUsbCameraModule : Module() {
     latest = null
     reader?.close()
     reader = null
+    previewBitmap?.recycle()
+    previewBitmap = null
+    packedBuffer = null
+  }
+
+  /** Draw the frame on any preview view on screen. */
+  private fun drawPreview(image: Image) {
+    if (PreviewTargets.isEmpty) return
+    try {
+      val reuse = previewBitmap?.takeIf { it.width == image.width && it.height == image.height }
+      val bitmap = toBitmap(image, reuse)
+      previewBitmap = bitmap
+      PreviewTargets.draw(bitmap)
+    } catch (e: Exception) {
+      Log.w(TAG, "preview", e)
+    }
+  }
+
+  /** An RGBA_8888 frame as a bitmap (into `into` when given, same size). */
+  private fun toBitmap(image: Image, into: Bitmap? = null): Bitmap {
+    val width = image.width
+    val height = image.height
+    val plane = image.planes[0]
+    val src = plane.buffer
+    val rowStride = plane.rowStride
+    val rowBytes = width * 4
+    // Rows can be padded; copy just the pixels.
+    val needed = rowBytes * height
+    val packed = packedBuffer?.takeIf { it.capacity() == needed } ?: ByteBuffer.allocateDirect(needed).also { packedBuffer = it }
+    packed.clear()
+    for (y in 0 until height) {
+      src.limit(src.capacity())
+      src.position(y * rowStride)
+      src.limit(y * rowStride + rowBytes)
+      packed.put(src)
+    }
+    packed.rewind()
+    val bitmap = into ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    bitmap.copyPixelsFromBuffer(packed)
+    bitmap.setHasAlpha(false) // the 4th byte is padding, not transparency
+    return bitmap
   }
 
   /**
@@ -365,22 +416,7 @@ class CueUsbCameraModule : Module() {
     try {
       val width = image!!.width
       val height = image.height
-      val plane = image.planes[0]
-      val src = plane.buffer
-      val rowStride = plane.rowStride
-      val rowBytes = width * 4
-      // Rows can be padded; copy just the pixels.
-      val packed = ByteBuffer.allocateDirect(rowBytes * height)
-      for (y in 0 until height) {
-        src.limit(src.capacity())
-        src.position(y * rowStride)
-        src.limit(y * rowStride + rowBytes)
-        packed.put(src)
-      }
-      packed.rewind()
-      val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-      bitmap.copyPixelsFromBuffer(packed)
-      bitmap.setHasAlpha(false) // the 4th byte is padding, not transparency
+      val bitmap = toBitmap(image)
 
       val file = File(context.cacheDir, "cue-glasses-${UUID.randomUUID()}.jpg")
       FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out) }

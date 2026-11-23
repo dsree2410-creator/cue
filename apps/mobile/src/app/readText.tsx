@@ -5,7 +5,7 @@ import { Button } from "@/components/ds/Button.tsx";
 import { StatusAlert } from "@/components/ds/StatusAlert.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
-import { services } from "@/services/container.ts";
+import { askPermission } from "@/features/permissions/askPermission.ts";
 import { readCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
@@ -40,8 +40,7 @@ export default function ReadTextScreen() {
         speech.speak(readCopy.unavailable);
         return;
       }
-      const status = await services.permissions.getCameraStatus();
-      const granted = status === "granted" || (await services.permissions.requestCamera()) === "granted";
+      const granted = (await askPermission("camera", (line) => speech.speak(line, { interrupt: true }))) === "granted";
       if (cancelled) return;
       if (!granted) {
         setSetup("noCamera");

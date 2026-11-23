@@ -17,6 +17,12 @@ export const termsCopy = {
     "Please read these terms before you create a Cue account. By creating an account you agree to them. If you are under 18, a parent or guardian must agree to them for you.",
   readAloud: "Read aloud",
   back: "Back to create account",
+  checkbox: "I accept the terms and privacy notice",
+  agree: "I agree",
+  disagree: "I don't agree",
+  // Said on agreeing / not agreeing at the end of the terms.
+  agreedSpoken: "You agreed to the terms and privacy notice.",
+  disagreedSpoken: "You did not agree. You can't create an account or sign in to Cue without agreeing to the terms and privacy notice.",
   link: "Read the terms and privacy notice",
   opening: "Terms and privacy. Tap Read aloud to hear them, or swipe through the sections.",
   sections: [

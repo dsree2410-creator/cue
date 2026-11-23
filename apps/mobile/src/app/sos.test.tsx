@@ -104,6 +104,16 @@ describe("SosScreen", () => {
     await waitFor(() => expect(screen.getByText(sosCopy.noContactExplanation)).toBeTruthy());
   });
 
+  it("says so when the contacts can't be loaded, and Try again loads them", async () => {
+    const list = jest.spyOn(services.emergencyContact, "listContacts").mockRejectedValueOnce(new Error("offline"));
+    await renderSos();
+    await waitFor(() => expect(screen.getByText(sosCopy.loadFailed)).toBeTruthy());
+    await fireEvent.press(screen.getByText(sosCopy.tryAgain));
+    await waitFor(() => expect(screen.getByTestId("sos-target")).toBeTruthy());
+    expect(list.mock.calls.length).toBeGreaterThanOrEqual(2);
+    list.mockRestore();
+  });
+
   describe("several contacts, in priority order (PS7)", () => {
     const priya = { name: "Priya", relationship: "sister", phoneE164: "+919812345678", priority: 1 };
     const ravi = { name: "Ravi", relationship: "brother", phoneE164: "+919800000000", priority: 2 };

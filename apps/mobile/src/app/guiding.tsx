@@ -8,6 +8,7 @@ import { VoiceStatus } from "@/components/ds/VoiceStatus.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
+import { askPermission } from "@/features/permissions/askPermission.ts";
 import { activityLog, nowClock } from "@/state/activityLog.ts";
 import { formatAlert, type DetectedAlert, type FormattedAlert } from "@/speech/formatAlert.ts";
 import type { SavedPlaceRecord } from "@/services/contracts/backend.ts";
@@ -190,8 +191,7 @@ export default function GuidingScreen() {
 
       let cameraAllowed = false;
       if (ObstacleCamera) {
-        const status = await services.permissions.getCameraStatus();
-        cameraAllowed = status === "granted" || (await services.permissions.requestCamera()) === "granted";
+        cameraAllowed = (await askPermission("camera", (line) => speech.speak(line, { interrupt: true }))) === "granted";
       }
       if (cancelled) return;
       const nextMode: GuidingMode = cameraAllowed ? "camera" : "none";
@@ -201,8 +201,7 @@ export default function GuidingScreen() {
       if (nextMode === "none") speech.speak(mainCopy.cameraUnavailable, { priority: "turn" });
 
       // Directions from the phone's GPS and the Google route.
-      const locationStatus = await services.permissions.getLocationStatus();
-      const locationAllowed = locationStatus === "granted" || (await services.permissions.requestLocation()) === "granted";
+      const locationAllowed = (await askPermission("location", (line) => speech.speak(line, { interrupt: true }))) === "granted";
       if (cancelled) return;
       if (locationAllowed) await startRoute(found);
       else deliverDirection(routeCopy.locationDenied, "turn");

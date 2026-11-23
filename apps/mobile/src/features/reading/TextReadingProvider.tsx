@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { File } from "expo-file-system";
 import { QUIET_AFTER_STOP_MS } from "@/speech/SpeechController.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
-import { services } from "@/services/container.ts";
+import { askPermission } from "@/features/permissions/askPermission.ts";
 import { activityLog, nowClock } from "@/state/activityLog.ts";
 import { readCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
@@ -148,8 +148,7 @@ export function TextReadingProvider({ children }: { children: ReactNode }) {
     const source = lent.current[lent.current.length - 1];
     if (source) return run(() => withTimeout(source.takePhoto(), PHOTO_TIMEOUT_MS, "Taking a photo"));
 
-    const status = await services.permissions.getCameraStatus();
-    const granted = status === "granted" || (await services.permissions.requestCamera()) === "granted";
+    const granted = (await askPermission("camera", (line) => speech.speak(line, { interrupt: true }))) === "granted";
     if (!granted) throw new CameraRefused();
     const ready = new Promise<void>((resolve) => {
       cardReady.current = resolve;

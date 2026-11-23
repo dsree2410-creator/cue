@@ -8,7 +8,7 @@ import { decodeJpegToRgba } from "@/services/perception/decodeImage.ts";
 import { GEOMETRY } from "@/services/perception/geometry.ts";
 import { assessVisibility, type VisibilityReading } from "@/services/perception/visibility.ts";
 import { useOptionalTextReading } from "@/features/reading/TextReadingProvider.tsx";
-import { usbCamera } from "@/services/device/usbCamera.ts";
+import { UsbCameraPreview, usbCamera } from "@/services/device/usbCamera.ts";
 import {
   ObstacleAnnouncer,
   PERCEPTION_THRESHOLDS,
@@ -313,11 +313,13 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
   }, [cameraReady, glasses]);
 
   if (glasses) {
-    // No live picture from the glasses (it would cost battery for nobody to
-    // see); a sighted helper is told which camera is in use.
+    // Live picture from the glasses (for testing what the camera sees), with
+    // a label so a sighted helper knows which camera is in use. A build
+    // without the preview view shows just the label.
     return (
       <View style={[styles.frame, styles.glasses, style]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Text style={styles.glassesText}>Glasses camera</Text>
+        {UsbCameraPreview ? <UsbCameraPreview style={StyleSheet.absoluteFill} testID="glasses-preview" /> : null}
+        <Text style={[styles.glassesText, UsbCameraPreview ? styles.glassesLabel : null]}>Glasses camera</Text>
       </View>
     );
   }
@@ -358,4 +360,6 @@ const styles = StyleSheet.create({
   frame: { overflow: "hidden", borderRadius: 12, backgroundColor: "#000" },
   glasses: { alignItems: "center", justifyContent: "center" },
   glassesText: { color: "#fff", fontSize: 16 },
+  // Over the live picture: small, in a corner, on a dark chip so it reads on any scene.
+  glassesLabel: { position: "absolute", top: 8, left: 8, fontSize: 13, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: "rgba(0,0,0,0.6)", overflow: "hidden" },
 });

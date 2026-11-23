@@ -8,12 +8,13 @@ import { Badge } from "@/components/ds/Badge.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
+import { askPermission, permissionStatus, type PermissionKind } from "@/features/permissions/askPermission.ts";
 import type { PermissionStatus } from "@/services/contracts/device.ts";
 import { setupCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 
-type PermissionKey = "camera" | "mic" | "location";
+type PermissionKey = PermissionKind;
 
 const PERMISSION_ICONS = { camera: "camera", mic: "mic", location: "map-pin" } as const;
 
@@ -41,16 +42,17 @@ export default function PermissionsScreen() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const [camera, mic, location] = await Promise.all([
-        services.permissions.getCameraStatus(),
-        services.permissions.getMicrophoneStatus(),
-        services.permissions.getLocationStatus(),
-      ]);
+      const [camera, mic, location] = await Promise.all([permissionStatus("camera"), permissionStatus("mic"), permissionStatus("location")]);
       if (!cancelled) setStatuses({ camera, mic, location });
     }
     void load();
+    // Back from Android Settings: show what Android says now.
+    const unsubscribe = services.appLifecycle.addStateListener((state) => {
+      if (state === "active") void load();
+    });
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, []);
 
@@ -62,17 +64,20 @@ export default function PermissionsScreen() {
       await services.permissions.openAppSettings();
       return;
     }
-    const next =
-      key === "camera" ? await services.permissions.requestCamera() : key === "mic" ? await services.permissions.requestMicrophone() : await services.permissions.requestLocation();
+    const next = await askPermission(key, (line) => speech.speak(line, { interrupt: true }));
     setStatuses((s) => ({ ...s, [key]: next }));
-    speech.speak(isGranted(next) ? setupCopy.permissionGranted(title) : setupCopy.permissionTurnedOff(title));
+    // Android's own answer, never assumed. (When Android won't ask, Settings opened instead.)
+    if (next !== "permanently_denied") speech.speak(isGranted(next) ? setupCopy.permissionGranted(title) : setupCopy.permissionTurnedOff(title));
   }
 
   async function permsNext() {
     if (!allGranted) {
-      const next = await services.permissions.requestLocation();
-      setStatuses((s) => ({ ...s, location: next }));
-      speech.speak(setupCopy.locationGranted);
+      // Ask for each one still missing, in turn, and say what Android answered.
+      for (const key of ["camera", "mic", "location"] as const) {
+        if (isGranted(statuses[key])) continue;
+        await togglePermission(key);
+        if (!isGranted(await permissionStatus(key))) return;
+      }
       return;
     }
     speech.speak(setupCopy.stepTwoAim);
@@ -117,7 +122,7 @@ export default function PermissionsScreen() {
 
       <View style={{ marginTop: "auto", gap: 12 }}>
         <Button tone="primary" size="lg" fullWidth onPress={permsNext}>
-          {allGranted ? "Continue" : "Allow location"}
+          {allGranted ? "Continue" : "Allow permissions"}
         </Button>
         <Button tone="ghost" size="md" fullWidth onPress={skipForNow}>
           Skip for now

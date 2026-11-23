@@ -66,6 +66,10 @@ export const sosCopy = {
   spokenCalling: (contactName: string) => `Calling ${contactName} now.`,
 
   noContactExplanation: "You don't have an emergency contact yet. Add one to use SOS.",
+  addContact: "Add an emergency contact",
+  // The contacts are stored on Cue's server; without them SOS can't call anyone.
+  loadFailed: "Cue couldn't load your emergency contacts, so it can't call them. Check the internet and tap Try again, or call from your phone.",
+  tryAgain: "Try again",
 
   // PS6: Guiding opens SOS on its own when the camera cannot see (dark, dim
   // or blocked). The warning is spoken first, then the countdown starts;

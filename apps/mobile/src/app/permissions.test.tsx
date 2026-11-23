@@ -24,7 +24,7 @@ describe("PermissionsScreen", () => {
   it("shows all three permissions as Needed before anything is granted", async () => {
     await renderPermissions();
     await waitFor(() => expect(screen.getAllByText("Needed")).toHaveLength(3));
-    expect(screen.getByText("Allow location")).toBeTruthy();
+    expect(screen.getByText("Allow permissions")).toBeTruthy();
   });
 
   it("requests the camera permission when its row is tapped and shows Granted on success", async () => {

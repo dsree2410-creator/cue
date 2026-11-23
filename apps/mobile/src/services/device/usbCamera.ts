@@ -1,5 +1,6 @@
-import { Platform } from "react-native";
-import { requireOptionalNativeModule } from "expo";
+import type { ComponentType } from "react";
+import { Platform, type ViewProps } from "react-native";
+import { requireNativeView, requireOptionalNativeModule } from "expo";
 
 // The camera clipped to the user's glasses, plugged into the phone's USB-C
 // port (native side: modules/cue-usb-camera). Only in a Cue build that
@@ -52,3 +53,19 @@ function load(): UsbCamera | null {
 }
 
 export const usbCamera: UsbCamera | null = load();
+
+/** Live picture from the glasses camera, drawn while the camera is open (for testing what it sees).
+ * Null in a build without the preview view (made before it was added): the screen shows a plain box. */
+function loadPreview(): ComponentType<ViewProps> | null {
+  if (!usbCamera) return null;
+  try {
+    // Builds from before the preview have no hasPreview().
+    const native = requireOptionalNativeModule<{ hasPreview?: () => boolean }>("CueUsbCamera");
+    if (typeof native?.hasPreview !== "function" || !native.hasPreview()) return null;
+    return requireNativeView<ViewProps>("CueUsbCamera");
+  } catch {
+    return null;
+  }
+}
+
+export const UsbCameraPreview: ComponentType<ViewProps> | null = loadPreview();

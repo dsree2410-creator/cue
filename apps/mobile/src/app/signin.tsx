@@ -11,6 +11,8 @@ import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import { AuthError } from "@/services/contracts/auth.ts";
 import { authCopy } from "@/copy/index.ts";
+import { TermsAgreement } from "@/features/terms/TermsAgreement.tsx";
+import { setTermsAgreed, termsAgreed } from "@/state/termsAgreement.ts";
 import { isValidEmail } from "@/lib/validation.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
@@ -37,6 +39,7 @@ export default function SigninScreen() {
   async function submitSignin() {
     if (!isValidEmail(email)) return fail(authCopy.errors.emailOnAccount);
     if (password.length < 8) return fail(authCopy.errors.passwordTooShort);
+    if (!termsAgreed()) return fail(authCopy.errors.termsRequiredSignin);
 
     setError("");
     setSubmitting(true);
@@ -46,6 +49,7 @@ export default function SigninScreen() {
         await services.sessionStorage.save(session);
       }
       setPassword("");
+      setTermsAgreed(false); // the next sign-in (after signing out) asks again
       speech.speak(authCopy.signedIn);
       router.replace("/home");
     } catch (e) {
@@ -97,6 +101,7 @@ export default function SigninScreen() {
       {error ? <StatusAlert tone="danger" title={authCopy.alertTitles.signupOrSigninOrForgot} detail={error} chevron={false} /> : null}
 
       <Checkbox label="Keep me signed in" checked={keepSignedIn} onChange={setKeepSignedIn} />
+      <TermsAgreement />
 
       <View style={{ marginTop: "auto", gap: 12 }}>
         <Button tone="primary" size="lg" fullWidth onPress={submitSignin} disabled={submitting}>

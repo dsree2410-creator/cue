@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "reac
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { CameraView } from "expo-camera";
 import { GUIDE_INSET, type Size } from "@/services/perception/guide.ts";
-import { usbCamera } from "@/services/device/usbCamera.ts";
+import { UsbCameraPreview, usbCamera } from "@/services/device/usbCamera.ts";
 import { GlassesCameraController, type GlassesState } from "@/features/guiding/glassesCamera.ts";
 
 // The camera for text recognition (PS9): a preview plus one silent photo on
@@ -64,8 +64,9 @@ export function TextCamera({ ref, onReady, onError, style }: TextCameraProps) {
       if (glassesOpen && usbCamera) {
         try {
           const photo = await usbCamera.takePhoto(GLASSES_READ_QUALITY);
-          // No preview on screen: the guide box is found in the whole picture.
-          return { uri: photo.uri, view: undefined };
+          // With the live preview, the guide box is placed exactly as on the
+          // phone camera's preview; without it, it's found in the whole picture.
+          return { uri: photo.uri, view: UsbCameraPreview ? view.current : undefined };
         } catch (err) {
           // Back to the phone camera; the next reading uses it.
           controller.current?.reportBroken(err instanceof Error ? err.message : String(err));
@@ -78,11 +79,21 @@ export function TextCamera({ ref, onReady, onError, style }: TextCameraProps) {
   }));
 
   if (glassesOpen) {
-    // No live picture from the glasses (it would cost battery for nobody to
-    // see); a sighted helper is told which camera is in use.
+    // Live picture from the glasses (when this build has it), the same guide
+    // box as the phone camera, and a label saying which camera is in use.
     return (
-      <View style={[styles.frame, styles.glasses, style]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="text-camera-glasses">
-        <Text style={styles.glassesText}>Glasses camera</Text>
+      <View
+        style={[styles.frame, styles.glasses, style]}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+        testID="text-camera-glasses"
+        onLayout={(e) => {
+          view.current = { width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height };
+        }}
+      >
+        {UsbCameraPreview ? <UsbCameraPreview style={StyleSheet.absoluteFill} /> : null}
+        <Text style={[styles.glassesText, UsbCameraPreview ? styles.glassesLabel : null]}>Glasses camera</Text>
+        <View pointerEvents="none" style={styles.guide} />
       </View>
     );
   }
@@ -115,4 +126,6 @@ const styles = StyleSheet.create({
   guide: { position: "absolute", top: INSET, bottom: INSET, left: INSET, right: INSET, borderWidth: 2, borderColor: "rgba(255,255,255,0.85)", borderRadius: 12 },
   glasses: { alignItems: "center", justifyContent: "center" },
   glassesText: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  // Over the live picture: small, in a corner, on a dark chip so it reads on any scene.
+  glassesLabel: { position: "absolute", top: 8, left: 8, fontSize: 13, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: "rgba(0,0,0,0.6)", overflow: "hidden" },
 });

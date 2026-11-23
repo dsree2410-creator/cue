@@ -10,6 +10,7 @@ import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useExitOnDoubleBack } from "@/navigation/useExitOnDoubleBack.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
+import { askPermission } from "@/features/permissions/askPermission.ts";
 import { readSetupComplete } from "@/navigation/setupGate.ts";
 import { mainCopy, readCopy } from "@/copy/index.ts";
 import type { PermissionStatus } from "@/services/contracts/device.ts";
@@ -54,8 +55,14 @@ export default function HomeScreen() {
         setLocation(locationStatus);
       }
       void load();
+      // Back from Android Settings (or anywhere else): show what Android says
+      // now, e.g. a camera "Only this time" grant that has since expired.
+      const unsubscribe = services.appLifecycle.addStateListener((state) => {
+        if (state === "active") void load();
+      });
       return () => {
         cancelled = true;
+        unsubscribe();
       };
     }, []),
   );
@@ -75,12 +82,8 @@ export default function HomeScreen() {
       speech.speak(kind === "camera" ? mainCopy.cameraAllowed : mainCopy.locationAllowed, { interrupt: true });
       return;
     }
-    if (current === "permanently_denied") {
-      speech.speak(mainCopy.openSettingsToAllow, { interrupt: true });
-      await services.permissions.openAppSettings();
-      return;
-    }
-    const next = kind === "camera" ? await services.permissions.requestCamera() : await services.permissions.requestLocation();
+    // Android's popup; if Android won't show it any more, Cue's settings page opens.
+    const next = await askPermission(kind, (line) => speech.speak(line, { interrupt: true }));
     if (kind === "camera") setCamera(next);
     else setLocation(next);
   }

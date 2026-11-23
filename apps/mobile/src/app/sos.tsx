@@ -3,6 +3,7 @@ import { Animated, Pressable, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
 import { Icon } from "@/components/ds/Icon.tsx";
+import { Button } from "@/components/ds/Button.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { useReducedMotion } from "@/theme/useReducedMotion.ts";
@@ -67,8 +68,42 @@ export default function SosScreen() {
 
   const chrome = useAppChrome("sos", { sosState: phase.kind });
 
+  // The contacts come from the server. If they can't be loaded, say so
+  // (before, the screen silently did nothing on a hold), and try again when
+  // asked or when Cue comes back to the foreground.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const contactsRef = useRef(contacts);
   useEffect(() => {
-    services.emergencyContact.listContacts().then(setContacts).catch(() => undefined);
+    contactsRef.current = contacts;
+  });
+  const loading = useRef(false);
+  function loadContacts(): Promise<void> {
+    if (loading.current) return Promise.resolve();
+    loading.current = true;
+    return services.emergencyContact
+      .listContacts()
+      .then(
+        (list) => {
+          setLoadFailed(false);
+          setContacts(list);
+          if (list.length === 0) speech.speak(sosCopy.noContactExplanation, { priority: "emergency" });
+        },
+        () => {
+          setLoadFailed(true);
+          speech.speak(sosCopy.loadFailed, { priority: "emergency" });
+        },
+      )
+      .finally(() => {
+        loading.current = false;
+      });
+  }
+  useEffect(() => {
+    void loadContacts();
+    const unsubscribe = services.appLifecycle.addStateListener((state) => {
+      if (state === "active" && contactsRef.current === undefined) void loadContacts();
+    });
+    return unsubscribe;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function goBack() {
@@ -295,15 +330,27 @@ export default function SosScreen() {
           ? sosCopy.lowVision.holdLabel
           : sosCopy.holdLabel.idleOrArmed;
 
-  if (contact === null) {
+  if (contact === null || (contact === undefined && loadFailed)) {
+    const failed = contact === undefined;
     return (
       <AppShell {...chrome} scroll={false}>
         <View
-          testID="sos-panel-empty"
+          testID={failed ? "sos-panel-failed" : "sos-panel-empty"}
           style={{ flex: 1, borderRadius: 20, backgroundColor: SOS_PANEL_BG, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 }}
         >
           <Icon name="phone" size={40} color={SOS_TEXT} />
-          <Text style={{ fontFamily: typography.fontFamily.body, fontSize: 17, lineHeight: 17 * 1.5, color: SOS_TEXT, textAlign: "center" }}>{sosCopy.noContactExplanation}</Text>
+          <Text style={{ fontFamily: typography.fontFamily.body, fontSize: 17, lineHeight: 17 * 1.5, color: SOS_TEXT, textAlign: "center" }}>
+            {failed ? sosCopy.loadFailed : sosCopy.noContactExplanation}
+          </Text>
+          {failed ? (
+            <Button tone="primary" size="lg" fullWidth onPress={() => void loadContacts()}>
+              {sosCopy.tryAgain}
+            </Button>
+          ) : (
+            <Button tone="primary" size="lg" fullWidth onPress={() => router.push("/emergencyContact")}>
+              {sosCopy.addContact}
+            </Button>
+          )}
         </View>
       </AppShell>
     );

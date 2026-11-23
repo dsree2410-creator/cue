@@ -65,8 +65,10 @@ export default function SettingsScreen() {
   }
 
   async function signOut() {
-    await services.auth.signOut();
-    await services.sessionStorage.clear();
+    // Sign out on this phone even if the server can't be reached: the saved
+    // login is forgotten either way.
+    await services.auth.signOut().catch(() => undefined);
+    await services.sessionStorage.clear().catch(() => undefined);
     router.replace("/welcome");
   }
 

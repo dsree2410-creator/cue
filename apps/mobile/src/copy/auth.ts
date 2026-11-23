@@ -41,6 +41,7 @@ export const authCopy = {
     emailOnAccount: "Enter the email address on your account.",
     passwordTooShort: "Your password is at least 8 characters.",
     termsRequired: "Accept the terms to create an account.",
+    termsRequiredSignin: "Accept the terms and privacy notice to sign in.",
     codeIncomplete: "Enter all 6 digits from the email.",
     currentPasswordRequired: "Enter your current password first.",
   },

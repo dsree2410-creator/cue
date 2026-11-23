@@ -8,6 +8,7 @@ import VerifyEmailScreen from "./verifyEmail.tsx";
 import { authCopy, termsCopy, verifyEmailCopy } from "@/copy/index.ts";
 import { services } from "@/services/container.ts";
 import { MockAuthService } from "@/test/fakes/authService.ts";
+import { setTermsAgreed, termsAgreed } from "@/state/termsAgreement.ts";
 
 // The container's `auth` is a real MockAuthService — its default 250ms
 // simulated latency is only useful to exercise a real loading state, which
@@ -25,6 +26,8 @@ function renderSignup() {
 }
 
 beforeEach(() => auth.__reset());
+
+beforeEach(() => setTermsAgreed(false));
 
 describe("SignupScreen", () => {
   it("rejects a name shorter than 2 characters", async () => {
@@ -115,9 +118,27 @@ describe("SignupScreen: terms, and checking the email is real (final submission)
     await waitFor(() => expect(utils.getPathname()).toBe("/terms"));
     for (const section of termsCopy.sections) expect(screen.getByText(section.heading)).toBeTruthy();
     expect(screen.getByText(/Cue never tells you that a road or crossing is safe/)).toBeTruthy();
-    await fireEvent.press(screen.getByText(termsCopy.back));
+    await fireEvent.press(screen.getByText(termsCopy.agree));
     await waitFor(() => expect(utils.getPathname()).toBe("/signup"));
     expect(screen.getByDisplayValue("Asha Rao")).toBeTruthy();
+    // "I agree" ticks the box on Create account.
+    expect(termsAgreed()).toBe(true);
+  });
+
+  it("I don't agree: comes back unticked, and the account isn't created", async () => {
+    const signUp = jest.spyOn(services.auth, "signUp");
+    const utils = await renderSignup();
+    await fireEvent.changeText(screen.getByLabelText("Your name"), "Asha Rao");
+    await fireEvent.changeText(screen.getByLabelText("Email"), "asha.rao@gmail.com");
+    await fireEvent.changeText(screen.getByLabelText("Password"), "Password1");
+    await fireEvent.press(screen.getByText(termsCopy.link));
+    await waitFor(() => expect(utils.getPathname()).toBe("/terms"));
+    await fireEvent.press(screen.getByText(termsCopy.disagree));
+    await waitFor(() => expect(utils.getPathname()).toBe("/signup"));
+    expect(termsAgreed()).toBe(false);
+    await fireEvent.press(screen.getByText("Create account and continue"));
+    expect(screen.getByText(authCopy.errors.termsRequired)).toBeTruthy();
+    expect(signUp).not.toHaveBeenCalled();
   });
 
   it("refuses an email whose domain doesn't exist, and offers the likely fix", async () => {

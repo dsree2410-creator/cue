@@ -6,6 +6,7 @@ import HomeScreen from "./home.tsx";
 import { authCopy } from "@/copy/index.ts";
 import { services } from "@/services/container.ts";
 import { MockAuthService } from "@/test/fakes/authService.ts";
+import { setTermsAgreed, termsAgreed } from "@/state/termsAgreement.ts";
 
 const auth = services.auth as unknown as MockAuthService;
 auth.__setLatencyMs(0);
@@ -14,7 +15,37 @@ function renderSignin() {
   return renderRoute({ signin: SigninScreen, forgot: ForgotScreen, home: HomeScreen }, { initialUrl: "/signin" });
 }
 
-beforeEach(() => auth.__reset());
+beforeEach(() => {
+  auth.__reset();
+  // Signing in needs the terms accepted; tests below that aren't about terms start accepted.
+  setTermsAgreed(true);
+});
+
+describe("SigninScreen: terms and privacy notice", () => {
+  it("won't sign in until the terms are accepted", async () => {
+    setTermsAgreed(false);
+    const signIn = jest.spyOn(services.auth, "signIn");
+    await renderSignin();
+    await fireEvent.changeText(screen.getByLabelText("Email"), "asha.kumar@gmail.com");
+    await fireEvent.changeText(screen.getByLabelText("Password"), "Password1");
+    await fireEvent.press(screen.getByRole("button", { name: "Sign in" }));
+    expect(screen.getByText(authCopy.errors.termsRequiredSignin)).toBeTruthy();
+    expect(signIn).not.toHaveBeenCalled();
+    signIn.mockRestore();
+  });
+
+  it("signs in once the terms checkbox is ticked, and asks again next time", async () => {
+    setTermsAgreed(false);
+    const utils = await renderSignin();
+    await fireEvent.changeText(screen.getByLabelText("Email"), "asha.kumar@gmail.com");
+    await fireEvent.changeText(screen.getByLabelText("Password"), "Password1");
+    await fireEvent.press(screen.getByLabelText("I accept the terms and privacy notice"));
+    await fireEvent.press(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(utils.getPathname()).toBe("/home"));
+    expect(termsAgreed()).toBe(false);
+    await services.sessionStorage.clear();
+  });
+});
 
 describe("SigninScreen", () => {
   afterEach(async () => {

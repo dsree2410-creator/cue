@@ -4,14 +4,15 @@ import { router } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
 import { Button } from "@/components/ds/Button.tsx";
 import { Input } from "@/components/ds/Input.tsx";
-import { Checkbox } from "@/components/ds/Checkbox.tsx";
 import { StatusAlert } from "@/components/ds/StatusAlert.tsx";
 import { PasswordRequirementsCard } from "@/components/auth/PasswordRequirementsCard.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
 import { AuthError } from "@/services/contracts/auth.ts";
-import { authCopy, termsCopy, verifyEmailCopy } from "@/copy/index.ts";
+import { authCopy, verifyEmailCopy } from "@/copy/index.ts";
+import { TermsAgreement } from "@/features/terms/TermsAgreement.tsx";
+import { useTermsAgreed } from "@/state/termsAgreement.ts";
 import { signupPasswordRules } from "@/copy/passwordRules.ts";
 import { isValidEmail } from "@/lib/validation.ts";
 import { typography } from "@/theme/typography.ts";
@@ -25,7 +26,7 @@ export default function SignupScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [agree, setAgree] = useState(false);
+  const agree = useTermsAgreed();
   const [error, setError] = useState("");
   // The instant email check: a corrected address to offer, if the domain looked like a typo.
   const [suggestion, setSuggestion] = useState<string | null>(null);
@@ -135,19 +136,7 @@ export default function SignupScreen() {
 
       <PasswordRequirementsCard rules={signupPasswordRules} password={password} />
 
-      <Button
-        tone="ghost"
-        size="md"
-        fullWidth
-        icon="info"
-        onPress={() => {
-          speech.stopAll();
-          router.push("/terms");
-        }}
-      >
-        {termsCopy.link}
-      </Button>
-      <Checkbox label="I accept the terms and privacy notice" checked={agree} onChange={setAgree} />
+      <TermsAgreement />
 
       {error ? <StatusAlert tone="danger" title={authCopy.alertTitles.signupOrSigninOrForgot} detail={error} chevron={false} /> : null}
       {suggestion ? (
