@@ -1479,3 +1479,4 @@ Tests: announcer (2 new), speech expiry (1), Guiding turn/obstacle order (update
 - Manifest: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`; `FOREGROUND_SERVICE` removed from `blockedPermissions` (it was blocked).
 - **Needs a new EAS build.** An older build has no module: Guiding then stops when backgrounded, as before.
 - Tests: `guidingBackground.test.tsx` (3), `doors.test.ts` (8). Full suite passes.
+- **Verified here (2026-11-23):** an Android project generated with `expo prebuild` and the Android SDK 36: `:cue-background:compileDebugKotlin` and `:cue-usb-camera:compileDebugKotlin` (with the live-preview view) both compile, and the merged app manifest has the `CueGuidingService` (type location), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` and `POST_NOTIFICATIONS`, and no background-location or all-files permission. A full APK was not built here; not run on a phone.
