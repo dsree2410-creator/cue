@@ -21,6 +21,8 @@ import type { ObstacleCameraStatus } from "@/features/guiding/ObstacleCamera.tsx
 import { describeScene, isCriticalHazard, type SeenObject } from "@/services/perception/obstacles.ts";
 import { VisibilityMonitor } from "@/services/perception/visibility.ts";
 import { usbCamera } from "@/services/device/usbCamera.ts";
+import { backgroundGuiding } from "@/services/device/backgroundGuiding.ts";
+import { readDoorDetection } from "@/state/doorDetection.ts";
 import { GlassesCameraController, type GlassesState } from "@/features/guiding/glassesCamera.ts";
 import { RouteGuidance, type GuidanceState } from "@/features/navigation/RouteGuidance.ts";
 import { findDestination } from "@/features/navigation/searchDestination.ts";
@@ -78,6 +80,27 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
   const [glasses, setGlasses] = useState<GlassesState>({ kind: "absent" });
   const glassesController = useRef<GlassesCameraController | null>(null);
   const glassesInUse = glasses.kind === "open";
+  // Cue in the background while guiding (2026-11-23): directions continue; the phone
+  // camera can't run then, so its detection pauses; the glasses camera keeps going.
+  const [cameraPaused, setCameraPausedState] = useState(false);
+  const cameraPausedRef = useRef(false);
+  const setCameraPaused = (paused: boolean) => {
+    cameraPausedRef.current = paused;
+    setCameraPausedState(paused);
+  };
+  const backgrounded = useRef(false);
+  // Door detection (Settings): CLIP's door check alongside obstacle detection.
+  const [doorsOn, setDoorsOn] = useState(false);
+  const [doorProgress, setDoorProgress] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void readDoorDetection().then((on) => {
+      if (!cancelled) setDoorsOn(on);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   // Navigation step A: real turn-by-turn directions from GPS.
   const guidance = useRef<RouteGuidance | null>(null);
   const [route, setRoute] = useState<GuidanceState | null>(null);
@@ -163,6 +186,12 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
     if (mode !== "camera" || !usbCamera) return;
     const controller = new GlassesCameraController(usbCamera, (state, event) => {
       setGlasses(state);
+      // In the background only the glasses can see: without them, pause and say so.
+      if (backgrounded.current && state.kind !== "open" && state.kind !== "opening") {
+        setCameraPaused(true);
+        if (event === "disconnected" || event === "failed") speech.speak(mainCopy.backgroundGlassesLost, { priority: "danger" });
+        return;
+      }
       if (event === "connected") speech.speak(mainCopy.glassesConnected, { priority: "turn" });
       else if (event === "disconnected") speech.speak(mainCopy.glassesDisconnected, { priority: "danger" });
       else if (event === "failed") speech.speak(mainCopy.glassesFailed, { priority: "danger" });
@@ -229,8 +258,17 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
       // Directions from the phone's GPS and the Google route.
       const locationAllowed = (await askPermission("location", (line) => speech.speak(line, { interrupt: true }))) === "granted";
       if (cancelled) return;
-      if (locationAllowed) await startRoute(found);
-      else deliverDirection(routeCopy.locationDenied, "turn");
+      if (!locationAllowed) {
+        deliverDirection(routeCopy.locationDenied, "turn");
+        return;
+      }
+      // Keeps directions (and the glasses camera) going if Cue goes to the background.
+      await backgroundGuiding.start(mainCopy.backgroundNotifyTitle, mainCopy.backgroundNotifyText(found.label));
+      if (cancelled) {
+        void backgroundGuiding.stop();
+        return;
+      }
+      await startRoute(found);
     }
 
     async function startRoute(destination: SavedPlaceRecord) {
@@ -258,7 +296,26 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
     // losing focus stops it outright rather than letting it run unseen.
     services.keepAwake.activate(KEEP_AWAKE_TAG);
     const unsubscribeLifecycle = services.appLifecycle.addStateListener((state) => {
-      if (state !== "active" && (modeRef.current !== "pending" || guidance.current)) {
+      // Back on screen after guiding carried on in the background.
+      if (state === "active") {
+        if (backgrounded.current) {
+          backgrounded.current = false;
+          if (cameraPausedRef.current && modeRef.current === "camera") speech.speak(mainCopy.backgroundCameraBack, { priority: "turn" });
+          setCameraPaused(false);
+        }
+        return;
+      }
+      // Guiding with the background service running: keep going (2026-11-23).
+      if (!obstaclesOnly && backgroundGuiding.isRunning() && guidance.current) {
+        if (backgrounded.current) return;
+        backgrounded.current = true;
+        const glassesOpen = glassesController.current?.current.kind === "open";
+        if (modeRef.current === "camera" && !glassesOpen) setCameraPaused(true);
+        const line = modeRef.current !== "camera" ? mainCopy.backgroundDirectionsOnly : glassesOpen ? mainCopy.backgroundGlasses : mainCopy.backgroundNoCamera;
+        speech.speak(line, { priority: "danger" });
+        return;
+      }
+      if (modeRef.current !== "pending" || guidance.current) {
         modeRef.current = "pending";
         stopRoute();
         speech.speak(obstaclesOnly ? mainCopy.detectBackgrounded : mainCopy.guidingBackgrounded, { priority: "danger" });
@@ -272,6 +329,7 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
       stopRoute();
       // Leaving by any route (back, a tab, SOS): nothing from the camera or route is said afterwards.
       speech.cancelAutomatic();
+      void backgroundGuiding.stop();
       unsubscribeLifecycle();
       services.keepAwake.deactivate(KEEP_AWAKE_TAG);
     };
@@ -334,6 +392,7 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
     setMode("pending");
     stopRoute();
     speech.cancelAutomatic();
+    void backgroundGuiding.stop();
     speech.speak(obstaclesOnly ? mainCopy.detectStopped : mainCopy.guidingStopped, { interrupt: true });
     router.replace("/home");
   }
@@ -420,10 +479,13 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
         {mode === "camera" && ObstacleCamera ? (
           <View style={{ gap: 6 }}>
             <ObstacleCamera
-              active
+              active={!cameraPaused}
               source={glassesInUse ? "glasses" : "phone"}
               style={{ height: CAMERA_PREVIEW_HEIGHT }}
               onObstacle={deliverAlert}
+              doors={doorsOn}
+              onDoor={(direction) => deliverAlert({ kind: "obstacle", label: "Door", direction })}
+              onDoorProgress={setDoorProgress}
               onFrame={(seen, at) => {
                 latestFrame.current = { seen, at };
                 const items = describeScene(seen);
@@ -453,6 +515,11 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
                     ? mainCopy.glassesOn(glasses.name)
                     : mainCopy.cameraOn}
             </Text>
+            {doorsOn && doorProgress !== null ? (
+              <Text testID="guiding-door-progress" style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}>
+                {mainCopy.doorsLoading(Math.round(doorProgress * 100))}
+              </Text>
+            ) : null}
             {visionLow && cameraStatus.kind === "ready" ? (
               <Text
                 testID="guiding-camera-vision-low"

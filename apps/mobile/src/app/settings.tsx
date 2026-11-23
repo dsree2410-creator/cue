@@ -3,6 +3,8 @@ import { Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { AppShell } from "@/components/chrome/AppShell.tsx";
 import { ListRow } from "@/components/ds/ListRow.tsx";
+import { Badge } from "@/components/ds/Badge.tsx";
+import { readDoorDetection, writeDoorDetection } from "@/state/doorDetection.ts";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
@@ -64,6 +66,26 @@ export default function SettingsScreen() {
     speech.speak(mainCopy.alertDetailSet(label, example));
   }
 
+  // Door detection: on this phone only (it decides a 350 MB download).
+  const [doorsOn, setDoorsOn] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void readDoorDetection().then((on) => {
+        if (!cancelled) setDoorsOn(on);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
+  async function toggleDoors() {
+    const next = !doorsOn;
+    setDoorsOn(next);
+    await writeDoorDetection(next).catch(() => undefined);
+    speech.speak(next ? mainCopy.doorsTurnedOn : mainCopy.doorsTurnedOff, { interrupt: true });
+  }
+
   async function signOut() {
     // Sign out on this phone even if the server can't be reached: the saved
     // login is forgotten either way.
@@ -114,6 +136,18 @@ export default function SettingsScreen() {
         })}
       </View>
       <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}>{mainCopy.verbosityHint}</Text>
+
+      <View style={{ borderWidth: 1, borderColor: colors.border.subtle, borderRadius: 16, backgroundColor: colors.surface.card, overflow: "hidden" }}>
+        <ListRow
+          icon="scan-line"
+          tone={doorsOn ? "teal" : "amber"}
+          title={mainCopy.doorsTitle}
+          detail={doorsOn ? mainCopy.doorsOnDetail : mainCopy.doorsOffDetail}
+          chevron={false}
+          trailing={<Badge tone={doorsOn ? "safe" : "warning"}>{doorsOn ? "On" : "Off"}</Badge>}
+          onPress={() => void toggleDoors()}
+        />
+      </View>
 
 
       <Text

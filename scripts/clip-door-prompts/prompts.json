@@ -1,0 +1,12 @@
+{
+  "door": ["a photo of a door", "a photo of a closed door", "a photo of an open door", "a photo of a doorway", "a photo of a door in a room", "a photo of a front door of a house"],
+  "wall": ["a photo of a plain wall", "a photo of a wall in a room"],
+  "cupboard": ["a photo of a cupboard", "a photo of a wardrobe", "a photo of a cabinet"],
+  "window": ["a photo of a window"],
+  "room": ["a photo of a room", "a photo of a living room", "a photo of a bedroom", "a photo of a kitchen"],
+  "corridor": ["a photo of a hallway", "a photo of a corridor"],
+  "outdoors": ["a photo of a street", "a photo of a road", "a photo of a footpath", "a photo of a building outside"],
+  "furniture": ["a photo of a table", "a photo of a chair", "a photo of a sofa", "a photo of a bed"],
+  "floor": ["a photo of a floor", "a photo of a ceiling"],
+  "people": ["a photo of a person"]
+}

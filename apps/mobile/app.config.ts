@@ -68,6 +68,12 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       "android.permission.REQUEST_INSTALL_PACKAGES",
       "android.permission.INTERNET",
       "android.permission.ACCESS_NETWORK_STATE",
+      // Guiding with Cue in the background (2026-11-23, modules/cue-background):
+      // a "location" foreground service and its notification. No "all the
+      // time" location permission: the service is started while Cue is on screen.
+      "android.permission.FOREGROUND_SERVICE",
+      "android.permission.FOREGROUND_SERVICE_LOCATION",
+      "android.permission.POST_NOTIFICATIONS",
     ],
     blockedPermissions: [
       "android.permission.BLUETOOTH",
@@ -81,9 +87,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
       // Added by the glasses camera's USB library (modules/cue-usb-camera);
-      // Cue never stores files outside its own cache or runs a foreground service.
+      // Cue never stores files outside its own cache.
       "android.permission.MANAGE_EXTERNAL_STORAGE",
-      "android.permission.FOREGROUND_SERVICE",
     ],
   },
   plugins: [

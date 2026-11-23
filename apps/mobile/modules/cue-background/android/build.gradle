@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.cue'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.cuebackground"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // Fused location (GPS) — the same library and version expo-location already brings in.
+  implementation 'com.google.android.gms:play-services-location:21.0.1'
+}

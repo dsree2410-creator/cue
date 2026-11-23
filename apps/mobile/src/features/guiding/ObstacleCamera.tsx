@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { CameraView } from "expo-camera";
 import { File } from "expo-file-system";
-import { models, useObjectDetector } from "react-native-executorch";
-import type { DetectedAlert } from "@/speech/formatAlert.ts";
+import { models, useImageEmbedder, useObjectDetector } from "react-native-executorch";
+import type { DetectedAlert, Direction } from "@/speech/formatAlert.ts";
+import { CLIP_NORMALIZE, DOOR_THRESHOLDS, DoorAnnouncer, findDoor, type RgbaImage } from "@/services/perception/doors.ts";
 import { decodeJpegToRgba } from "@/services/perception/decodeImage.ts";
 import { GEOMETRY } from "@/services/perception/geometry.ts";
 import { assessVisibility, type VisibilityReading } from "@/services/perception/visibility.ts";
@@ -55,6 +56,11 @@ export interface ObstacleCameraProps {
   onStatus?: (status: ObstacleCameraStatus) => void;
   /** Every decoded frame: can the camera see well enough to trust detection? */
   onVisibility?: (reading: VisibilityReading, at: number) => void;
+  /** Door check (Settings → Door detection): CLIP looks for a door every few frames (services/perception/doors.ts). */
+  doors?: boolean;
+  onDoor?: (direction: Direction) => void;
+  /** Door model download, 0–1; null once it's ready (or off). */
+  onDoorProgress?: (progress: number | null) => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -146,7 +152,30 @@ function deletePhoto(uri: string) {
   }
 }
 
-export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, onStatus, onVisibility, style }: ObstacleCameraProps) {
+/** CLIP's image model, with CLIP's own colour normalisation (the library's default for it leaves that out). */
+const baseClip = models.imageEmbeddings.CLIP_VIT_BASE_PATCH32.DEFAULT;
+const DOOR_CLIP_MODEL = { ...baseClip, modelOpts: { ...baseClip.modelOpts, normalizeOpts: CLIP_NORMALIZE } };
+
+type DoorCheck = (image: RgbaImage) => Promise<Direction | null>;
+
+/** Loads CLIP (about 350 MB, downloaded once) only while mounted, i.e. while door detection is on. */
+function DoorChecker({ onReady, onProgress }: { onReady: (check: DoorCheck | null) => void; onProgress?: (p: number | null) => void }) {
+  const embedder = useImageEmbedder(DOOR_CLIP_MODEL);
+  const embed = embedder.embed;
+  useEffect(() => {
+    onReady(embedder.isReady && embed ? (image) => findDoor(image, (img) => embed(img)) : null);
+    return () => onReady(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embedder.isReady, embed]);
+  const progress = embedder.isReady ? null : Math.min(1, Math.max(0, (embedder.downloadProgress ?? 0) / 100));
+  useEffect(() => {
+    onProgress?.(progress);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress]);
+  return null;
+}
+
+export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, onStatus, onVisibility, doors = false, onDoor, onDoorProgress, style }: ObstacleCameraProps) {
   const cameraRef = useRef<CameraView>(null);
   const detector = useObjectDetector(models.objectDetection.RFDETR_NANO.DEFAULT);
   const [phoneReady, setPhoneReady] = useState(false);
@@ -161,6 +190,8 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
   const sizes = useRef<{ detect: string; read?: string }>({ detect: TARGET_PICTURE_SIZE });
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [announcer] = useState(() => new ObstacleAnnouncer());
+  const [doorAnnouncer] = useState(() => new DoorAnnouncer());
+  const doorCheck = useRef<DoorCheck | null>(null);
 
   // A different camera starts with a clean slate. The phone camera's view
   // is unmounted while the glasses are used, so it must report ready again.
@@ -177,9 +208,9 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
   // only one photo is taken at a time.
   const busy = useRef(false);
   const reader = useOptionalTextReading();
-  const callbacks = useRef({ onObstacle, onFrame, onStatus, onVisibility });
+  const callbacks = useRef({ onObstacle, onFrame, onStatus, onVisibility, onDoor });
   useEffect(() => {
-    callbacks.current = { onObstacle, onFrame, onStatus, onVisibility };
+    callbacks.current = { onObstacle, onFrame, onStatus, onVisibility, onDoor };
   });
 
   // The library reports download progress as 0–100; the status is a 0–1 fraction.
@@ -202,6 +233,8 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
     // writes no EXIF, so the glasses use their own typical value.
     let focal35mm: number | undefined = glasses ? GEOMETRY.glassesFocal35mm : undefined;
     announcer.reset();
+    doorAnnouncer.reset();
+    let frameIndex = 0;
 
     const tick = async () => {
       const camera = cameraRef.current;
@@ -245,6 +278,15 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
         callbacks.current.onFrame?.(seen, now);
         const announce = announcer.push(pickObstacles(seen), now);
         if (announce) callbacks.current.onObstacle(toObstacleAlert(announce));
+        // Door check every few frames, on the same photo (it costs one to four CLIP runs).
+        frameIndex += 1;
+        const check = doorCheck.current;
+        if (check && frameIndex % DOOR_THRESHOLDS.everyFrames === 0) {
+          const door = await check(image).catch(() => null);
+          if (stopped) return;
+          const say = doorAnnouncer.push(door, Date.now());
+          if (say) callbacks.current.onDoor?.(say);
+        }
       } catch (err) {
         if (stopped) return;
         consecutiveErrors += 1;
@@ -275,7 +317,7 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
       stopped = true;
       if (timer) clearTimeout(timer);
     };
-  }, [active, cameraReady, detect, announcer, glasses]);
+  }, [active, cameraReady, detect, announcer, doorAnnouncer, glasses]);
 
   // During Guiding this is the open camera, so "Read text" (voice or button)
   // uses it. Detection photos are 640×480, far too small for a distant sign
@@ -324,12 +366,22 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraReady, glasses]);
 
+  const doorChecker = doors ? (
+    <DoorChecker
+      onReady={(check) => {
+        doorCheck.current = check;
+      }}
+      onProgress={onDoorProgress}
+    />
+  ) : null;
+
   if (glasses) {
     // Live picture from the glasses (for testing what the camera sees), with
     // a label so a sighted helper knows which camera is in use. A build
     // without the preview view shows just the label.
     return (
       <View style={[styles.frame, styles.glasses, style]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        {doorChecker}
         {UsbCameraPreview ? <UsbCameraPreview style={StyleSheet.absoluteFill} testID="glasses-preview" /> : null}
         <Text style={[styles.glassesText, UsbCameraPreview ? styles.glassesLabel : null]}>Glasses camera</Text>
       </View>
@@ -338,6 +390,7 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
 
   return (
     <View style={[styles.frame, style]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      {doorChecker}
       <CameraView
         ref={cameraRef}
         style={StyleSheet.absoluteFill}

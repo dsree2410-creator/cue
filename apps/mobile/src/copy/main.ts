@@ -19,6 +19,22 @@ export const mainCopy = {
   nothingToRepeat: "Nothing to repeat yet.",
   replaying: (title: string, detail: string) => `Replaying: "${title}. ${detail}"`,
   guidingStopped: "Guiding stopped.",
+  // Guiding with Cue in the background (2026-11-23).
+  // Door detection (2026-11-23): a CLIP check for doors, off by default (big download).
+  doorsTitle: "Door detection",
+  doorsOnDetail: "On. Cue says when it sees a door ahead, left or right (no distance).",
+  doorsOffDetail: "Off. Turning it on downloads about 350 MB once: use Wi-Fi.",
+  doorsTurnedOn: "Door detection on. The first time, Cue downloads about 350 megabytes. Use Wi-Fi.",
+  doorsTurnedOff: "Door detection off.",
+  doorsLoading: (percent: number) => `Getting door detection ready, ${percent} percent.`,
+  backgroundNotifyTitle: "Cue is guiding",
+  backgroundNotifyText: (place: string) => `Guiding to ${place}. Tap to open Cue.`,
+  backgroundGlasses: "Cue is in the background. Directions and the glasses camera keep going.",
+  backgroundNoCamera:
+    "Cue is in the background. Directions keep going. Obstacle detection is paused: the phone camera only works with Cue on screen.",
+  backgroundDirectionsOnly: "Cue is in the background. Directions keep going.",
+  backgroundGlassesLost: "The glasses camera stopped. Obstacle detection is paused until you open Cue.",
+  backgroundCameraBack: "Cue is back on screen. Obstacle detection is on again.",
   // Obstacle detection without a destination, for use at home (2026-11-23).
   detectButton: "Detect obstacles",
   detectTitle: "Detect obstacles",

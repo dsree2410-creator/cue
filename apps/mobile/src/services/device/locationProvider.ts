@@ -1,5 +1,6 @@
 import * as Location from "expo-location";
 import type { LocationProvider, PositionFix } from "@/services/contracts/device.ts";
+import { backgroundGuiding } from "./backgroundGuiding.ts";
 
 const toFix = (p: Location.LocationObject): PositionFix => ({
   latitude: p.coords.latitude,
@@ -58,6 +59,9 @@ export class DeviceLocationProvider implements LocationProvider {
   // Navigation step A: the most accurate mode the phone has (GPS, not just
   // Wi-Fi/cell), a fix every second or every metre walked.
   async watchPosition(onFix: (fix: PositionFix) => void): Promise<() => void> {
+    // While Guiding's background service runs, its GPS fixes keep coming with
+    // Cue in the background; expo-location's stop as soon as Cue leaves the screen.
+    if (backgroundGuiding.isRunning()) return backgroundGuiding.watchPosition(onFix);
     const subscription = await Location.watchPositionAsync(
       { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 1 },
       (p) => onFix(toFix(p)),
