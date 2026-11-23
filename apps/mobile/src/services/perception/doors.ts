@@ -27,8 +27,13 @@ export const CLIP_NORMALIZE = {
 export const DOOR_THRESHOLDS = {
   /** Door's share of the scores (0–1) for a view to count as "door". Tested: clear doors 0.4–0.97, rooms and streets under 0.05. */
   door: 0.4,
-  /** Check every Nth detection frame (each check costs four CLIP runs). */
-  everyFrames: 3,
+  /** Below this for the whole view, no door is likely anywhere: skip the three slices (one CLIP run instead of four).
+   * Tested: rooms 0.00–0.03; a door small at the end of a corridor 0.13. */
+  hint: 0.08,
+  /** This sure: say it from the first check, without waiting for a second. */
+  sure: 0.6,
+  /** Check every Nth detection frame. It runs alongside detection, not in its way. */
+  everyFrames: 2,
 } as const;
 
 type ClassKey = keyof typeof prompts.classes;
@@ -95,7 +100,10 @@ export interface DoorCheckResult {
  * slice shows it about twice as large.
  */
 export async function findDoor(image: RgbaImage, embed: (img: RgbaImage) => Promise<ArrayLike<number>>): Promise<DoorCheckResult> {
-  let best: { direction: Direction; score: number } = { direction: "ahead", score: doorScore(await embed(image)) };
+  const whole = doorScore(await embed(image));
+  // No hint of a door anywhere: one run is enough (2026-11-23, speed).
+  if (whole < DOOR_THRESHOLDS.hint) return { direction: null, score: whole };
+  let best: { direction: Direction; score: number } = { direction: "ahead", score: whole };
   for (const s of SLICES) {
     const score = doorScore(await embed(cropColumns(image, s.from, s.to)));
     if (score > best.score) best = { direction: s.direction, score };
@@ -105,17 +113,17 @@ export async function findDoor(image: RgbaImage, embed: (img: RgbaImage) => Prom
 
 /**
  * When a door check becomes a spoken alert: the door in 2 of the last 3
- * checks (one check is a few seconds apart), not repeated for the same side
- * within 15 s, nor at all within 6 s.
+ * checks, or in one check that is sure of it (DOOR_THRESHOLDS.sure); not
+ * repeated for the same side within 15 s, nor at all within 6 s.
  */
 export class DoorAnnouncer {
   private history: (Direction | null)[] = [];
   private last: { direction: Direction; at: number } | null = null;
 
-  push(direction: Direction | null, now: number): Direction | null {
+  push(direction: Direction | null, now: number, score = 0): Direction | null {
     this.history = [...this.history, direction].slice(-3);
     if (!direction) return null;
-    if (this.history.filter((d) => d !== null).length < 2) return null;
+    if (this.history.filter((d) => d !== null).length < 2 && score < DOOR_THRESHOLDS.sure) return null;
     if (this.last && now - this.last.at < 6_000) return null;
     if (this.last && this.last.direction === direction && now - this.last.at < 15_000) return null;
     this.last = { direction, at: now };

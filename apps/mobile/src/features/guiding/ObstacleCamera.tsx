@@ -243,6 +243,7 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
     announcer.reset();
     doorAnnouncer.reset();
     let frameIndex = 0;
+    let doorBusy = false;
 
     const tick = async () => {
       const camera = cameraRef.current;
@@ -286,19 +287,29 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
         callbacks.current.onFrame?.(seen, now);
         const announce = announcer.push(pickObstacles(seen), now);
         if (announce) callbacks.current.onObstacle(toObstacleAlert(announce));
-        // Door check every few frames, on the same photo (it costs one to four CLIP runs).
+        // Door check every few frames, on the same photo. It runs alongside
+        // obstacle detection rather than holding up the next photo (2026-11-23:
+        // waiting for it made obstacle alerts slower too).
         frameIndex += 1;
         const check = doorCheck.current;
-        if (check && frameIndex % DOOR_THRESHOLDS.everyFrames === 0) {
-          // A failed check is shown on screen, not swallowed (found on the phone: no doors, no clue why).
-          const result = await check(image).catch((err: unknown) => {
-            callbacks.current.onDoorStatus?.({ kind: "error", message: err instanceof Error ? err.message : String(err) });
-            return null;
-          });
-          if (stopped) return;
-          if (result) callbacks.current.onDoorStatus?.({ kind: "ready", lastScore: result.score });
-          const say = doorAnnouncer.push(result?.direction ?? null, Date.now());
-          if (say) callbacks.current.onDoor?.(say);
+        if (check && !doorBusy && frameIndex % DOOR_THRESHOLDS.everyFrames === 0) {
+          doorBusy = true;
+          void check(image)
+            .then(
+              (result) => {
+                if (stopped) return;
+                callbacks.current.onDoorStatus?.({ kind: "ready", lastScore: result.score });
+                const say = doorAnnouncer.push(result.direction, Date.now(), result.score);
+                if (say) callbacks.current.onDoor?.(say);
+              },
+              // A failed check is shown on screen, not swallowed (found on the phone: no doors, no clue why).
+              (err: unknown) => {
+                if (!stopped) callbacks.current.onDoorStatus?.({ kind: "error", message: err instanceof Error ? err.message : String(err) });
+              },
+            )
+            .finally(() => {
+              doorBusy = false;
+            });
         }
       } catch (err) {
         if (stopped) return;

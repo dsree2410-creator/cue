@@ -71,6 +71,8 @@ export function VoiceCommandListener() {
     } catch {
       available = false;
     }
+    // eslint-disable-next-line no-console
+    if (__DEV__ && !process.env.JEST_WORKER_ID) console.log(`[cue] voice: recognizer available=${available}, on-device=${onDevice}`);
     if (!available) {
       setVoiceProblem("unavailable");
       // eslint-disable-next-line no-console
@@ -92,7 +94,12 @@ export function VoiceCommandListener() {
       allowOnline: true,
       onModeChange: () => {
         // eslint-disable-next-line no-console
-        if (__DEV__ && !process.env.JEST_WORKER_ID) console.log("[cue] on-device recognition unavailable: using online recognition");
+        if (__DEV__ && !process.env.JEST_WORKER_ID) console.log("[cue] voice: on-device recognition unavailable, using online recognition");
+      },
+      // Developer log (Metro terminal): every listening step, to see why voice hears nothing.
+      onDebug: (message) => {
+        // eslint-disable-next-line no-console
+        if (__DEV__ && !process.env.JEST_WORKER_ID) console.log(`[cue] voice: ${message}`);
       },
       onCommand: (command) => {
         if (command === "stopGuiding") {
@@ -126,7 +133,10 @@ export function VoiceCommandListener() {
     let cancelled = false;
     let modelDownloadAsked = false;
     async function listenIfAllowed() {
-      if ((await services.permissions.getMicrophoneStatus()) !== "granted" || cancelled) return;
+      const mic = await services.permissions.getMicrophoneStatus();
+      // eslint-disable-next-line no-console
+      if (__DEV__ && !process.env.JEST_WORKER_ID) console.log(`[cue] voice: microphone ${mic}`);
+      if (mic !== "granted" || cancelled) return;
       loop.resume();
     }
     void listenIfAllowed();

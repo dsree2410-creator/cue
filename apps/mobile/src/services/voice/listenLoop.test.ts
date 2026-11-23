@@ -271,3 +271,48 @@ describe("ListenLoop — online fallback and 'stop guiding' (2026-11-23)", () =>
     expect(t.commands).toEqual(["stopGuiding"]);
   });
 });
+
+describe("ListenLoop — a spoken place with no final result (2026-11-23)", () => {
+  function setupCapture() {
+    const fake = fakeRecognizer();
+    const timers: (() => void)[] = [];
+    const loop = new ListenLoop({
+      recognizer: fake.recognizer,
+      onCommand: () => {},
+      cueIsSaying: () => null,
+      setTimer: (fn) => (timers.push(fn), fn),
+      clearTimer: (t) => {
+        const i = timers.indexOf(t as () => void);
+        if (i >= 0) timers.splice(i, 1);
+      },
+    });
+    return { ...fake, loop, timers };
+  }
+
+  it("the session ends after only in-progress results: what was heard is the answer", async () => {
+    const t = setupCapture();
+    t.loop.resume();
+    const heard = t.loop.listenForText(8000);
+    t.hear({ isFinal: false, transcripts: ["Apollo"] });
+    t.hear({ isFinal: false, transcripts: ["Apollo Pharmacy"] });
+    t.end();
+    await expect(heard).resolves.toBe("Apollo Pharmacy");
+  });
+
+  it("the wait runs out after in-progress results: still the answer", async () => {
+    const t = setupCapture();
+    t.loop.resume();
+    const heard = t.loop.listenForText(8000);
+    t.hear({ isFinal: false, transcripts: ["railway station"] });
+    t.timers.splice(0).forEach((f) => f());
+    await expect(heard).resolves.toBe("railway station");
+  });
+
+  it("nothing heard at all: null", async () => {
+    const t = setupCapture();
+    t.loop.resume();
+    const heard = t.loop.listenForText(8000);
+    t.timers.splice(0).forEach((f) => f());
+    await expect(heard).resolves.toBeNull();
+  });
+});

@@ -46,18 +46,21 @@ describe("findDoor", () => {
   const img = image(12, 4);
   const firstColumn = (i: RgbaImage) => i.data[0]!;
 
-  it("no door anywhere: no door, with the best score for diagnostics", async () => {
+  it("no hint of a door: one model run only (speed), no door, the score for diagnostics", async () => {
     const embed = jest.fn(async () => fixture.room.embedding);
     const result = await findDoor(img, embed);
     expect(result.direction).toBeNull();
     expect(result.score).toBeCloseTo(fixture.room.doorScore, 3);
-    expect(embed).toHaveBeenCalledTimes(4);
+    expect(embed).toHaveBeenCalledTimes(1);
   });
 
-  it("a door only a slice shows clearly (wide glasses view) is still found, on its side", async () => {
-    // The whole view looks like a room; only the right half (starting at column 6) shows the door.
-    const embed = jest.fn(async (i: RgbaImage) => (i.width !== 12 && firstColumn(i) === 6 ? fixture.door.embedding : fixture.room.embedding));
+  it("a hint of a door in the wide view: the halves are checked, and the side found", async () => {
+    // The whole view scores a little (a small door); the right half (from column 6) shows it clearly.
+    const hinted = fixture.room.embedding.map((v, i) => v + 0.6 * fixture.door.embedding[i]!);
+    expect(doorScore(hinted)).toBeGreaterThan(DOOR_THRESHOLDS.hint);
+    const embed = jest.fn(async (i: RgbaImage) => (i.width === 12 ? hinted : firstColumn(i) === 6 ? fixture.door.embedding : fixture.room.embedding));
     await expect(findDoor(img, embed)).resolves.toMatchObject({ direction: "right" });
+    expect(embed).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -70,7 +73,11 @@ describe("DoorAnnouncer", () => {
     expect(a.push("ahead", 18_001)).toBe("ahead");
   });
 
-  it("a single sighting is not enough", () => {
+  it("one check that is sure of the door is enough", () => {
+    expect(new DoorAnnouncer().push("left", 0, 0.9)).toBe("left");
+  });
+
+  it("a single unsure sighting is not enough", () => {
     const a = new DoorAnnouncer();
     expect(a.push("left", 0)).toBeNull();
     expect(a.push(null, 3000)).toBeNull();

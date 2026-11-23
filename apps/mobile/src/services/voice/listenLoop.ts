@@ -40,6 +40,8 @@ export interface ListenLoopOptions {
   allowOnline?: boolean;
   /** Told when listening switches from on-device to online. */
   onModeChange?: (onDevice: boolean) => void;
+  /** Every step (start, end, error, mode), for the developer log. */
+  onDebug?: (message: string) => void;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (t: unknown) => void;
@@ -70,7 +72,7 @@ export class ListenLoop {
   /** Set when an error means listening cannot work; cleared by resume(). */
   stoppedFor: string | null = null;
   /** Step C: waiting for free speech (a place name) instead of a command. */
-  private capture: { done: (text: string | null) => void; timer: unknown } | null = null;
+  private capture: { done: (text: string | null) => void; timer: unknown; interim: string | null } | null = null;
 
   constructor(private readonly opts: ListenLoopOptions) {
     this.onDevice = opts.onDevice ?? true;
@@ -112,8 +114,9 @@ export class ListenLoop {
     this.endCapture(null);
     if (!this.wanted) return Promise.resolve(null);
     return new Promise((resolve) => {
-      const timer = this.setTimer(() => this.endCapture(null), timeoutMs);
-      this.capture = { done: resolve, timer };
+      // Out of time: whatever was heard so far counts (see handleCapture).
+      const timer = this.setTimer(() => this.endCapture(this.capture?.interim ?? null), timeoutMs);
+      this.capture = { done: resolve, timer, interim: null };
     });
   }
 
@@ -152,7 +155,9 @@ export class ListenLoop {
     try {
       this.opts.recognizer.start({ lang: this.language, hints: COMMAND_HINTS, onDevice: this.onDevice });
       this.running = true;
-    } catch {
+      this.opts.onDebug?.(`listening (${this.language}, ${this.onDevice ? "on-device" : "online"})`);
+    } catch (err) {
+      this.opts.onDebug?.(`could not start: ${err instanceof Error ? err.message : String(err)}`);
       this.failures += 1;
       this.scheduleRestart();
     }
@@ -185,10 +190,18 @@ export class ListenLoop {
   }
 
   private handleCapture(res: RecognizerResult): void {
-    if (!res.isFinal) return;
     // Cue's own prompt ("Say the place you want to go to") heard in front of the answer is taken off.
     const recent = (this.opts.cueRecentlySaid ?? this.opts.cueIsSaying)();
     const said = res.transcripts.map((t) => withoutEcho(t, recent));
+    // 2026-11-23 (found on the phone): with continuous listening Android often
+    // sends only in-progress results and then ends without a final one, so the
+    // answer was thrown away ("didn't hear"). Keep the latest in-progress text;
+    // it is used if the session ends or the wait runs out first.
+    if (!res.isFinal) {
+      const partial = said[0]?.trim();
+      if (partial && this.capture && parseCommand(partial) !== "stop" && parseCommand(partial) !== "stopGuiding") this.capture.interim = partial;
+      return;
+    }
     if (said.some((t) => parseCommand(t) === "stopGuiding")) {
       this.endCapture(null);
       if (this.gate.accept("stopGuiding", "stop guiding", this.now(), null)) this.opts.onCommand("stopGuiding");
@@ -207,11 +220,15 @@ export class ListenLoop {
 
   private handleEnd(): void {
     this.running = false;
+    this.opts.onDebug?.("ended");
+    // The session ended before a final result: what was heard so far is the answer.
+    if (this.capture?.interim) this.endCapture(this.capture.interim);
     this.scheduleRestart();
   }
 
   private handleError(code: string): void {
     this.running = false;
+    this.opts.onDebug?.(`error: ${code}`);
     if (code === "aborted") return;
     if (code === "language-not-supported" && this.languageIndex < COMMAND_LANGUAGES.length - 1) {
       this.languageIndex += 1;
