@@ -233,12 +233,14 @@ describe("GuidingScreen with the real camera", () => {
       return utils;
     }
 
-    it("shows a low-vision note at once, and clears it when the view recovers", async () => {
+    it("shows a low-vision note after two bad frames, with the measured light and detail, and clears it when the view recovers", async () => {
       await renderWithSos();
       await act(async () => cameraProps!.onVisibility?.(dark, 1000));
-      expect(screen.getByText(mainCopy.cameraVisionLow)).toBeTruthy();
-      await act(async () => cameraProps!.onVisibility?.(ok, 2000));
-      expect(screen.queryByText(mainCopy.cameraVisionLow)).toBeNull();
+      expect(screen.queryByTestId("guiding-camera-vision-low")).toBeNull();
+      await act(async () => cameraProps!.onVisibility?.(dark, 2000));
+      expect(screen.getByText(`${mainCopy.cameraVisionLow} (light 8, detail 3)`)).toBeTruthy();
+      await act(async () => cameraProps!.onVisibility?.(ok, 3000));
+      expect(screen.queryByTestId("guiding-camera-vision-low")).toBeNull();
     });
 
     it("hands over to the emergency call after several dark frames in a row", async () => {
@@ -255,7 +257,7 @@ describe("GuidingScreen with the real camera", () => {
       const utils = await renderWithSos();
       for (let i = 1; i <= 6; i++) await act(async () => cameraProps!.onVisibility?.(dark, Date.now()));
       expect(utils.getPathname()).toBe("/guiding");
-      expect(screen.getByText(mainCopy.cameraVisionLow)).toBeTruthy();
+      expect(screen.getByTestId("guiding-camera-vision-low")).toBeTruthy();
     });
   });
 

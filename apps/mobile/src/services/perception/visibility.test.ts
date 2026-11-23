@@ -50,6 +50,10 @@ describe("assessVisibility", () => {
     expect(assessVisibility(frame((x) => 140 + (x % 2)), W, H).visibility).toBe("blocked");
   });
 
+  it("a plain but real surface with a little texture is not 'blocked' (2026-11-23)", () => {
+    expect(assessVisibility(textured(140, 8), W, H).visibility).toBe("ok");
+  });
+
   it("treats an empty buffer as blocked rather than crashing", () => {
     expect(assessVisibility(new Uint8Array(0), 0, 0).visibility).toBe("blocked");
   });
@@ -72,11 +76,18 @@ describe("VisibilityMonitor", () => {
   it("warns once, after 4 unusable frames in a row", () => {
     const m = new VisibilityMonitor();
     expect(m.push("dark", 1000)).toBeNull();
+    expect(m.low).toBe(false); // one bad frame isn't shown
     expect(m.push("dark", 2000)).toBeNull();
     expect(m.push("blocked", 3000)).toBeNull();
     expect(m.low).toBe(true);
-    expect(m.push("dim", 4000)).toBe("warn");
+    expect(m.push("dark", 4000)).toBe("warn");
     expect(m.push("dark", 5000)).toBeNull();
+  });
+
+  it("dim light is never a warning: the detector still works there (2026-11-23)", () => {
+    const m = new VisibilityMonitor(2);
+    for (let t = 0; t < 10; t++) expect(m.push("dim", t * 1000)).toBeNull();
+    expect(m.low).toBe(false);
   });
 
   it("ignores a short dark spell, and one good frame starts the count over", () => {

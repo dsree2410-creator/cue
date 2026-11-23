@@ -17,14 +17,19 @@ export type Visibility =
   /** Almost no detail anywhere: lens covered, or a surface right up against it. */
   | "blocked";
 
-/** Starting values (P9). 0–255 luma; tune on the phone in real rooms. */
+/** Starting values (P9). 0–255 luma; tune on the phone in real rooms.
+ * 2026-11-23: "low light" was said in well-lit rooms (glasses camera). USB
+ * cameras expose darker than the phone's, and a plain wall or floor has
+ * little detail. Now only "dark" and "blocked" count as the camera being
+ * unable to see; "dim" is shown for diagnostics only (the detector still
+ * works there), and "blocked" needs an almost perfectly flat picture. */
 export const VISIBILITY_THRESHOLDS = {
   /** Average brightness at or below this is "dark". */
-  dark: 25,
-  /** Average brightness at or below this is "dim". Phone cameras brighten dim rooms, so this is not very low. */
+  dark: 20,
+  /** Average brightness at or below this is "dim" (diagnostic only: never a warning). */
   dim: 55,
   /** Brightness spread (standard deviation) at or below this means a flat, detail-free frame. */
-  flat: 9,
+  flat: 5,
   /** Look at about this many pixels per frame, not all of them. */
   sampleCount: 2500,
 } as const;
@@ -82,6 +87,11 @@ export function resetLowVisionSnooze(): void {
   snoozedUntil = 0;
 }
 
+/** Can the detector be trusted with this frame? Dim is fine; dark or blocked is not. */
+export function isUnusable(visibility: Visibility): boolean {
+  return visibility === "dark" || visibility === "blocked";
+}
+
 /**
  * Turns a stream of per-frame readings into one decision: has the camera
  * been unable to see for long enough that the user must be told? At about
@@ -94,14 +104,14 @@ export class VisibilityMonitor {
 
   constructor(private readonly confirmFrames: number = 4) {}
 
-  /** True while the latest frame is unusable (for the on-screen note). */
+  /** True while the last two frames were unusable (for the on-screen note; one bad frame is not shown). */
   get low(): boolean {
-    return this.lowInARow > 0;
+    return this.lowInARow >= 2;
   }
 
   /** "warn" exactly once, when the camera has been unable to see for long enough. */
   push(visibility: Visibility, now: number): "warn" | null {
-    if (visibility === "ok") {
+    if (!isUnusable(visibility)) {
       this.lowInARow = 0;
       this.warned = false;
       return null;

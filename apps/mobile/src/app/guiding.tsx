@@ -72,6 +72,8 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
   const [seenLine, setSeenLine] = useState<string | null>(null);
   const [visibilityMonitor] = useState(() => new VisibilityMonitor());
   const [visionLow, setVisionLow] = useState(false);
+  // The last frame's brightness and detail, shown with the low-vision note so it can be tuned on the phone.
+  const [visionNumbers, setVisionNumbers] = useState<{ light: number; detail: number } | null>(null);
   // The USB camera on the glasses, used whenever it's plugged in and open.
   const [glasses, setGlasses] = useState<GlassesState>({ kind: "absent" });
   const glassesController = useRef<GlassesCameraController | null>(null);
@@ -435,6 +437,7 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
               onVisibility={(reading, at) => {
                 const warn = visibilityMonitor.push(reading.visibility, at);
                 setVisionLow(visibilityMonitor.low);
+                if (visibilityMonitor.low) setVisionNumbers({ light: Math.round(reading.meanLuma), detail: Math.round(reading.spread) });
                 if (warn) onLowVision();
               }}
             />
@@ -456,6 +459,7 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
                 style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold, color: colors.text.muted }}
               >
                 {mainCopy.cameraVisionLow}
+                {visionNumbers ? ` (light ${visionNumbers.light}, detail ${visionNumbers.detail})` : ""}
               </Text>
             ) : null}
             {seenLine && cameraStatus.kind === "ready" ? (
