@@ -9,12 +9,15 @@ import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { useTextReading } from "@/features/reading/TextReadingProvider.tsx";
 import { readingText } from "@/services/perception/textReading.ts";
 import { setupCopy } from "@/copy/index.ts";
+import { persistSetupComplete } from "@/navigation/setupGate.ts";
+import { services } from "@/services/container.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 
-// Setup step 2: a real reading with the phone camera (ML Kit), the same as
-// "Read text" — no made-up sample text. The step can be passed whether or
-// not text was found; it is practice, not a test.
+// Setup step 2 (the last): a real reading with the phone camera (ML Kit),
+// the same as "Read text" — no made-up sample text. The step can be passed
+// whether or not text was found; it is practice, not a test. Continue
+// finishes setup (the gesture-practice step was removed, 2026-11-23).
 export default function AimScreen() {
   const chrome = useAppChrome("aim");
   const speech = useSpeechController();
@@ -29,8 +32,9 @@ export default function AimScreen() {
       setChecked(true);
       return;
     }
-    speech.speak(setupCopy.stepThreePractice, { interrupt: true });
-    router.push("/practice");
+    await persistSetupComplete();
+    speech.speak(setupCopy.finishSetup((await services.permissions.getCameraStatus()) === "granted"), { interrupt: true });
+    router.replace("/home");
   }
 
   return (

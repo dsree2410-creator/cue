@@ -8,13 +8,20 @@ import { mapAuthError } from "./errors.ts";
  * changes). Not exercised against a live GoTrue instance in this sandbox
  * — see errors.ts's own comment and docs/local-setup.md. */
 export class RealAuthService implements AuthService {
-  private async toSession(supabaseSession: SupabaseSession): Promise<Session> {
-    const { data: profile, error } = await supabaseClient()
-      .from("profiles")
-      .select("full_name")
-      .eq("id", supabaseSession.user.id)
-      .single();
+  private async toSession(supabaseSession: SupabaseSession, opts: { termsAccepted?: boolean } = {}): Promise<Session> {
+    const readProfile = () => supabaseClient().from("profiles").select("full_name").eq("id", supabaseSession.user.id).maybeSingle();
+    let { data: profile, error } = await readProfile();
     if (error) throw mapAuthError(error);
+    if (!profile && opts.termsAccepted) {
+      // An admin-portal account has no app profile until its first app
+      // sign-in (product decision 2026-11-23: the same email works in both).
+      // The server creates one for admins only, after the terms were accepted.
+      const { error: rpcError } = await supabaseClient().rpc("ensure_app_profile", { p_terms_accepted: true });
+      if (rpcError) throw new AuthError("unknown", "This account can't be used in the Cue app.");
+      ({ data: profile, error } = await readProfile());
+      if (error) throw mapAuthError(error);
+    }
+    if (!profile) throw new AuthError("unknown", "This account can't be used in the Cue app.");
 
     return {
       userId: supabaseSession.user.id,
@@ -63,7 +70,8 @@ export class RealAuthService implements AuthService {
   async signIn(input: SignInInput): Promise<Session> {
     const { data, error } = await supabaseClient().auth.signInWithPassword({ email: input.email, password: input.password });
     if (error) throw mapAuthError(error);
-    const session = await this.toSession(data.session);
+    // Sign in only goes ahead once the terms are accepted (signin.tsx).
+    const session = await this.toSession(data.session, { termsAccepted: true });
     return { ...session, keepSignedIn: input.keepSignedIn };
   }
 

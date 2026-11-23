@@ -50,9 +50,6 @@ const EXPECTED_PROTOTYPE_STRINGS: string[] = [
   "Camera granted.",
   "Camera turned off.",
   "Location granted.",
-  "Tap. Repeating the last alert.",
-  "Swipe. Describing what is ahead.",
-  "Hold. This calls your emergency contact.",
   // home / chrome
   "Where to? Say or type a place.",
   // search / places
@@ -69,6 +66,10 @@ const EXPECTED_PROTOTYPE_STRINGS: string[] = [
 // readNote/currency-screen copy so re-adding any of them is a visible,
 // reviewed decision rather than an accident.
 const REMOVED_PROTOTYPE_STRINGS: string[] = [
+  // 2026-11-23: the gesture-practice setup step was removed (user's request).
+  "Tap. Repeating the last alert.",
+  "Swipe. Describing what is ahead.",
+  "Hold. This calls your emergency contact.",
   "Hold the note anywhere in view.",
   "Hold the note anywhere in view, then tap Read.",
   "Read in 0.6 seconds.",
@@ -137,9 +138,6 @@ function allProducedStrings(): string[] {
     setupCopy.permissionGranted(setupCopy.permissionTitles.camera),
     setupCopy.permissionTurnedOff(setupCopy.permissionTitles.camera),
     setupCopy.locationGranted,
-    setupCopy.gestures.tap,
-    setupCopy.gestures.swipe,
-    setupCopy.gestures.hold,
     mainCopy.whereTo,
     mainCopy.addPlace,
     mainCopy.nothingToRepeat,

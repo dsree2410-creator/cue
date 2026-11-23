@@ -52,7 +52,7 @@ describe("PermissionsScreen", () => {
     await waitFor(() => expect(screen.getByText("Continue")).toBeTruthy());
   });
 
-  it("goes to the reading check (step 2 of 3) from Skip for now — no glasses pairing", async () => {
+  it("goes to the reading check (step 2 of 2) from Skip for now — no glasses pairing", async () => {
     const utils = await renderPermissions();
     await fireEvent.press(screen.getByText("Skip for now"));
     expect(utils.getPathname()).toBe("/aim");

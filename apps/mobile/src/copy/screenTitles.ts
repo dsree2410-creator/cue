@@ -1,9 +1,8 @@
 // SCREEN_TITLES from Cue Prototype.dc.html, shown centred in the app bar.
 export const SCREEN_TITLES: Record<string, string> = {
   welcome: "Cue",
-  permissions: "Setup · Step 1 of 3",
-  aim: "Setup · Step 2 of 3",
-  practice: "Setup · Step 3 of 3",
+  permissions: "Setup · Step 1 of 2",
+  aim: "Setup · Step 2 of 2",
   home: "Cue",
   search: "Where to",
   places: "Places",

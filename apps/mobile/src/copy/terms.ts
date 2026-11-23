@@ -96,7 +96,7 @@ export const verifyEmailCopy = {
   spoken: (email: string) => `Check your email. We sent a 6-digit code to ${email || "your email"}. Enter it to finish creating your account.`,
   sentDetail: "It usually arrives within a minute. Check spam if you don't see it.",
   confirm: "Confirm email",
-  confirmed: "Email confirmed. Account created. Step 1 of 3. Three permissions.",
+  confirmed: "Email confirmed. Account created. Step 1 of 2. Three permissions.",
   resendFailed: "Couldn't send a new code. Check your connection and try again.",
   wrongEmail: "Use a different email",
   // Before sign-up: the instant domain check.

@@ -10,7 +10,6 @@ import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import SignupScreen from "@/app/signup.tsx";
 import PermissionsScreen from "@/app/permissions.tsx";
 import AimScreen from "@/app/aim.tsx";
-import PracticeScreen from "@/app/practice.tsx";
 import HomeScreen from "@/app/home.tsx";
 import { services } from "@/services/container.ts";
 import { MockAuthService } from "@/test/fakes/authService.ts";
@@ -18,7 +17,7 @@ import { readSetupComplete } from "@/navigation/setupGate.ts";
 
 const auth = services.auth as unknown as MockAuthService;
 
-describe("Onboarding journey (signup → permissions → aim → practice → home)", () => {
+describe("Onboarding journey (signup → permissions → aim → home)", () => {
   beforeEach(async () => {
     auth.__reset();
     auth.__setLatencyMs(0);
@@ -27,7 +26,7 @@ describe("Onboarding journey (signup → permissions → aim → practice → ho
 
   it("carries a new user all the way from signup to a working Home screen", async () => {
     const utils = await renderRoute(
-      { signup: SignupScreen, permissions: PermissionsScreen, aim: AimScreen, practice: PracticeScreen, home: HomeScreen },
+      { signup: SignupScreen, permissions: PermissionsScreen, aim: AimScreen, home: HomeScreen },
       { initialUrl: "/signup" },
     );
 
@@ -44,11 +43,8 @@ describe("Onboarding journey (signup → permissions → aim → practice → ho
     // A real reading: Jest has no camera or ML Kit, so nothing is read — and nothing is made up.
     await fireEvent.press(screen.getByText("Read what I see"));
     await waitFor(() => expect(screen.getByText("Continue")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Continue"));
-    expect(utils.getPathname()).toBe("/practice");
-
     expect(await readSetupComplete()).toBe(false);
-    await fireEvent.press(screen.getByText("Skip the rest"));
+    await fireEvent.press(screen.getByText("Continue"));
     await waitFor(() => expect(utils.getPathname()).toBe("/home"));
 
     expect(await readSetupComplete()).toBe(true);

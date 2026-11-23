@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { renderRoute } from "@/test/helpers/renderRoute.tsx";
 import AimScreen from "./aim.tsx";
-import PracticeScreen from "./practice.tsx";
+import HomeScreen from "./home.tsx";
+import { readSetupComplete } from "@/navigation/setupGate.ts";
 import { setupCopy } from "@/copy/index.ts";
 import type { Reading } from "@/services/perception/textReading.ts";
 
@@ -19,7 +20,7 @@ jest.mock("@/features/reading/TextReadingProvider.tsx", () => {
 });
 
 function renderAim() {
-  return renderRoute({ aim: AimScreen, practice: PracticeScreen }, { initialUrl: "/aim" });
+  return renderRoute({ aim: AimScreen, home: HomeScreen }, { initialUrl: "/aim" });
 }
 
 describe("AimScreen (a real reading, no sample text)", () => {
@@ -50,6 +51,8 @@ describe("AimScreen (a real reading, no sample text)", () => {
     await fireEvent.press(screen.getByText("Read what I see"));
     await waitFor(() => expect(screen.getByText(setupCopy.aimNothing)).toBeTruthy());
     await fireEvent.press(screen.getByText("Continue"));
-    expect(utils.getPathname()).toBe("/practice");
+    // The reading step is the last one: Continue finishes setup.
+    await waitFor(() => expect(utils.getPathname()).toBe("/home"));
+    expect(await readSetupComplete()).toBe(true);
   });
 });

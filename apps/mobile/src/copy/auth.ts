@@ -17,7 +17,7 @@ export const authCopy = {
   codeAccepted: "Code accepted. Choose a new password.",
   changePassword: "Change your password.",
   signedOut: "Signed out. Sign in to continue.",
-  accountCreated: "Account created. Step 1 of 3. Three permissions.",
+  accountCreated: "Account created. Step 1 of 2. Three permissions.",
   signedIn: "Signed in. Cue is on.",
 
   // password show/hide
