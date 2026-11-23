@@ -23,6 +23,14 @@ export type GlassesEvent = "connected" | "disconnected" | "failed";
 // the camera the other is still reading from.
 const users = new WeakMap<UsbCamera, number>();
 
+/** Whether any screen is using the glasses camera now (GlassesPermissionAsker leaves it open then). */
+export function glassesCameraInUse(camera: UsbCamera): boolean {
+  return (users.get(camera) ?? 0) > 0;
+}
+
+/** Someone else is opening the camera (asking Android's "Allow Cue to access…?"): try again this soon. */
+const BUSY_RETRY_MS = 1500;
+
 export class GlassesCameraController {
   private state: GlassesState = { kind: "absent" };
   private subscription: { remove(): void } | null = null;
@@ -72,6 +80,11 @@ export class GlassesCameraController {
       if (this.state.kind === "absent" || this.state.kind === "failed") this.tryOpen();
       return;
     }
+    // Opened by someone else (the plug-in permission asker): use it.
+    if (status.reason === "opened" && status.open && this.state.kind !== "open") {
+      this.set({ kind: "open", name: status.name ?? "USB camera" }, "connected");
+      return;
+    }
     if (status.reason === "detached" || status.reason === "closed") {
       // An open camera that's now closed was unplugged (or dropped off the bus).
       if (this.state.kind === "open" && !status.open) this.set({ kind: "absent" }, "disconnected");
@@ -89,14 +102,24 @@ export class GlassesCameraController {
           if (!users.get(this.camera)) void this.camera.close().catch(() => undefined);
           return;
         }
+        // The "opened" event may already have said so.
+        if (this.state.kind === "open") return;
         this.set({ kind: "open", name: status.name ?? "USB camera" }, "connected");
       },
       (err: unknown) => {
         if (this.stopped) return;
         const message = err instanceof Error ? err.message : String(err);
+        const code = (err as { code?: string } | null)?.code;
         // Unplugged while asking: that's just "absent", nothing to report.
-        if ((err as { code?: string } | null)?.code === "DISCONNECTED") this.set({ kind: "absent" }, null);
-        else this.set({ kind: "failed", message }, "failed");
+        if (code === "DISCONNECTED") this.set({ kind: "absent" }, null);
+        // Already being opened elsewhere (Android's question is on screen): wait, then try again.
+        else if (code === "BUSY") {
+          setTimeout(() => {
+            if (this.stopped || this.state.kind !== "opening") return;
+            this.state = { kind: "absent" };
+            this.tryOpen();
+          }, BUSY_RETRY_MS);
+        } else this.set({ kind: "failed", message }, "failed");
       },
     );
   }

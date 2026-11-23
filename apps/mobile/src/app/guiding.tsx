@@ -320,8 +320,9 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
     // losing focus stops it outright rather than letting it run unseen.
     services.keepAwake.activate(KEEP_AWAKE_TAG);
     const unsubscribeLifecycle = services.appLifecycle.addStateListener((state) => {
-      // A permission question on screen: not really leaving Cue.
-      if (state !== "active" && askingPermission.current) return;
+      // A permission question on screen (Cue's own, or Android's "Allow Cue to access
+      // <webcam>?" while the glasses camera opens): not really leaving Cue.
+      if (state !== "active" && (askingPermission.current || glassesController.current?.current.kind === "opening")) return;
       // Back on screen after guiding carried on in the background.
       if (state === "active") {
         if (backgrounded.current) {

@@ -84,6 +84,35 @@ describe("GuidingScreen with the glasses camera", () => {
     expect(screen.getByText(mainCopy.glassesOn("USB 2.0 Camera"))).toBeTruthy();
   });
 
+  it("Android's 'Allow Cue to access Webcam?' while the camera opens doesn't stop Guiding (2026-11-23)", async () => {
+    mockUsb.status = { attached: true, open: false, name: "Webcam", width: 0, height: 0 };
+    let answer: () => void = () => {};
+    const realOpen = mockUsb.open;
+    mockUsb.open = () =>
+      new Promise((resolve) => {
+        answer = () => {
+          mockUsb.status = { attached: true, open: true, name: "Webcam", width: 1280, height: 720 };
+          resolve(mockUsb.status);
+        };
+      });
+    let lifecycle: ((s: "active" | "background" | "inactive") => void) | undefined;
+    jest.spyOn(services.appLifecycle, "addStateListener").mockImplementation((cb) => {
+      lifecycle = cb;
+      return () => {};
+    });
+    try {
+      const utils = await renderGuiding();
+      await waitFor(() => expect(cameraProps).not.toBeNull());
+      // The question is on screen: Cue looks backgrounded.
+      await act(async () => lifecycle?.("background"));
+      expect(utils.getPathname()).toBe("/guiding");
+      await act(async () => answer());
+      await waitFor(() => expect(cameraProps?.source).toBe("glasses"));
+    } finally {
+      mockUsb.open = realOpen;
+    }
+  });
+
   it("switches back to the phone camera, out loud, when the glasses camera is unplugged", async () => {
     mockUsb.status = { attached: true, open: false, name: "USB 2.0 Camera", width: 0, height: 0 };
     const speakSpy = jest.spyOn(SpeechController.prototype, "speak");

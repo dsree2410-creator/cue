@@ -164,3 +164,42 @@ describe("GlassesCameraController", () => {
     expect(camera.closes).toBe(1);
   });
 });
+
+describe("GlassesCameraController with the plug-in permission asker (2026-11-23)", () => {
+  it("camera opened elsewhere ('opened' event): used, said once", async () => {
+    const { controller, camera, events } = setup();
+    controller.start();
+    camera.status = { attached: true, open: true, name: "Webcam", width: 1280, height: 720 };
+    camera.listeners.forEach((l) => l({ ...camera.status, reason: "opened" }));
+    expect(controller.current).toEqual({ kind: "open", name: "Webcam" });
+    expect(events()).toEqual(["connected"]);
+  });
+
+  it("busy (Android's question is open for the other opener): waits and retries, doesn't fail", async () => {
+    jest.useFakeTimers();
+    try {
+      const { controller, camera, events } = setup();
+      camera.status = { attached: true, open: false, name: "Webcam", width: 0, height: 0 };
+      let first = true;
+      camera.openResult = async () => {
+        if (first) {
+          first = false;
+          throw Object.assign(new Error("busy"), { code: "BUSY" });
+        }
+        camera.status = { attached: true, open: true, name: "Webcam", width: 1280, height: 720 };
+        return camera.status;
+      };
+      controller.start();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(controller.current.kind).toBe("opening");
+      jest.advanceTimersByTime(1500);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(controller.current).toEqual({ kind: "open", name: "Webcam" });
+      expect(events()).toEqual(["connected"]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});

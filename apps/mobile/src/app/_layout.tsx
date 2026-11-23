@@ -5,6 +5,7 @@ import { SpeechProvider } from "@/speech/SpeechProvider.tsx";
 import { TextReadingProvider } from "@/features/reading/TextReadingProvider.tsx";
 import { loadVoiceCommandListener } from "@/features/voice/loadVoiceCommandListener.ts";
 import { onSessionLost } from "@/services/real/savedLogin.ts";
+import { GlassesPermissionAsker } from "@/features/guiding/GlassesPermissionAsker.tsx";
 import { resetAccountState } from "@/state/resetAccountState.ts";
 
 export default function RootLayout() {
@@ -31,6 +32,7 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false }} />
         {VoiceCommands ? <VoiceCommands /> : null}
+        <GlassesPermissionAsker />
       </TextReadingProvider>
     </SpeechProvider>
   );
