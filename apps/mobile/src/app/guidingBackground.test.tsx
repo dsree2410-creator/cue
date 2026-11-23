@@ -22,7 +22,8 @@ jest.mock("@/features/guiding/loadObstacleCamera.ts", () => ({
     },
 }));
 
-const mockStart = jest.fn(async () => true);
+const mockStart = jest.fn(async (): Promise<boolean> => true);
+let mockProblem: string | null = null;
 const mockStop = jest.fn(async () => undefined);
 let mockRunning = false;
 jest.mock("@/services/device/backgroundGuiding.ts", () => ({
@@ -38,6 +39,7 @@ jest.mock("@/services/device/backgroundGuiding.ts", () => ({
       return mockStop();
     },
     watchPosition: () => () => {},
+    problem: () => mockProblem,
   },
 }));
 
@@ -49,7 +51,8 @@ describe("Guiding in the background", () => {
     cameraProps = null;
     sendFix = null;
     mockRunning = false;
-    mockStart.mockClear();
+    mockStart.mockReset().mockResolvedValue(true);
+    mockProblem = null;
     mockStop.mockClear();
     jest.spyOn(services.permissions, "getCameraStatus").mockResolvedValue("granted");
     jest.spyOn(services.permissions, "getLocationStatus").mockResolvedValue("granted");
@@ -109,5 +112,38 @@ describe("Guiding in the background", () => {
     await fireEvent.press(screen.getByText("Stop"));
     await waitFor(() => expect(utils.getPathname()).toBe("/home"));
     expect(mockStop).toHaveBeenCalled();
+  });
+
+  it("says on screen whether guiding keeps going in the background", async () => {
+    await startGuiding();
+    expect(screen.getByTestId("guiding-background").props.children).toBe(mainCopy.backgroundOn);
+  });
+
+  it("if the service can't start, says why, and leaving Cue stops guiding as before", async () => {
+    mockStart.mockImplementation(async () => {
+      mockRunning = false;
+      mockProblem = "this build of Cue doesn't include it";
+      return false;
+    });
+    const utils = await startGuiding();
+    expect(screen.getByTestId("guiding-background").props.children).toBe(mainCopy.backgroundOff("this build of Cue doesn't include it"));
+    await act(async () => lifecycle?.("background"));
+    await waitFor(() => expect(utils.getPathname()).toBe("/home"));
+  });
+
+  it("a permission question while guiding starts doesn't count as leaving Cue", async () => {
+    let releaseStart: () => void = () => {};
+    mockStart.mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          releaseStart = () => resolve(true);
+        }),
+    );
+    const utils = await renderRoute({ guiding: GuidingScreen, home: HomeScreen }, { initialUrl: "/guiding?placeId=home" });
+    await waitFor(() => expect(mockStart).toHaveBeenCalled());
+    // Android's "Allow Cue to send notifications?" window is open: Cue looks backgrounded.
+    await act(async () => lifecycle?.("background"));
+    await act(async () => releaseStart());
+    expect(utils.getPathname()).toBe("/guiding");
   });
 });

@@ -1,4 +1,5 @@
 import { activityLog } from "./activityLog.ts";
+import { resetAccountState } from "./resetAccountState.ts";
 
 describe("activityLog (M17 in-memory, capped-at-12 session log)", () => {
   afterEach(() => activityLog.__reset());
@@ -31,5 +32,14 @@ describe("activityLog (M17 in-memory, capped-at-12 session log)", () => {
     unsubscribe();
     activityLog.push({ tone: "safe", title: "Path Clear 2", detail: "detail", time: "9:41" });
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("resetAccountState (2026-11-23)", () => {
+  it("forgets the previous account's log", () => {
+    activityLog.push({ tone: "safe", title: "Turn", detail: "Turn right", time: "9:41" });
+    expect(activityLog.getAll()).toHaveLength(1);
+    resetAccountState();
+    expect(activityLog.getAll()).toHaveLength(0);
   });
 });

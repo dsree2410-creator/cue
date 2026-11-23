@@ -9,6 +9,7 @@ import { PasswordRequirementsCard } from "@/components/auth/PasswordRequirements
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
+import { resetAccountState } from "@/state/resetAccountState.ts";
 import { AuthError } from "@/services/contracts/auth.ts";
 import { authCopy, verifyEmailCopy } from "@/copy/index.ts";
 import { TermsAgreement } from "@/features/terms/TermsAgreement.tsx";
@@ -74,6 +75,7 @@ export default function SignupScreen() {
       }
       await services.sessionStorage.save(result.session);
       speech.speak(authCopy.accountCreated);
+      resetAccountState();
       router.replace("/permissions");
     } catch (e) {
       fail(e instanceof AuthError ? e.message : authCopy.errors.emailInvalid);

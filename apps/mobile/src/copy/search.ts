@@ -6,6 +6,7 @@ export const searchCopy = {
   sayPlace: "Say the place you want to go to.",
   noVoice: "Voice search needs the microphone. Type the place instead, then tap Find places.",
   notHeard: "Didn't hear a place. Tap Say a destination to try again, or type it.",
+  noMicrophone: "Cue needs the microphone to hear you. Allow it in Cue's settings, or type the place.",
   searching: (query: string) => `Searching for ${query}.`,
   noneFound: (query: string) => `Couldn't find ${query}. Try another name, or add the area, like "Apollo Pharmacy Dilsukhnagar".`,
   unavailable: "Place search isn't available right now. Check the internet, or pick a saved place.",

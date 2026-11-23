@@ -12,7 +12,7 @@ import type { SavedPlaceRecord } from "@/services/contracts/backend.ts";
 import { RouteError, type PlaceResult } from "@/services/contracts/navigation.ts";
 import { distanceMeters, type LatLng } from "@/services/navigation/geo.ts";
 import { setSearchDestination } from "@/features/navigation/searchDestination.ts";
-import { canDictate, dictate, onStopCommand } from "@/features/voice/dictation.ts";
+import { canDictate, dictate, onStopCommand, voiceProblem } from "@/features/voice/dictation.ts";
 import { placeDetail } from "./places.tsx";
 import { mainCopy, parseChoice, searchCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
@@ -160,7 +160,8 @@ export default function SearchScreen() {
       const heard = await dictate(LISTEN_MS);
       if (mine !== generation.current) return;
       if (!heard) {
-        say(searchCopy.notHeard);
+        const problem = voiceProblem();
+        say(problem === "noMicrophone" ? searchCopy.noMicrophone : problem === "unavailable" ? searchCopy.noVoice : searchCopy.notHeard);
         return;
       }
       setQuery(heard);

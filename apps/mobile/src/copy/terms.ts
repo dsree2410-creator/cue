@@ -8,11 +8,11 @@ export interface TermsSection {
   paragraphs: string[];
 }
 
-export const TERMS_VERSION = "1.0";
+export const TERMS_VERSION = "1.1";
 
 export const termsCopy = {
   title: "Terms and privacy",
-  updated: "Version 1.0 · Last updated 11 October 2026",
+  updated: "Version 1.1 · Last updated 23 November 2026",
   intro:
     "Please read these terms before you create a Cue account. By creating an account you agree to them. If you are under 18, a parent or guardian must agree to them for you.",
   readAloud: "Read aloud",
@@ -59,7 +59,7 @@ export const termsCopy = {
         "Account: your name, email address, and password. The password is stored only in scrambled form.",
         "Settings, saved places (name, address, and map position), and emergency contacts (name, relationship, phone number): stored with your account so they are there whenever you sign in.",
         "Camera: pictures are processed on your phone to find obstacles and read text. They are not uploaded or kept.",
-        "Microphone: voice commands are recognised on your phone. Audio is not uploaded or kept.",
+        "Microphone: voice commands and spoken destinations are recognised on your phone when it can. If your phone can't do that, Google's online speech recognition is used instead, and what you say is sent to Google to be turned into text. Cue does not keep any audio.",
         "Location: used on your phone while you navigate. To get a route or search for a place, your position and destination (or search words) are sent to Cue's server and to Google. Cue does not keep a history of where you have been; only the places you choose to save are stored.",
         "Email check: when you create an account, the part of your email address after the @ is looked up with Google's public internet directory to check it can receive mail.",
       ],

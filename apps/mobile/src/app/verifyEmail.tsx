@@ -8,6 +8,7 @@ import { StatusAlert } from "@/components/ds/StatusAlert.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
+import { resetAccountState } from "@/state/resetAccountState.ts";
 import { AuthError } from "@/services/contracts/auth.ts";
 import { authCopy, verifyEmailCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
@@ -52,6 +53,7 @@ export default function VerifyEmailScreen() {
       const session = await services.auth.verifySignupCode(email, code);
       await services.sessionStorage.save(session);
       speech.speak(verifyEmailCopy.confirmed, { interrupt: true });
+      resetAccountState();
       router.replace("/permissions");
     } catch (e) {
       fail(e instanceof AuthError ? e.message : authCopy.errors.codeIncomplete);

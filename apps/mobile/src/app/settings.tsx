@@ -8,6 +8,7 @@ import { readDoorDetection, writeDoorDetection } from "@/state/doorDetection.ts"
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
+import { resetAccountState } from "@/state/resetAccountState.ts";
 import type { EmergencyContactRecord } from "@/services/contracts/backend.ts";
 import { mainCopy } from "@/copy/index.ts";
 import { formatAlert } from "@/speech/formatAlert.ts";
@@ -91,6 +92,7 @@ export default function SettingsScreen() {
     // login is forgotten either way.
     await services.auth.signOut().catch(() => undefined);
     await services.sessionStorage.clear().catch(() => undefined);
+    resetAccountState();
     router.replace("/welcome");
   }
 

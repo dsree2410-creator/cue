@@ -8,9 +8,21 @@
 // command only counts when the WHOLE utterance is the command — never a
 // word inside a longer sentence ("the bus stop is ahead" is not "stop").
 
-export type VoiceCommand = "readText" | "stop" | "repeat";
+export type VoiceCommand = "readText" | "stop" | "repeat" | "stopGuiding";
 
 const PHRASES: Record<VoiceCommand, readonly string[]> = {
+  // 2026-11-23: ends Start guiding / Detect obstacles (plain "stop" only stops speech).
+  stopGuiding: [
+    "stop guiding",
+    "stop guidance",
+    "stop navigation",
+    "stop navigating",
+    "end navigation",
+    "end guiding",
+    "stop detecting",
+    "stop detection",
+    "stop obstacle detection",
+  ],
   readText: ["read text", "read the text", "read this", "read this text", "text read"],
   stop: ["stop", "stop reading", "stop talking", "stop it"],
   repeat: ["repeat", "repeat that", "repeat text", "repeat the text", "say again", "say that again"],
@@ -77,7 +89,7 @@ export function hearsStop(transcripts: readonly string[], cueRecentlySaid: strin
 }
 
 /** Words the recognizer is told to expect, which improves accuracy on short commands. */
-export const COMMAND_HINTS: readonly string[] = ["read text", "stop", "stop reading", "repeat"];
+export const COMMAND_HINTS: readonly string[] = ["read text", "stop", "stop reading", "repeat", "stop guiding", "stop navigation"];
 
 export interface GateOptions {
   /** The same command heard again within this long is one command (interim + final results). */

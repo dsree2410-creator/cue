@@ -46,17 +46,18 @@ describe("findDoor", () => {
   const img = image(12, 4);
   const firstColumn = (i: RgbaImage) => i.data[0]!;
 
-  it("no door in the whole view: one model run, no door", async () => {
+  it("no door anywhere: no door, with the best score for diagnostics", async () => {
     const embed = jest.fn(async () => fixture.room.embedding);
-    await expect(findDoor(img, embed)).resolves.toBeNull();
-    expect(embed).toHaveBeenCalledTimes(1);
+    const result = await findDoor(img, embed);
+    expect(result.direction).toBeNull();
+    expect(result.score).toBeCloseTo(fixture.room.doorScore, 3);
+    expect(embed).toHaveBeenCalledTimes(4);
   });
 
-  it("a door: the side whose slice looks most like one", async () => {
-    // The right half (starting at column 6) is the door; other slices look like a room.
-    const embed = jest.fn(async (i: RgbaImage) => (i.width === 12 || firstColumn(i) === 6 ? fixture.door.embedding : fixture.room.embedding));
-    await expect(findDoor(img, embed)).resolves.toBe("right");
-    expect(embed).toHaveBeenCalledTimes(4);
+  it("a door only a slice shows clearly (wide glasses view) is still found, on its side", async () => {
+    // The whole view looks like a room; only the right half (starting at column 6) shows the door.
+    const embed = jest.fn(async (i: RgbaImage) => (i.width !== 12 && firstColumn(i) === 6 ? fixture.door.embedding : fixture.room.embedding));
+    await expect(findDoor(img, embed)).resolves.toMatchObject({ direction: "right" });
   });
 });
 

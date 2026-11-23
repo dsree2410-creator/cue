@@ -15,6 +15,7 @@ const mockSpeech = {
   abort: jest.fn(),
   isRecognitionAvailable: jest.fn(() => true),
   supportsOnDeviceRecognition: jest.fn(() => true),
+  getSpeechRecognitionServices: jest.fn(() => ["com.google.android.googlequicksearchbox"]),
   androidTriggerOfflineModelDownload: jest.fn(async () => ({ status: "download_success" })),
   addListener: jest.fn((event: string, cb: Listener) => {
     (mockListeners[event] ??= []).push(cb);
@@ -49,6 +50,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockSpeech.isRecognitionAvailable.mockReturnValue(true);
   mockSpeech.supportsOnDeviceRecognition.mockReturnValue(true);
+  mockSpeech.getSpeechRecognitionServices.mockReturnValue(["com.google.android.googlequicksearchbox"]);
   api = null;
   jest.spyOn(services.permissions, "getMicrophoneStatus").mockResolvedValue("granted");
   jest.spyOn(services.appLifecycle, "addStateListener").mockImplementation((cb) => {
@@ -64,11 +66,16 @@ async function render() {
 }
 
 describe("VoiceCommandListener (PS10)", () => {
-  it("listens on the phone only (on-device), continuously, for the commands", async () => {
+  it("listens on the phone (on-device) when it can, continuously, for the commands", async () => {
     await render();
     await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
     expect(mockSpeech.start).toHaveBeenCalledWith(
-      expect.objectContaining({ lang: "en-IN", continuous: true, requiresOnDeviceRecognition: true, contextualStrings: ["read text", "stop", "stop reading", "repeat"] }),
+      expect.objectContaining({
+        lang: "en-IN",
+        continuous: true,
+        requiresOnDeviceRecognition: true,
+        contextualStrings: ["read text", "stop", "stop reading", "repeat", "stop guiding", "stop navigation"],
+      }),
     );
   });
 
@@ -114,8 +121,28 @@ describe("VoiceCommandListener (PS10)", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it("stays off on phones without on-device recognition rather than send audio away", async () => {
+  it("without on-device recognition, uses Google's online recognition (2026-11-23, user's choice)", async () => {
     mockSpeech.supportsOnDeviceRecognition.mockReturnValue(false);
+    await render();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalled());
+    expect(mockSpeech.start).toHaveBeenCalledWith(
+      expect.objectContaining({ requiresOnDeviceRecognition: false, androidRecognitionServicePackage: "com.google.android.googlequicksearchbox" }),
+    );
+  });
+
+  it("on-device English model missing: switches to online instead of going deaf", async () => {
+    await render();
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(1));
+    await act(async () => emit("error", { error: "language-not-supported" }));
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(2));
+    await act(async () => emit("error", { error: "language-not-supported" }));
+    await waitFor(() => expect(mockSpeech.start).toHaveBeenCalledTimes(3));
+    expect(mockSpeech.start).toHaveBeenLastCalledWith(expect.objectContaining({ requiresOnDeviceRecognition: false }));
+  });
+
+  it("stays off only when the phone has no speech recognizer at all", async () => {
+    mockSpeech.isRecognitionAvailable.mockReturnValue(false);
+    mockSpeech.getSpeechRecognitionServices.mockReturnValue([]);
     jest.spyOn(console, "warn").mockImplementation(() => {});
     await render();
     await act(async () => {});

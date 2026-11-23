@@ -12,7 +12,8 @@ import { services } from "@/services/container.ts";
 import { AuthError } from "@/services/contracts/auth.ts";
 import { authCopy } from "@/copy/index.ts";
 import { TermsAgreement } from "@/features/terms/TermsAgreement.tsx";
-import { setTermsAgreed, termsAgreed } from "@/state/termsAgreement.ts";
+import { termsAgreed } from "@/state/termsAgreement.ts";
+import { resetAccountState } from "@/state/resetAccountState.ts";
 import { isValidEmail } from "@/lib/validation.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
@@ -49,7 +50,7 @@ export default function SigninScreen() {
         await services.sessionStorage.save(session);
       }
       setPassword("");
-      setTermsAgreed(false); // the next sign-in (after signing out) asks again
+      resetAccountState(); // nothing from a previous account; the next sign-in asks for the terms again
       speech.speak(authCopy.signedIn);
       router.replace("/home");
     } catch (e) {

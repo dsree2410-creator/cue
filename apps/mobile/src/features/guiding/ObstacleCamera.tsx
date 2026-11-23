@@ -4,7 +4,7 @@ import { CameraView } from "expo-camera";
 import { File } from "expo-file-system";
 import { models, useImageEmbedder, useObjectDetector } from "react-native-executorch";
 import type { DetectedAlert, Direction } from "@/speech/formatAlert.ts";
-import { CLIP_NORMALIZE, DOOR_THRESHOLDS, DoorAnnouncer, findDoor, type RgbaImage } from "@/services/perception/doors.ts";
+import { CLIP_NORMALIZE, DOOR_THRESHOLDS, DoorAnnouncer, findDoor, type DoorCheckResult, type RgbaImage } from "@/services/perception/doors.ts";
 import { decodeJpegToRgba } from "@/services/perception/decodeImage.ts";
 import { GEOMETRY } from "@/services/perception/geometry.ts";
 import { assessVisibility, type VisibilityReading } from "@/services/perception/visibility.ts";
@@ -59,8 +59,8 @@ export interface ObstacleCameraProps {
   /** Door check (Settings → Door detection): CLIP looks for a door every few frames (services/perception/doors.ts). */
   doors?: boolean;
   onDoor?: (direction: Direction) => void;
-  /** Door model download, 0–1; null once it's ready (or off). */
-  onDoorProgress?: (progress: number | null) => void;
+  /** How the door check is doing, for the screen (testing/diagnostics). */
+  onDoorStatus?: (status: DoorStatus) => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -156,10 +156,15 @@ function deletePhoto(uri: string) {
 const baseClip = models.imageEmbeddings.CLIP_VIT_BASE_PATCH32.DEFAULT;
 const DOOR_CLIP_MODEL = { ...baseClip, modelOpts: { ...baseClip.modelOpts, normalizeOpts: CLIP_NORMALIZE } };
 
-type DoorCheck = (image: RgbaImage) => Promise<Direction | null>;
+type DoorCheck = (image: RgbaImage) => Promise<DoorCheckResult>;
+
+export type DoorStatus =
+  | { kind: "loading"; progress: number }
+  | { kind: "ready"; lastScore: number | null }
+  | { kind: "error"; message: string };
 
 /** Loads CLIP (about 350 MB, downloaded once) only while mounted, i.e. while door detection is on. */
-function DoorChecker({ onReady, onProgress }: { onReady: (check: DoorCheck | null) => void; onProgress?: (p: number | null) => void }) {
+function DoorChecker({ onReady, onStatus }: { onReady: (check: DoorCheck | null) => void; onStatus?: (s: DoorStatus) => void }) {
   const embedder = useImageEmbedder(DOOR_CLIP_MODEL);
   const embed = embedder.embed;
   useEffect(() => {
@@ -167,15 +172,18 @@ function DoorChecker({ onReady, onProgress }: { onReady: (check: DoorCheck | nul
     return () => onReady(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [embedder.isReady, embed]);
-  const progress = embedder.isReady ? null : Math.min(1, Math.max(0, (embedder.downloadProgress ?? 0) / 100));
+  const loadError = embedder.error ? String((embedder.error as { message?: string }).message ?? embedder.error) : null;
+  const progress = Math.min(1, Math.max(0, (embedder.downloadProgress ?? 0) / 100));
   useEffect(() => {
-    onProgress?.(progress);
+    if (loadError) onStatus?.({ kind: "error", message: loadError });
+    else if (!embedder.isReady) onStatus?.({ kind: "loading", progress });
+    else onStatus?.({ kind: "ready", lastScore: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [progress]);
+  }, [loadError, embedder.isReady, progress]);
   return null;
 }
 
-export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, onStatus, onVisibility, doors = false, onDoor, onDoorProgress, style }: ObstacleCameraProps) {
+export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, onStatus, onVisibility, doors = false, onDoor, onDoorStatus, style }: ObstacleCameraProps) {
   const cameraRef = useRef<CameraView>(null);
   const detector = useObjectDetector(models.objectDetection.RFDETR_NANO.DEFAULT);
   const [phoneReady, setPhoneReady] = useState(false);
@@ -208,9 +216,9 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
   // only one photo is taken at a time.
   const busy = useRef(false);
   const reader = useOptionalTextReading();
-  const callbacks = useRef({ onObstacle, onFrame, onStatus, onVisibility, onDoor });
+  const callbacks = useRef({ onObstacle, onFrame, onStatus, onVisibility, onDoor, onDoorStatus });
   useEffect(() => {
-    callbacks.current = { onObstacle, onFrame, onStatus, onVisibility, onDoor };
+    callbacks.current = { onObstacle, onFrame, onStatus, onVisibility, onDoor, onDoorStatus };
   });
 
   // The library reports download progress as 0–100; the status is a 0–1 fraction.
@@ -282,9 +290,14 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
         frameIndex += 1;
         const check = doorCheck.current;
         if (check && frameIndex % DOOR_THRESHOLDS.everyFrames === 0) {
-          const door = await check(image).catch(() => null);
+          // A failed check is shown on screen, not swallowed (found on the phone: no doors, no clue why).
+          const result = await check(image).catch((err: unknown) => {
+            callbacks.current.onDoorStatus?.({ kind: "error", message: err instanceof Error ? err.message : String(err) });
+            return null;
+          });
           if (stopped) return;
-          const say = doorAnnouncer.push(door, Date.now());
+          if (result) callbacks.current.onDoorStatus?.({ kind: "ready", lastScore: result.score });
+          const say = doorAnnouncer.push(result?.direction ?? null, Date.now());
           if (say) callbacks.current.onDoor?.(say);
         }
       } catch (err) {
@@ -371,7 +384,7 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
       onReady={(check) => {
         doorCheck.current = check;
       }}
-      onProgress={onDoorProgress}
+      onStatus={onDoorStatus}
     />
   ) : null;
 

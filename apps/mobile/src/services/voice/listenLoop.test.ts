@@ -206,3 +206,68 @@ describe("ListenLoop", () => {
     });
   });
 });
+
+describe("ListenLoop — online fallback and 'stop guiding' (2026-11-23)", () => {
+  function setupOnline(allowOnline: boolean) {
+    const fake = fakeRecognizer();
+    const modes: boolean[] = [];
+    const starts: boolean[] = [];
+    const start = fake.recognizer.start;
+    fake.recognizer.start = (o) => {
+      starts.push(o.onDevice);
+      start(o);
+    };
+    const timers: (() => void)[] = [];
+    const commands: VoiceCommand[] = [];
+    const loop = new ListenLoop({
+      recognizer: fake.recognizer,
+      onCommand: (c) => commands.push(c),
+      cueIsSaying: () => null,
+      allowOnline,
+      onModeChange: (m) => modes.push(m),
+      setTimer: (fn) => (timers.push(fn), fn),
+      clearTimer: () => {},
+    });
+    const run = () => timers.splice(0).forEach((f) => f());
+    return { ...fake, loop, starts, modes, commands, run };
+  }
+
+  it("no on-device English model: switches to online recognition instead of going deaf", () => {
+    const t = setupOnline(true);
+    t.loop.resume();
+    t.fail("language-not-supported"); // en-IN
+    t.run();
+    t.fail("language-not-supported"); // en-US
+    t.run();
+    expect(t.modes).toEqual([false]);
+    expect(t.loop.usingOnDevice).toBe(false);
+    expect(t.loop.listening).toBe(true);
+    expect(t.starts).toEqual([true, true, false]);
+  });
+
+  it("without the fallback allowed, it stops as before", () => {
+    const t = setupOnline(false);
+    t.loop.resume();
+    t.fail("language-not-supported");
+    t.run();
+    t.fail("language-not-supported");
+    expect(t.loop.listening).toBe(false);
+    expect(t.loop.stoppedFor).toBe("language-not-supported");
+  });
+
+  it("'stop guiding' is its own command, not just 'stop'", () => {
+    const t = setupOnline(true);
+    t.loop.resume();
+    t.hear({ isFinal: true, transcripts: ["stop guiding"] });
+    expect(t.commands).toEqual(["stopGuiding"]);
+  });
+
+  it("'stop navigation' while a destination is being dictated cancels it and stops guiding", async () => {
+    const t = setupOnline(true);
+    t.loop.resume();
+    const heard = t.loop.listenForText(8000);
+    t.hear({ isFinal: true, transcripts: ["stop navigation"] });
+    await expect(heard).resolves.toBeNull();
+    expect(t.commands).toEqual(["stopGuiding"]);
+  });
+});

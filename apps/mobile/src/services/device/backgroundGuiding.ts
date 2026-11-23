@@ -28,6 +28,8 @@ function load(): NativeCueBackground | null {
 
 const native = load();
 let running = false;
+/** Why the last start() failed, for the Guiding screen (null: running, or never started). */
+let lastProblem: string | null = null;
 
 export const backgroundGuiding = {
   /** This build can keep guiding in the background. */
@@ -38,9 +40,17 @@ export const backgroundGuiding = {
     return running;
   },
 
+  /** Why background guiding isn't on, or null. Shown on the Guiding screen. */
+  problem(): string | null {
+    return lastProblem;
+  },
+
   /** Start while Cue is on screen. False if it couldn't (no module, or Android refused). */
   async start(title: string, text: string): Promise<boolean> {
-    if (!native) return false;
+    if (!native) {
+      lastProblem = "this build of Cue doesn't include it";
+      return false;
+    }
     if (running) return true;
     // Android 13+: the "Cue is guiding" notification needs this to be visible; guiding works either way.
     if (Platform.OS === "android" && Number(Platform.Version) >= 33) {
@@ -49,8 +59,12 @@ export const backgroundGuiding = {
     try {
       await native.start(title, text);
       running = true;
+      lastProblem = null;
       return true;
-    } catch {
+    } catch (err) {
+      lastProblem = err instanceof Error ? err.message : String(err);
+      // eslint-disable-next-line no-console
+      console.warn("[cue] Background guiding could not start:", lastProblem);
       return false;
     }
   },

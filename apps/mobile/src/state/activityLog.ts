@@ -41,11 +41,17 @@ class ActivityLogStore {
     return () => this.listeners.delete(listener);
   }
 
+  /** Forget everything: on sign-out and sign-in, so one account never sees
+   * another's history (2026-11-23: the log survived a change of account). */
+  clear(): void {
+    this.entries = [];
+    this.listeners.forEach((l) => l(this.entries));
+  }
+
   /** Test-only hook — this is a module-level singleton shared by every
    * screen, so tests need a way back to empty between cases. */
   __reset(): void {
-    this.entries = [];
-    this.listeners.forEach((l) => l(this.entries));
+    this.clear();
   }
 }
 

@@ -14,9 +14,9 @@ import { MAX_SAVED_PLACES } from "@/services/contracts/backend.ts";
 import { RouteError, type PlaceResult } from "@/services/contracts/navigation.ts";
 import { distanceMeters, type LatLng } from "@/services/navigation/geo.ts";
 import { spokenDistance } from "@/services/navigation/routeSpeech.ts";
-import { canDictate, dictate } from "@/features/voice/dictation.ts";
+import { canDictate, dictate, voiceProblem } from "@/features/voice/dictation.ts";
 import type { SavedPlaceIcon } from "@cue/shared";
-import { addPlaceCopy } from "@/copy/index.ts";
+import { addPlaceCopy, searchCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 
@@ -141,7 +141,10 @@ export default function AddPlaceScreen() {
       interrupt: true,
       onDone: async () => {
         const heard = await dictate(LISTEN_MS);
-        if (!heard) return;
+        if (!heard) {
+          if (voiceProblem() === "noMicrophone") fail(searchCopy.noMicrophone);
+          return;
+        }
         setName(heard.slice(0, 80));
         say(addPlaceCopy.heard(heard));
       },

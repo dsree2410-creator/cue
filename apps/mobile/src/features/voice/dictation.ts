@@ -33,3 +33,27 @@ export function onStopCommand(listener: () => void): () => void {
 export function notifyStopCommand(): void {
   [...stopListeners].forEach((l) => l());
 }
+
+// "Stop guiding" (2026-11-23): ends Start guiding / Detect obstacles from any screen.
+const stopGuidingListeners = new Set<() => void>();
+
+export function onStopGuidingCommand(listener: () => void): () => void {
+  stopGuidingListeners.add(listener);
+  return () => stopGuidingListeners.delete(listener);
+}
+
+export function notifyStopGuidingCommand(): void {
+  [...stopGuidingListeners].forEach((l) => l());
+}
+
+/** Why voice input isn't working right now, for screens to say instead of "didn't hear". */
+export type VoiceProblem = "noMicrophone" | "unavailable" | null;
+let problem: VoiceProblem = null;
+
+export function setVoiceProblem(p: VoiceProblem): void {
+  problem = p;
+}
+
+export function voiceProblem(): VoiceProblem {
+  return problem;
+}

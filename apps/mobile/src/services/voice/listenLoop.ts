@@ -16,7 +16,8 @@ export interface RecognizerResult {
 
 /** The parts of expo-speech-recognition the loop uses. */
 export interface Recognizer {
-  start(options: { lang: string; hints: readonly string[] }): void;
+  /** onDevice: the phone's own recognizer; false: online (Google), used when on-device can't work. */
+  start(options: { lang: string; hints: readonly string[]; onDevice: boolean }): void;
   abort(): void;
   onResult(cb: (r: RecognizerResult) => void): () => void;
   onEnd(cb: () => void): () => void;
@@ -32,6 +33,13 @@ export interface ListenLoopOptions {
   cueRecentlySaid?: () => string | null;
   /** Every result, for the developer log. */
   onHeard?: (transcripts: string[]) => void;
+  /** Start with the phone's on-device recognizer (default true). */
+  onDevice?: boolean;
+  /** When on-device recognition can't work (no recognizer, no language model), switch to online
+   * recognition instead of going deaf (2026-11-23, user's choice). Default false. */
+  allowOnline?: boolean;
+  /** Told when listening switches from on-device to online. */
+  onModeChange?: (onDevice: boolean) => void;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (t: unknown) => void;
@@ -44,12 +52,15 @@ const QUICK_RESTART_MS = 250;
 const MAX_BACKOFF_MS = 5_000;
 /** Errors that mean listening can't work until something changes (permission, no recognizer). */
 const FATAL = new Set(["not-allowed", "service-not-allowed", "audio-capture"]);
+/** Errors that mean the ON-DEVICE recognizer can't work here; online recognition may. */
+const ON_DEVICE_UNUSABLE = new Set(["language-not-supported", "service-not-allowed"]);
 
 export class ListenLoop {
   private wanted = false;
   private running = false;
   private failures = 0;
   private languageIndex = 0;
+  private onDevice: boolean;
   private timer: unknown = null;
   private gate = new CommandGate();
   private unsubscribe: (() => void)[] = [];
@@ -62,6 +73,7 @@ export class ListenLoop {
   private capture: { done: (text: string | null) => void; timer: unknown } | null = null;
 
   constructor(private readonly opts: ListenLoopOptions) {
+    this.onDevice = opts.onDevice ?? true;
     this.now = opts.now ?? Date.now;
     this.setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
     this.clearTimer = opts.clearTimer ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
@@ -71,6 +83,16 @@ export class ListenLoop {
 
   get language(): string {
     return COMMAND_LANGUAGES[this.languageIndex]!;
+  }
+
+  /** Listening wanted and not stopped by an error. */
+  get listening(): boolean {
+    return this.wanted;
+  }
+
+  /** True while the phone's own recognizer is used; false once switched to online. */
+  get usingOnDevice(): boolean {
+    return this.onDevice;
   }
 
   /** Start (or keep) listening. */
@@ -128,7 +150,7 @@ export class ListenLoop {
     if (!this.wanted || this.running) return;
     this.cancelTimer();
     try {
-      this.opts.recognizer.start({ lang: this.language, hints: COMMAND_HINTS });
+      this.opts.recognizer.start({ lang: this.language, hints: COMMAND_HINTS, onDevice: this.onDevice });
       this.running = true;
     } catch {
       this.failures += 1;
@@ -144,6 +166,11 @@ export class ListenLoop {
       return;
     }
     // "Stop" acts the moment it is heard, even inside a longer sentence (PS11).
+    // "Stop guiding" before the generous "stop" check, which would otherwise take it.
+    if (parseAlternatives(res.transcripts) === "stopGuiding") {
+      if (res.isFinal && this.gate.accept("stopGuiding", res.transcripts[0] ?? "", this.now(), null)) this.opts.onCommand("stopGuiding");
+      return;
+    }
     const recent = (this.opts.cueRecentlySaid ?? this.opts.cueIsSaying)();
     if (hearsStop(res.transcripts, recent)) {
       if (this.gate.accept("stop", "stop", this.now(), null)) this.opts.onCommand("stop");
@@ -162,6 +189,11 @@ export class ListenLoop {
     // Cue's own prompt ("Say the place you want to go to") heard in front of the answer is taken off.
     const recent = (this.opts.cueRecentlySaid ?? this.opts.cueIsSaying)();
     const said = res.transcripts.map((t) => withoutEcho(t, recent));
+    if (said.some((t) => parseCommand(t) === "stopGuiding")) {
+      this.endCapture(null);
+      if (this.gate.accept("stopGuiding", "stop guiding", this.now(), null)) this.opts.onCommand("stopGuiding");
+      return;
+    }
     // Only "stop" on its own cancels: "bus stop" is a place.
     if (said.some((t) => parseCommand(t) === "stop")) {
       this.endCapture(null);
@@ -184,6 +216,16 @@ export class ListenLoop {
     if (code === "language-not-supported" && this.languageIndex < COMMAND_LANGUAGES.length - 1) {
       this.languageIndex += 1;
       this.failures = 0;
+      this.scheduleRestart();
+      return;
+    }
+    // On-device recognition can't work on this phone (no recognizer or no English model):
+    // switch to online recognition rather than going deaf.
+    if (this.onDevice && this.opts.allowOnline && ON_DEVICE_UNUSABLE.has(code)) {
+      this.onDevice = false;
+      this.languageIndex = 0;
+      this.failures = 0;
+      this.opts.onModeChange?.(false);
       this.scheduleRestart();
       return;
     }

@@ -27,7 +27,7 @@ export const CLIP_NORMALIZE = {
 export const DOOR_THRESHOLDS = {
   /** Door's share of the scores (0–1) for a view to count as "door". Tested: clear doors 0.4–0.97, rooms and streets under 0.05. */
   door: 0.4,
-  /** Check every Nth detection frame (each check costs one to four CLIP runs). */
+  /** Check every Nth detection frame (each check costs four CLIP runs). */
   everyFrames: 3,
 } as const;
 
@@ -80,17 +80,27 @@ const SLICES: { direction: Direction; from: number; to: number }[] = [
   { direction: "right", from: 0.5, to: 1 },
 ];
 
-/** One door check: the whole view first; only if it looks like a door, which side. Null: no door. */
-export async function findDoor(image: RgbaImage, embed: (img: RgbaImage) => Promise<ArrayLike<number>>): Promise<Direction | null> {
-  const whole = doorScore(await embed(image));
-  if (whole < DOOR_THRESHOLDS.door) return null;
-  // The slice that looks most like a door gives the side; "ahead" when none stands out.
-  let best: { direction: Direction; score: number } = { direction: "ahead", score: 0 };
+export interface DoorCheckResult {
+  /** Where the door is, or null for no door. */
+  direction: Direction | null;
+  /** The best door score seen in this check (0–1), for the on-screen diagnostics. */
+  score: number;
+}
+
+/**
+ * One door check: the whole view and its left, middle and right halves; the
+ * best of them decides. 2026-11-23: checking the halves only when the whole
+ * view already looked like a door missed doors on the glasses camera, whose
+ * wide (~100°) view makes a door a small part of the picture; a half-width
+ * slice shows it about twice as large.
+ */
+export async function findDoor(image: RgbaImage, embed: (img: RgbaImage) => Promise<ArrayLike<number>>): Promise<DoorCheckResult> {
+  let best: { direction: Direction; score: number } = { direction: "ahead", score: doorScore(await embed(image)) };
   for (const s of SLICES) {
     const score = doorScore(await embed(cropColumns(image, s.from, s.to)));
     if (score > best.score) best = { direction: s.direction, score };
   }
-  return best.direction;
+  return { direction: best.score >= DOOR_THRESHOLDS.door ? best.direction : null, score: best.score };
 }
 
 /**

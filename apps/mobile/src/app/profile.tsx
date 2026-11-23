@@ -6,6 +6,7 @@ import { ListRow } from "@/components/ds/ListRow.tsx";
 import { useAppChrome } from "@/navigation/useAppChrome.ts";
 import { useSpeechController } from "@/speech/SpeechProvider.tsx";
 import { services } from "@/services/container.ts";
+import { resetAccountState } from "@/state/resetAccountState.ts";
 import type { ProfileRecord } from "@/services/contracts/backend.ts";
 import { mainCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
@@ -51,6 +52,7 @@ export default function ProfileScreen() {
     // login is forgotten either way.
     await services.auth.signOut().catch(() => undefined);
     await services.sessionStorage.clear().catch(() => undefined);
+    resetAccountState();
     router.replace("/welcome");
   }
 

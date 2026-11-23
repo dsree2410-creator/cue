@@ -5,6 +5,7 @@ import { SpeechProvider } from "@/speech/SpeechProvider.tsx";
 import { TextReadingProvider } from "@/features/reading/TextReadingProvider.tsx";
 import { loadVoiceCommandListener } from "@/features/voice/loadVoiceCommandListener.ts";
 import { onSessionLost } from "@/services/real/savedLogin.ts";
+import { resetAccountState } from "@/state/resetAccountState.ts";
 
 export default function RootLayout() {
   // PS10: "Read text" / "Stop" / "Repeat" work from every screen.
@@ -20,6 +21,7 @@ export default function RootLayout() {
       const now = Date.now();
       if (now - last < 3000) return;
       last = now;
+      resetAccountState();
       router.replace("/welcome");
     });
   }, [router]);

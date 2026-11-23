@@ -27,12 +27,16 @@ export const mainCopy = {
   doorsTurnedOn: "Door detection on. The first time, Cue downloads about 350 megabytes. Use Wi-Fi.",
   doorsTurnedOff: "Door detection off.",
   doorsLoading: (percent: number) => `Getting door detection ready, ${percent} percent.`,
+  doorsReady: (score: number | null) => `Door check on${score === null ? "" : ` (last door score ${score.toFixed(2)}, needs 0.40)`}.`,
+  doorsFailed: (why: string) => `Door check isn't working: ${why}`,
   backgroundNotifyTitle: "Cue is guiding",
   backgroundNotifyText: (place: string) => `Guiding to ${place}. Tap to open Cue.`,
   backgroundGlasses: "Cue is in the background. Directions and the glasses camera keep going.",
   backgroundNoCamera:
     "Cue is in the background. Directions keep going. Obstacle detection is paused: the phone camera only works with Cue on screen.",
   backgroundDirectionsOnly: "Cue is in the background. Directions keep going.",
+  backgroundOn: "Keeps guiding with the screen locked or another app open.",
+  backgroundOff: (why: string) => `Guiding stops if you leave Cue: ${why}.`,
   backgroundGlassesLost: "The glasses camera stopped. Obstacle detection is paused until you open Cue.",
   backgroundCameraBack: "Cue is back on screen. Obstacle detection is on again.",
   // Obstacle detection without a destination, for use at home (2026-11-23).

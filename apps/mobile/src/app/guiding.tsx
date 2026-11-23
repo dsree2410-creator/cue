@@ -17,12 +17,13 @@ import { mainCopy, setupCopy } from "@/copy/index.ts";
 import { typography } from "@/theme/typography.ts";
 import { colors } from "@/theme/colors.ts";
 import { loadObstacleCamera } from "@/features/guiding/loadObstacleCamera.ts";
-import type { ObstacleCameraStatus } from "@/features/guiding/ObstacleCamera.tsx";
+import type { DoorStatus, ObstacleCameraStatus } from "@/features/guiding/ObstacleCamera.tsx";
 import { describeScene, isCriticalHazard, type SeenObject } from "@/services/perception/obstacles.ts";
 import { VisibilityMonitor } from "@/services/perception/visibility.ts";
 import { usbCamera } from "@/services/device/usbCamera.ts";
 import { backgroundGuiding } from "@/services/device/backgroundGuiding.ts";
 import { readDoorDetection } from "@/state/doorDetection.ts";
+import { onStopGuidingCommand } from "@/features/voice/dictation.ts";
 import { GlassesCameraController, type GlassesState } from "@/features/guiding/glassesCamera.ts";
 import { RouteGuidance, type GuidanceState } from "@/features/navigation/RouteGuidance.ts";
 import { findDestination } from "@/features/navigation/searchDestination.ts";
@@ -89,9 +90,22 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
     setCameraPausedState(paused);
   };
   const backgrounded = useRef(false);
+  // Whether guiding will carry on in the background, shown on screen (and why not).
+  const [backgroundLine, setBackgroundLine] = useState<string | null>(null);
+  // Android shows permission questions in a window of its own, which makes Cue look
+  // "backgrounded" for a moment; that must not stop guiding (found on the phone).
+  const askingPermission = useRef(false);
+  async function ask(kind: "camera" | "location") {
+    askingPermission.current = true;
+    try {
+      return await askPermission(kind, (line) => speech.speak(line, { interrupt: true }));
+    } finally {
+      askingPermission.current = false;
+    }
+  }
   // Door detection (Settings): CLIP's door check alongside obstacle detection.
   const [doorsOn, setDoorsOn] = useState(false);
-  const [doorProgress, setDoorProgress] = useState<number | null>(null);
+  const [doorStatus, setDoorStatus] = useState<DoorStatus | null>(null);
   useEffect(() => {
     let cancelled = false;
     void readDoorDetection().then((on) => {
@@ -205,6 +219,13 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
+  // Voice: "stop guiding" (or "stop navigation", "stop detecting") ends this screen.
+  const stopRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    stopRef.current = stopGuiding;
+  });
+  useEffect(() => onStopGuidingCommand(() => stopRef.current()), []);
+
   const chrome = useAppChrome(obstaclesOnly ? "detect" : "guiding", {
     onStopGuiding: () => stopRoute(),
   });
@@ -217,7 +238,7 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
       const settings = await services.settings.getSettings().catch(() => null);
       if (settings) alertDetailRef.current = settings.alertDetail;
       let cameraAllowed = false;
-      if (ObstacleCamera) cameraAllowed = (await askPermission("camera", (line) => speech.speak(line, { interrupt: true }))) === "granted";
+      if (ObstacleCamera) cameraAllowed = (await ask("camera")) === "granted";
       if (cancelled) return;
       const nextMode: GuidingMode = cameraAllowed ? "camera" : "none";
       modeRef.current = nextMode;
@@ -246,7 +267,7 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
 
       let cameraAllowed = false;
       if (ObstacleCamera) {
-        cameraAllowed = (await askPermission("camera", (line) => speech.speak(line, { interrupt: true }))) === "granted";
+        cameraAllowed = (await ask("camera")) === "granted";
       }
       if (cancelled) return;
       const nextMode: GuidingMode = cameraAllowed ? "camera" : "none";
@@ -256,14 +277,17 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
       if (nextMode === "none") speech.speak(mainCopy.cameraUnavailable, { priority: "turn" });
 
       // Directions from the phone's GPS and the Google route.
-      const locationAllowed = (await askPermission("location", (line) => speech.speak(line, { interrupt: true }))) === "granted";
+      const locationAllowed = (await ask("location")) === "granted";
       if (cancelled) return;
       if (!locationAllowed) {
         deliverDirection(routeCopy.locationDenied, "turn");
         return;
       }
       // Keeps directions (and the glasses camera) going if Cue goes to the background.
-      await backgroundGuiding.start(mainCopy.backgroundNotifyTitle, mainCopy.backgroundNotifyText(found.label));
+      askingPermission.current = true;
+      const backgroundOn = await backgroundGuiding.start(mainCopy.backgroundNotifyTitle, mainCopy.backgroundNotifyText(found.label));
+      askingPermission.current = false;
+      setBackgroundLine(backgroundOn ? mainCopy.backgroundOn : mainCopy.backgroundOff(backgroundGuiding.problem() ?? "unknown"));
       if (cancelled) {
         void backgroundGuiding.stop();
         return;
@@ -296,6 +320,8 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
     // losing focus stops it outright rather than letting it run unseen.
     services.keepAwake.activate(KEEP_AWAKE_TAG);
     const unsubscribeLifecycle = services.appLifecycle.addStateListener((state) => {
+      // A permission question on screen: not really leaving Cue.
+      if (state !== "active" && askingPermission.current) return;
       // Back on screen after guiding carried on in the background.
       if (state === "active") {
         if (backgrounded.current) {
@@ -485,7 +511,7 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
               onObstacle={deliverAlert}
               doors={doorsOn}
               onDoor={(direction) => deliverAlert({ kind: "obstacle", label: "Door", direction })}
-              onDoorProgress={setDoorProgress}
+              onDoorStatus={setDoorStatus}
               onFrame={(seen, at) => {
                 latestFrame.current = { seen, at };
                 const items = describeScene(seen);
@@ -515,9 +541,13 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
                     ? mainCopy.glassesOn(glasses.name)
                     : mainCopy.cameraOn}
             </Text>
-            {doorsOn && doorProgress !== null ? (
-              <Text testID="guiding-door-progress" style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}>
-                {mainCopy.doorsLoading(Math.round(doorProgress * 100))}
+            {doorsOn && doorStatus ? (
+              <Text testID="guiding-door-status" style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}>
+                {doorStatus.kind === "loading"
+                  ? mainCopy.doorsLoading(Math.round(doorStatus.progress * 100))
+                  : doorStatus.kind === "error"
+                    ? mainCopy.doorsFailed(doorStatus.message)
+                    : mainCopy.doorsReady(doorStatus.lastScore)}
               </Text>
             ) : null}
             {visionLow && cameraStatus.kind === "ready" ? (
@@ -546,6 +576,11 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
         {/* Directions and alerts change all the time: they scroll in the
             space that is left, so Repeat and Stop never move. */}
         <ScrollView testID="guiding-feed" style={{ flex: 1 }} contentContainerStyle={{ gap: 16 }}>
+          {backgroundLine && !obstaclesOnly ? (
+            <Text testID="guiding-background" style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.sm, color: colors.text.muted }}>
+              {backgroundLine}
+            </Text>
+          ) : null}
           {direction ? (
             <View testID="guiding-direction">
               <StatusAlert tone="safe" title="Directions" detail={direction} onPress={() => speech.speak(guidance.current?.status() ?? direction, { interrupt: true })} />
