@@ -144,7 +144,7 @@ export default function HomeScreen() {
       </Button>
 
       {/* Obstacle detection without a destination, e.g. at home (2026-11-23). */}
-      <Button tone="bright" size="md" fullWidth icon="scan-line" onPress={goDetect}>
+      <Button tone="green" size="md" fullWidth icon="scan-line" onPress={goDetect}>
         {mainCopy.detectButton}
       </Button>
 

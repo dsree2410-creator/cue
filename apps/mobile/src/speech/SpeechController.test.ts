@@ -95,6 +95,18 @@ describe("SpeechController priorities", () => {
     (Date.now as jest.Mock).mockRestore();
   });
 
+  it("cancelAutomatic drops camera and route speech, keeps what the user asked for", () => {
+    const { engine, spoken, finishCurrent } = makeFakeEngine();
+    const controller = new SpeechController(engine);
+    controller.speak("Obstacle ahead. Chair.", { priority: "danger", automatic: true });
+    controller.speak("Obstacle left. Person.", { priority: "danger", automatic: true });
+    controller.speak("In 30 metres, turn right.", { priority: "turn", automatic: true });
+    controller.cancelAutomatic();
+    controller.speak("Obstacle detection stopped.", { interrupt: true });
+    finishCurrent();
+    expect(spoken).toEqual(["Obstacle ahead. Chair.", "Obstacle detection stopped."]);
+  });
+
   it("a sentence too late to say tells its owner, so a fresh version can be said (2026-11-23)", async () => {
     const { engine, finishCurrent } = makeFakeEngine();
     const controller = new SpeechController(engine);

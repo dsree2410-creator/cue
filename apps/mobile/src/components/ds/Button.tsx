@@ -7,7 +7,7 @@ import { typography } from "@/theme/typography.ts";
 import { radius } from "@/theme/elevation.ts";
 import { space } from "@/theme/spacing.ts";
 
-export type ButtonTone = "primary" | "secondary" | "accent" | "danger" | "bright" | "outline" | "ghost";
+export type ButtonTone = "primary" | "secondary" | "accent" | "danger" | "green" | "outline" | "ghost";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const TONES: Record<ButtonTone, { bg: string; fg: string; border: string; pressedBg: string }> = {
@@ -15,7 +15,7 @@ const TONES: Record<ButtonTone, { bg: string; fg: string; border: string; presse
   secondary: { bg: colors.action.secondaryBg, fg: colors.action.secondaryFg, border: "transparent", pressedBg: colors.action.secondaryBgHover },
   accent: { bg: colors.action.accentBg, fg: colors.action.accentFg, border: "transparent", pressedBg: colors.action.accentBgHover },
   danger: { bg: colors.dangerRamp[500], fg: "#fff", border: "transparent", pressedBg: colors.dangerRamp[700] },
-  bright: { bg: colors.action.brightBg, fg: colors.action.brightFg, border: "transparent", pressedBg: colors.action.brightBgHover },
+  green: { bg: colors.action.greenBg, fg: colors.action.greenFg, border: "transparent", pressedBg: colors.action.greenBgHover },
   outline: { bg: "transparent", fg: colors.action.ghostFg, border: colors.border.brand, pressedBg: colors.action.ghostBgHover },
   ghost: { bg: "transparent", fg: colors.action.ghostFg, border: "transparent", pressedBg: colors.action.ghostBgHover },
 };

@@ -90,6 +90,8 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
   // off, or that waits too long, is said again with the distance as it is
   // then (remindTurn). Detection keeps running throughout.
   function deliverAlert(detected: DetectedAlert) {
+    // A frame that finishes after Stop must not be spoken.
+    if (modeRef.current !== "camera") return;
     const alertDetail = alertDetailRef.current;
     const formatted = formatAlert(detected, alertDetail);
     const critical = isCriticalHazard(detected);
@@ -264,7 +266,10 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
 
     return () => {
       cancelled = true;
+      modeRef.current = "pending";
       stopRoute();
+      // Leaving by any route (back, a tab, SOS): nothing from the camera or route is said afterwards.
+      speech.cancelAutomatic();
       unsubscribeLifecycle();
       services.keepAwake.deactivate(KEEP_AWAKE_TAG);
     };
@@ -320,8 +325,13 @@ export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly
   }
 
   function stopGuiding() {
+    // Stop means stop now: the camera loop and glasses camera are released
+    // (mode "pending" unmounts them), and obstacle alerts or directions still
+    // waiting to be spoken are dropped, before "stopped" is said.
     modeRef.current = "pending";
+    setMode("pending");
     stopRoute();
+    speech.cancelAutomatic();
     speech.speak(obstaclesOnly ? mainCopy.detectStopped : mainCopy.guidingStopped, { interrupt: true });
     router.replace("/home");
   }

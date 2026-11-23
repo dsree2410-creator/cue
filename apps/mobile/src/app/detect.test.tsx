@@ -67,10 +67,19 @@ describe("Detect obstacles (no destination)", () => {
     expect(utils.getPathname()).toBe("/detect");
   });
 
-  it("Stop says so and goes back to Home", async () => {
+  it("Stop stops at once: waiting alerts are dropped, later frames aren't spoken, then Home", async () => {
+    const cancel = jest.spyOn(SpeechController.prototype, "cancelAutomatic");
+    const alert = jest.spyOn(SpeechController.prototype, "speakAlert");
+    const speak = jest.spyOn(SpeechController.prototype, "speak");
     const utils = await renderDetect();
     await waitFor(() => expect(cameraProps).not.toBeNull());
+    const lastCamera = cameraProps!;
     await fireEvent.press(screen.getByText("Stop"));
+    expect(cancel).toHaveBeenCalled();
+    expect(speak).toHaveBeenCalledWith(mainCopy.detectStopped, expect.anything());
+    // A frame that was still being processed when Stop was pressed.
+    await act(async () => lastCamera.onObstacle({ kind: "obstacle", label: "Chair", direction: "ahead" }));
+    expect(alert).not.toHaveBeenCalled();
     await waitFor(() => expect(utils.getPathname()).toBe("/home"));
   });
 });

@@ -220,6 +220,22 @@ export class SpeechController {
     }
   }
 
+  /**
+   * Leaving Guiding / Detect obstacles: drop every automatic sentence (obstacle
+   * alerts, directions), queued or playing, so nothing from the camera is
+   * still spoken after Stop. What the user asked for, and emergencies, stay.
+   */
+  cancelAutomatic(): void {
+    this.queue = this.queue.filter((q) => !q.automatic || q.priority === "emergency");
+    const cut = this.current;
+    if (cut && cut.automatic && cut.priority !== "emergency") {
+      this.current = null;
+      this.engine.stop();
+      cut.onDone?.();
+      this.pump();
+    }
+  }
+
   /** Higher priority first; same priority in arrival order. */
   private enqueue(item: QueueItem): void {
     const at = this.queue.findIndex((q) => RANK[q.priority] > RANK[item.priority]);

@@ -118,12 +118,13 @@ export const action = {
   accentBg: brand.amber,
   accentBgHover: amberRamp[600],
   accentFg: brand.navy,
-  // "Detect obstacles" on Home (2026-11-23): bright green, not blue, red or
-  // yellow (user's request), with navy text — about 9:1 contrast, readable
-  // with partial sight.
-  brightBg: "#00E676",
-  brightBgHover: "#00C853",
-  brightFg: brand.navy,
+  // "Detect obstacles" on Home (2026-11-23): Cue's own green (safeRamp 700,
+  // the darker shade of brand.green) — not blue, red or yellow, as asked,
+  // and in the app's palette. White on it is about 6.6:1, readable with
+  // partial sight. (The first try, a neon #00E676, didn't match the palette.)
+  greenBg: safeRamp[700],
+  greenBgHover: "#174F3E",
+  greenFg: neutral[0],
   ghostFg: brand.navy,
   ghostBgHover: navyRamp[50],
   disabledBg: neutral[200],
