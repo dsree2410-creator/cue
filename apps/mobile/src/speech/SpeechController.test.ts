@@ -95,6 +95,21 @@ describe("SpeechController priorities", () => {
     (Date.now as jest.Mock).mockRestore();
   });
 
+  it("a sentence too late to say tells its owner, so a fresh version can be said (2026-11-23)", async () => {
+    const { engine, finishCurrent } = makeFakeEngine();
+    const controller = new SpeechController(engine);
+    controller.speak("Obstacle ahead.", { priority: "danger" }); // a turn waits behind it
+    let now = Date.now();
+    jest.spyOn(Date, "now").mockImplementation(() => now);
+    const onInterrupted = jest.fn();
+    controller.speak("In 30 metres, turn right.", { priority: "turn", maxAgeMs: 10, onInterrupted });
+    now += 1000;
+    finishCurrent();
+    await Promise.resolve();
+    expect(onInterrupted).toHaveBeenCalledTimes(1);
+    (Date.now as jest.Mock).mockRestore();
+  });
+
   it("speakAlert speaks the title and sentence; only critical hazards are 'danger'", () => {
     const { engine, spoken } = makeFakeEngine();
     const controller = new SpeechController(engine);

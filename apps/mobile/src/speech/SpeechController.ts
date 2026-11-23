@@ -192,10 +192,11 @@ export class SpeechController {
     this.pump();
   }
 
-  /** Obstacle alerts from the camera. Critical ones (imminent, in the way) are "danger"; the rest routine. */
-  speakAlert(alert: FormattedAlert, detail: AlertDetail, opts: { critical: boolean; maxAgeMs?: number }): void {
+  /** Obstacle alerts from the camera. Critical ones (imminent, in the way) are "danger"; the rest routine,
+   * unless `priority` says otherwise (Guiding puts every obstacle before directions). */
+  speakAlert(alert: FormattedAlert, detail: AlertDetail, opts: { critical: boolean; maxAgeMs?: number; priority?: SpeechPriority }): void {
     this.speak(`${alert.title}. ${alert.sentence}`, {
-      priority: opts.critical ? "danger" : "routine",
+      priority: opts.priority ?? (opts.critical ? "danger" : "routine"),
       automatic: true,
       maxAgeMs: opts.maxAgeMs ?? 4000,
     });
@@ -247,6 +248,9 @@ export class SpeechController {
     const item = this.queue.shift()!;
 
     if (item.maxAgeMs !== undefined && Date.now() - item.createdAt > item.maxAgeMs) {
+      // Too late to say as it was: its owner may say a fresh version (a turn
+      // reminder with the distance as it is now).
+      later(item.onInterrupted);
       this.pump();
       return;
     }

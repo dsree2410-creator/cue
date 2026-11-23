@@ -1443,3 +1443,17 @@ device.
 **Setup:** the gesture-practice step is removed (user's request). Setup is two steps (permissions, reading); "Continue" on the reading step finishes setup and opens Home. Step numbers are now "of 2". The practice strings moved to the completeness test's removed list; the gesture labels stay for Guiding's TalkBack actions.
 
 JS and database only: no new build needed. Full suite: 693 pass.
+
+## Obstacles vs. directions, missed obstacles, and "Detect obstacles" at home (2026-11-23)
+
+**Report (phone, glasses camera):** navigation and obstacle voices clashed and many obstacles were missed; detection misses real objects and never recognises doors. Request: obstacle detection usable at home, not only while navigating.
+
+**Why obstacles were missed during navigation:** (1) directions ("turn" priority) cut off any non-critical obstacle alert mid-sentence; (2) a queued alert was dropped after 4 s while directions talked; (3) within 50 m of a turn, non-critical alerts were deliberately not spoken. **Fix [user's choice: obstacles first, and fewer directions]:** every obstacle alert in Guiding is spoken at "danger" priority, before any direction (only an emergency outranks it). A direction an alert cuts off, or one that waits past its age limit, is said again fresh with the current distance (`SpeechController` now reports expired sentences through `onInterrupted`; `RouteGuidance.turnReminder` also covers a far turn: "Continue …, then …"). "Continue N metres, then …" is only said for turns more than 100 m away (was 60 m).
+
+**Why real objects were missed:** the capture loop was a fixed 1 s timer that skipped any tick while detection (~1.1 s on the A35) was still running, so Cue actually looked about once every 2 s, and an object had to be in 2 of 3 of those looks. And only the single biggest hazard per frame counted towards that, so two objects in view could keep each other from ever being announced. **Fix:** each photo starts when the last one finishes (about 1 s apart, at least 150 ms); every hazard in a frame counts towards its own 2-of-3; an object in the walking path at ≥ 0.7 confidence is spoken from its first frame; the live-alert confidence floor is 0.45 (was 0.5); glasses photos for detection are JPEG quality 85 (was 60).
+
+**Doors (not fixed):** RF-DETR Nano knows only the 80 COCO classes, which have no door, wall, pole, stairs or kerb. Recognising them needs a custom-trained model (see perception-research.md, "larger or custom vocabulary"). Not attempted; to be decided.
+
+**Detect obstacles [user's request]:** a bright-green "Detect obstacles" button under Text recognition on Home (`#00E676` with navy text, about 9:1 contrast; not blue, red or yellow, as asked). It opens `app/detect.tsx`, which is the Guiding screen with no destination: the same camera and glasses camera, alerts, swipe for "what's in front of me", Repeat, Stop and the SOS hold, with no places, GPS or directions. Alert detail comes from Settings when the server answers. A dark view is said out loud ("It's too dark for the camera to see…") but, unlike Guiding, never starts the SOS countdown (my choice: a dark room at home is normal).
+
+Tests: announcer (2 new), speech expiry (1), Guiding turn/obstacle order (updated), Detect obstacles (4). Full suite: 700 pass. JS only: no new build needed.

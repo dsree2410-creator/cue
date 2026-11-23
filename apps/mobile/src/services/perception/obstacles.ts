@@ -44,8 +44,11 @@ export interface SeenObject {
 export const PERCEPTION_THRESHOLDS = {
   /** Lowest confidence the detector is asked for; also the floor for "what's in front of me". */
   describe: 0.35,
-  /** A live, unprompted alert needs more certainty than an answer the user asked for. */
-  alert: 0.5,
+  /** A live, unprompted alert needs more certainty than an answer the user asked for.
+   * 2026-11-23: 0.5 → 0.45 after real objects were missed on the glasses camera (no false alarms reported). */
+  alert: 0.45,
+  /** So sure, and in the walking path: spoken from the first photo, without waiting for a second. */
+  instant: 0.7,
 } as const;
 
 /**
@@ -118,14 +121,19 @@ export function isHazard(s: SeenObject): boolean {
 }
 
 /**
- * The one hazard worth a live alert in this frame: the biggest box (nearest,
- * roughly) among hazards at alert confidence. Confidence breaks ties.
- * Everyday objects off to the side or far away are never alerted on.
+ * Every hazard worth a live alert in this frame, biggest box (nearest,
+ * roughly) first; confidence breaks ties. Everyday objects off to the side
+ * or far away are never alerted on.
  */
+export function pickObstacles(seen: SeenObject[], minConfidence: number = PERCEPTION_THRESHOLDS.alert): SeenObject[] {
+  return seen
+    .filter((s) => isHazard(s) && s.confidence >= minConfidence)
+    .sort((a, b) => b.areaFraction - a.areaFraction || b.confidence - a.confidence);
+}
+
+/** The one hazard worth a live alert in this frame (the first of pickObstacles), or null. */
 export function pickObstacle(seen: SeenObject[], minConfidence: number = PERCEPTION_THRESHOLDS.alert): SeenObject | null {
-  const candidates = seen.filter((s) => isHazard(s) && s.confidence >= minConfidence);
-  if (!candidates.length) return null;
-  return [...candidates].sort((a, b) => b.areaFraction - a.areaFraction || b.confidence - a.confidence)[0]!;
+  return pickObstacles(seen, minConfidence)[0] ?? null;
 }
 
 /**
@@ -173,13 +181,19 @@ export interface AnnouncerOptions {
  * frame a second (RF-DETR Nano measured ~1.1 s per capture on the A35),
  * requiring 2 of the last 3 frames costs about a second of latency and
  * removes most single-frame misdetections.
+ *
+ * 2026-11-23 (objects missed on the glasses camera): every hazard in a frame
+ * counts towards its own 2-of-3, not just the biggest one, so two objects in
+ * view no longer keep each other from being announced; and something very
+ * likely (PERCEPTION_THRESHOLDS.instant) in the walking path is spoken from
+ * its first frame.
  */
 export class ObstacleAnnouncer {
   private readonly windowFrames: number;
   private readonly minHits: number;
   private readonly repeatAfterMs: number;
   private readonly sameObjectGapMs: number;
-  private history: (string | null)[] = [];
+  private history: Set<string>[] = [];
   private last: { spoken: string; direction: Direction; at: number } | null = null;
 
   constructor(opts: AnnouncerOptions = {}) {
@@ -189,19 +203,24 @@ export class ObstacleAnnouncer {
     this.sameObjectGapMs = opts.sameObjectGapMs ?? 4_000;
   }
 
-  push(obstacle: SeenObject | null, now: number): SeenObject | null {
-    this.history = [...this.history, obstacle?.spoken ?? null].slice(-this.windowFrames);
-    if (!obstacle) return null;
-    const hits = this.history.filter((s) => s === obstacle.spoken).length;
-    if (hits < this.minHits) return null;
-    const last = this.last;
-    if (last && last.spoken === obstacle.spoken) {
-      const since = now - last.at;
-      if (since < this.sameObjectGapMs) return null;
-      if (last.direction === obstacle.direction && since < this.repeatAfterMs) return null;
+  /** This frame's hazards (pickObstacles: biggest first). Returns the one to speak now, if any. */
+  push(obstacles: SeenObject[] | SeenObject | null, now: number): SeenObject | null {
+    const list = obstacles === null ? [] : Array.isArray(obstacles) ? obstacles : [obstacles];
+    this.history = [...this.history, new Set(list.map((o) => o.spoken))].slice(-this.windowFrames);
+    for (const obstacle of list) {
+      const hits = this.history.filter((frame) => frame.has(obstacle.spoken)).length;
+      const instant = obstacle.inPath && obstacle.confidence >= PERCEPTION_THRESHOLDS.instant;
+      if (hits < this.minHits && !instant) continue;
+      const last = this.last;
+      if (last && last.spoken === obstacle.spoken) {
+        const since = now - last.at;
+        if (since < this.sameObjectGapMs) continue;
+        if (last.direction === obstacle.direction && since < this.repeatAfterMs) continue;
+      }
+      this.last = { spoken: obstacle.spoken, direction: obstacle.direction, at: now };
+      return obstacle;
     }
-    this.last = { spoken: obstacle.spoken, direction: obstacle.direction, at: now };
-    return obstacle;
+    return null;
   }
 
   reset(): void {

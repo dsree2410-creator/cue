@@ -118,6 +118,12 @@ export const action = {
   accentBg: brand.amber,
   accentBgHover: amberRamp[600],
   accentFg: brand.navy,
+  // "Detect obstacles" on Home (2026-11-23): bright green, not blue, red or
+  // yellow (user's request), with navy text — about 9:1 contrast, readable
+  // with partial sight.
+  brightBg: "#00E676",
+  brightBgHover: "#00C853",
+  brightFg: brand.navy,
   ghostFg: brand.navy,
   ghostBgHover: navyRamp[50],
   disabledBg: neutral[200],

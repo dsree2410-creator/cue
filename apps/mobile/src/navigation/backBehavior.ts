@@ -77,6 +77,7 @@ export function resolveCoreBack(route: RouteKey, opts: { sosState?: SosState } =
     // shows (the same guarantee `go()` gives every other transition away
     // from 'guiding').
     case "guiding":
+    case "detect":
       return { kind: "stopGuidingThenNavigate", to: "home" };
 
     case "search":

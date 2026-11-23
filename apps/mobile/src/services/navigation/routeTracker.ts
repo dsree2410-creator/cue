@@ -21,8 +21,9 @@ export const TRACKING = {
   nowMeters: 10,
   /** From this distance until the turn is passed, routine obstacle descriptions wait (see turnImminent). */
   turnWindowMeters: 50,
-  /** Only announce "Continue N metres, then …" when the turn is further than this. */
-  continueAboveMeters: 60,
+  /** Only announce "Continue N metres, then …" when the turn is further than this.
+   * 2026-11-23: 60 → 100, so directions leave more room for obstacle alerts (user's choice). */
+  continueAboveMeters: 100,
   /** Within this distance of the destination counts as arrived. */
   arriveMeters: 12,
   /** Further than this from the route (or the fix's own accuracy, if worse)… */

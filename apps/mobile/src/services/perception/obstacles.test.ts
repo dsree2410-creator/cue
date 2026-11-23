@@ -123,7 +123,7 @@ describe("pickObstacle", () => {
   });
 
   it("returns nothing below alert confidence — never a 'path clear'", () => {
-    expect(pickObstacle(toSeenObjects([det("chair", 0.45, LEFT)], W, H))).toBeNull();
+    expect(pickObstacle(toSeenObjects([det("chair", 0.4, LEFT)], W, H))).toBeNull();
     expect(pickObstacle([])).toBeNull();
   });
 
@@ -200,6 +200,23 @@ describe("ObstacleAnnouncer", () => {
     expect(a.push(chairAhead, 5001)?.direction).toBe("ahead");
     a.push(person, 6000);
     expect(a.push(person, 7000)?.spoken).toBe("Person");
+  });
+
+  it("two objects in view each get announced (not only the biggest one)", () => {
+    const a = new ObstacleAnnouncer();
+    // The person is bigger in both frames; the chair must still reach its own 2 of 3.
+    expect(a.push([person, chairLeft], 0)).toBeNull();
+    expect(a.push([person, chairLeft], 1000)?.spoken).toBe("Person");
+    expect(a.push([person, chairLeft], 2000)?.spoken).toBe("Chair");
+  });
+
+  it("something very likely in the walking path is spoken from its first frame", () => {
+    const close = toSeenObjects([det("person", 0.9, { xmin: 150, ymin: 200, xmax: 330, ymax: 620 })], W, H)[0]!;
+    expect(close.inPath).toBe(true);
+    expect(new ObstacleAnnouncer().push([close], 0)?.spoken).toBe("Person");
+    // Less sure, or off to the side: still needs a second frame.
+    expect(new ObstacleAnnouncer().push([{ ...close, confidence: 0.6 }], 0)).toBeNull();
+    expect(new ObstacleAnnouncer().push([chairLeft], 0)).toBeNull();
   });
 
   it("reset forgets history", () => {

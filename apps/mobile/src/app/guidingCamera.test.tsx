@@ -89,7 +89,7 @@ describe("GuidingScreen with the real camera", () => {
     expect(screen.getByText(routeCopy.arrived("Home"))).toBeTruthy();
   });
 
-  it("while a turn is coming up: side obstacles wait, an imminent hazard cuts in, and the turn is said again", async () => {
+  it("obstacles first (2026-11-23): even a side obstacle near a turn is spoken before it, and the turn is said again", async () => {
     jest.spyOn(services.permissions, "getLocationStatus").mockResolvedValue("granted");
     let sendFix: ((fix: PositionFix) => void) | null = null;
     jest.spyOn(services.locationProvider, "watchPosition").mockImplementation(async (onFix) => {
@@ -121,24 +121,24 @@ describe("GuidingScreen with the real camera", () => {
     const turn = "In 30 metres, turn right onto 30th Cross Road.";
     expect(speakSpy).toHaveBeenCalledWith(turn, expect.objectContaining({ priority: "turn" }));
 
-    // A bench off to the side: listed, not spoken, so the turn isn't missed.
+    // A bench off to the side: no longer held back for the turn — spoken first, ahead of directions.
     await act(async () =>
       cameraProps!.onObstacle({ kind: "obstacle", label: "Bench", direction: "left", guidance: { kind: "beside", distanceFeet: 6 } }),
     );
     expect(screen.getByText("Bench on your left, about six feet away.")).toBeTruthy();
-    expect(alertSpy).not.toHaveBeenCalled();
+    expect(alertSpy).toHaveBeenCalledWith(expect.objectContaining({ title: expect.any(String) }), "normal", { critical: false, priority: "danger" });
 
-    // A pole right ahead, 5 feet: critical — spoken at once, as a hazard.
+    // A pole right ahead, 5 feet: critical — also spoken before directions.
     await act(async () =>
       cameraProps!.onObstacle({ kind: "obstacle", label: "Pole", direction: "ahead", guidance: { kind: "blocked", distanceFeet: 5 } }),
     );
-    expect(alertSpy).toHaveBeenCalledWith(expect.objectContaining({ title: "Obstacle Ahead" }), "normal", { critical: true });
-    // The turn it cut off is said again, fresh, after the hazard.
+    expect(alertSpy).toHaveBeenCalledWith(expect.objectContaining({ title: "Obstacle Ahead" }), "normal", { critical: true, priority: "danger" });
+    // The turn the first alert cut off is said again, fresh, after the obstacles.
     await act(async () => {
       await Promise.resolve();
     });
     const turnCalls = speakSpy.mock.calls.filter(([, o]) => (o as { priority?: string } | undefined)?.priority === "turn");
-    expect(turnCalls.map(([t]) => t).filter((t) => t === turn)).toHaveLength(2);
+    expect(turnCalls.map(([t]) => t).filter((t) => t === turn).length).toBeGreaterThanOrEqual(2);
   });
 
   it("keeps Repeat and Stop in place: alerts pile up in their own scrolling area, not above the buttons", async () => {

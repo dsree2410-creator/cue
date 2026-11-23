@@ -52,9 +52,12 @@ const TURN_MAX_AGE_MS = 8000;
 // made up in its place. "pending": still deciding.
 type GuidingMode = "pending" | "camera" | "none";
 
-export default function GuidingScreen() {
+/** obstaclesOnly: "Detect obstacles" from Home (app/detect.tsx) — the same camera, glasses camera,
+ * alerts, gestures, Repeat and Stop, with no destination, GPS or directions (for use at home). */
+export default function GuidingScreen({ obstaclesOnly = false }: { obstaclesOnly?: boolean } = {}) {
   const speech = useSpeechController();
-  const { placeId } = useLocalSearchParams<{ placeId?: string }>();
+  const params = useLocalSearchParams<{ placeId?: string }>();
+  const placeId = obstaclesOnly ? undefined : params.placeId;
 
   const [place, setPlace] = useState<SavedPlaceRecord | null>(null);
   const [alerts, setAlerts] = useState<LiveAlert[]>([]);
@@ -79,12 +82,13 @@ export default function GuidingScreen() {
   // The latest direction stays on screen; obstacle alerts can't push it off.
   const [direction, setDirection] = useState<string | null>(null);
 
-  // Obstacles and navigation share one speech queue (SpeechController):
-  //  - a critical hazard (in the way, within about 10 feet) interrupts
-  //    anything but an emergency, turns included;
-  //  - routine descriptions (off to the side, or still far) never interrupt,
-  //    and while a turn is coming up they are shown but not spoken, so the
-  //    turn isn't missed. Detection keeps running throughout.
+  // Obstacles and navigation share one speech queue (SpeechController).
+  // 2026-11-23, user's choice "obstacles first": navigation used to cut
+  // obstacle alerts off, hold them until they expired, and skip them near a
+  // turn, so obstacles were missed. Now every obstacle alert goes before
+  // directions (anything but an emergency waits for it); a direction it cuts
+  // off, or that waits too long, is said again with the distance as it is
+  // then (remindTurn). Detection keeps running throughout.
   function deliverAlert(detected: DetectedAlert) {
     const alertDetail = alertDetailRef.current;
     const formatted = formatAlert(detected, alertDetail);
@@ -92,8 +96,7 @@ export default function GuidingScreen() {
     const entry: LiveAlert = { ...formatted, time: nowClock(), at: Date.now(), hazard: critical };
     setAlerts((prev) => [entry, ...prev].slice(0, 4));
     activityLog.push({ tone: formatted.tone, title: formatted.title, detail: formatted.sentence, time: entry.time });
-    if (!critical && guidance.current?.turnImminent()) return;
-    speech.speakAlert(formatted, alertDetail, { critical });
+    speech.speakAlert(formatted, alertDetail, { critical, priority: "danger" });
   }
 
   // A direction from the route — shown in its own card above the alerts
@@ -123,6 +126,11 @@ export default function GuidingScreen() {
   // there cancels and brings the user back here.
   function onLowVision() {
     if (modeRef.current !== "camera") return;
+    // At home a dark room is normal: say so, but never start an emergency call.
+    if (obstaclesOnly) {
+      speech.speak(mainCopy.detectTooDark, { priority: "danger" });
+      return;
+    }
     modeRef.current = "pending";
     stopRoute();
     router.replace({ pathname: "/sos", params: { reason: "low-vision", placeId: placeId ?? "" } });
@@ -164,14 +172,28 @@ export default function GuidingScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
-  const chrome = useAppChrome("guiding", {
+  const chrome = useAppChrome(obstaclesOnly ? "detect" : "guiding", {
     onStopGuiding: () => stopRoute(),
   });
 
   useEffect(() => {
     let cancelled = false;
 
+    async function startDetect() {
+      // Alert detail from the server if it answers; the default otherwise (detection never waits on it).
+      const settings = await services.settings.getSettings().catch(() => null);
+      if (settings) alertDetailRef.current = settings.alertDetail;
+      let cameraAllowed = false;
+      if (ObstacleCamera) cameraAllowed = (await askPermission("camera", (line) => speech.speak(line, { interrupt: true }))) === "granted";
+      if (cancelled) return;
+      const nextMode: GuidingMode = cameraAllowed ? "camera" : "none";
+      modeRef.current = nextMode;
+      setMode(nextMode);
+      speech.speak(nextMode === "camera" ? mainCopy.detectGoing : mainCopy.cameraUnavailable, { priority: "turn" });
+    }
+
     async function start() {
+      if (obstaclesOnly) return startDetect();
       // Places and settings come from the server: say so if they can't be
       // loaded, rather than an unhandled error and a silent screen. (A lost
       // login also opens sign-in, see _layout.tsx.)
@@ -235,7 +257,7 @@ export default function GuidingScreen() {
       if (state !== "active" && (modeRef.current !== "pending" || guidance.current)) {
         modeRef.current = "pending";
         stopRoute();
-        speech.speak(mainCopy.guidingBackgrounded, { priority: "danger" });
+        speech.speak(obstaclesOnly ? mainCopy.detectBackgrounded : mainCopy.guidingBackgrounded, { priority: "danger" });
         router.replace("/home");
       }
     });
@@ -252,7 +274,7 @@ export default function GuidingScreen() {
   const lastAlert = alerts[0];
   const voiceState = arrived ? "arrived" : lastAlert ? "speaking" : "listening";
   const voiceTitle = arrived ? "Arrived" : lastAlert ? "Speaking" : "Listening";
-  const voiceDetail = place ? `Guiding to ${place.label}.` : "Guiding.";
+  const voiceDetail = obstaclesOnly ? mainCopy.detectStatus : place ? `Guiding to ${place.label}.` : "Guiding.";
   // Only the route service's own figures; nothing before a route arrives.
   const etaLine = arrived
     ? "Arrived"
@@ -300,7 +322,7 @@ export default function GuidingScreen() {
   function stopGuiding() {
     modeRef.current = "pending";
     stopRoute();
-    speech.speak(mainCopy.guidingStopped, { interrupt: true });
+    speech.speak(obstaclesOnly ? mainCopy.detectStopped : mainCopy.guidingStopped, { interrupt: true });
     router.replace("/home");
   }
 

@@ -19,6 +19,15 @@ export const mainCopy = {
   nothingToRepeat: "Nothing to repeat yet.",
   replaying: (title: string, detail: string) => `Replaying: "${title}. ${detail}"`,
   guidingStopped: "Guiding stopped.",
+  // Obstacle detection without a destination, for use at home (2026-11-23).
+  detectButton: "Detect obstacles",
+  detectTitle: "Detect obstacles",
+  detectGoing: "Obstacle detection on. Point the camera where you are walking. Swipe to hear what is in front of you.",
+  detectStatus: "Detecting obstacles.",
+  detectStopped: "Obstacle detection stopped.",
+  detectBackgrounded: "Cue moved to the background. Obstacle detection has stopped.",
+  // At home a dark room is normal: say so, never start an emergency call.
+  detectTooDark: "It's too dark for the camera to see. Turn on a light, or obstacle detection won't work.",
   // New in Phase 2 (M2) — the prototype is a web app with no concept of
   // backgrounding; Android real device behavior requires this line.
   guidingBackgrounded: "Cue moved to the background. Guiding has stopped.",

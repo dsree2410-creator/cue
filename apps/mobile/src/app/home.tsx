@@ -104,6 +104,10 @@ export default function HomeScreen() {
     router.push("/readText");
   }
 
+  function goDetect() {
+    router.push("/detect");
+  }
+
   function goSettings() {
     speech.speak(mainCopy.settingsAlertDetailIs(VERBOSITY_LABEL[verbosity]));
     router.push("/settings");
@@ -137,6 +141,11 @@ export default function HomeScreen() {
 
       <Button tone="accent" size="md" fullWidth icon="scan-text" onPress={goReadText}>
         {readCopy.homeButton}
+      </Button>
+
+      {/* Obstacle detection without a destination, e.g. at home (2026-11-23). */}
+      <Button tone="bright" size="md" fullWidth icon="scan-line" onPress={goDetect}>
+        {mainCopy.detectButton}
       </Button>
 
       <Text

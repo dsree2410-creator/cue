@@ -87,11 +87,14 @@ export class RouteGuidance {
     return (this.phase === "guiding" || this.phase === "rerouting") && (this.tracker?.turnImminent() ?? false);
   }
 
-  /** The next turn said fresh (current distance) — to repeat it after a hazard cut it off. Null if no turn is close. */
+  /** The next turn said fresh (current distance) — to repeat a direction an obstacle alert cut off or
+   * delayed. "Continue …, then …" while the turn is still far. Null with no route or no turn ahead. */
   turnReminder(): string | null {
-    if (!this.turnImminent()) return null;
-    const t = this.tracker!.nextTurn()!;
+    if (this.phase !== "guiding" && this.phase !== "rerouting") return null;
+    const t = this.tracker?.nextTurn();
+    if (!t) return null;
     const instruction = lowerFirst(withCaution(t.instruction));
+    if (!this.turnImminent()) return `Continue ${spokenDistance(t.meters)}, then ${instruction}.`;
     return t.meters <= TRACKING.nowMeters ? `Now, ${instruction}.` : `In ${spokenDistance(t.meters)}, ${instruction}.`;
   }
 

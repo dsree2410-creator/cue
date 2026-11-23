@@ -12,7 +12,7 @@ import { UsbCameraPreview, usbCamera } from "@/services/device/usbCamera.ts";
 import {
   ObstacleAnnouncer,
   PERCEPTION_THRESHOLDS,
-  pickObstacle,
+  pickObstacles,
   toObstacleAlert,
   toSeenObjects,
   type Box,
@@ -58,9 +58,12 @@ export interface ObstacleCameraProps {
   style?: StyleProp<ViewStyle>;
 }
 
+/** One photo about every second: the next starts this long after the last one started… */
 const CAPTURE_INTERVAL_MS = 1000;
-/** JPEG quality of glasses photos: detection is downsized anyway; reading needs detail. */
-const GLASSES_DETECT_QUALITY = 60;
+/** …but never sooner than this after it finished (time for speech and the screen). */
+const MIN_GAP_MS = 150;
+/** JPEG quality of glasses photos. 60 smeared small or distant objects; detection still downsizes. */
+const GLASSES_DETECT_QUALITY = 85;
 const GLASSES_READ_QUALITY = 95;
 const TARGET_SIZE = { w: 640, h: 480 }; // measured on the A35: ~25 ms decode, correct orientation
 const TARGET_PICTURE_SIZE = `${TARGET_SIZE.w}x${TARGET_SIZE.h}`;
@@ -240,7 +243,7 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
         setCameraError(null); // a good frame clears an earlier failure (no re-render if already null)
         consecutiveErrors = 0;
         callbacks.current.onFrame?.(seen, now);
-        const announce = announcer.push(pickObstacle(seen), now);
+        const announce = announcer.push(pickObstacles(seen), now);
         if (announce) callbacks.current.onObstacle(toObstacleAlert(announce));
       } catch (err) {
         if (stopped) return;
@@ -257,11 +260,20 @@ export function ObstacleCamera({ active, source = "phone", onObstacle, onFrame, 
       }
     };
 
-    const timer = setInterval(tick, CAPTURE_INTERVAL_MS);
-    void tick();
+    // Each photo starts once the previous one is done. A fixed timer skipped
+    // every tick that fell while detection (~1.1 s) was still running, so
+    // Cue looked only about once every two seconds and missed things.
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const loop = async () => {
+      const started = Date.now();
+      await tick();
+      if (stopped) return;
+      timer = setTimeout(loop, Math.max(MIN_GAP_MS, CAPTURE_INTERVAL_MS - (Date.now() - started)));
+    };
+    void loop();
     return () => {
       stopped = true;
-      clearInterval(timer);
+      if (timer) clearTimeout(timer);
     };
   }, [active, cameraReady, detect, announcer, glasses]);
 

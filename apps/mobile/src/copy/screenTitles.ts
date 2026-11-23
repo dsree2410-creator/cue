@@ -7,6 +7,7 @@ export const SCREEN_TITLES: Record<string, string> = {
   search: "Where to",
   places: "Places",
   guiding: "Guiding",
+  detect: "Detect obstacles",
   log: "Log",
   settings: "Settings",
   sos: "Emergency",
