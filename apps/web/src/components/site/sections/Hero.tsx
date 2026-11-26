@@ -1,15 +1,19 @@
 import { siteCopy } from "@/copy/site";
+import { Icon } from "@/components/ds";
+import { GlassesDrawing, RouteDrawing, WalkingDrawing } from "@/components/site/Drawings";
 import styles from "./Hero.module.css";
 
 /** Ported from Cue Website.dc.html's hero section.
  *
- * W4: the design's `<image-slot id="cue-hero-glasses">` is an empty
- * placeholder awaiting a real product photo (handoff §7 — "still needed
- * from the client"). No placeholder text or fake image ships; this
- * renders as a neutral decorative surface until a real photo exists
- * (LAUNCH BLOCKER — see docs/phase-3-report.md). */
+ * 2026-11-26: the phone shows the app's real Guiding screen (app bar, the
+ * teal "Speaking" banner, the camera box, a direction, obstacle alerts in
+ * Cue's own words, Repeat / Stop), rebuilt here rather than a picture so it
+ * stays sharp and true. The design's empty product-photo slot now holds line
+ * drawings (glasses with the camera, a walk with a cane, a route) until a
+ * real photo of the glasses exists. */
 export function Hero() {
   const { hero } = siteCopy;
+  const phone = hero.phoneMock;
   return (
     <section className={styles.hero}>
       <div className={styles.grid}>
@@ -23,31 +27,53 @@ export function Hero() {
           <p className={styles.finePrint}>{hero.finePrint}</p>
         </div>
         <div className={styles.visual}>
-          <div className={styles.imageSlot} aria-hidden="true" />
+          <div className={styles.drawings} aria-hidden="true">
+            <GlassesDrawing size={170} className={styles.drawingGlasses} />
+            <div className={styles.drawingRow}>
+              <WalkingDrawing size={110} color="#A9D2D8" />
+              <RouteDrawing size={110} color="#A9D2D8" />
+            </div>
+          </div>
           <div className={styles.phoneMock} aria-hidden="true">
             <div className={styles.phoneStatusBar}>
-              <span>{hero.phoneMock.time}</span>
-              <span>{hero.phoneMock.status}</span>
+              <span>{phone.time}</span>
             </div>
-            <div className={styles.phoneBrand}>{hero.phoneMock.brand}</div>
+            <div className={styles.phoneAppBar}>{phone.title}</div>
             <div className={styles.phoneBody}>
-              <div className={styles.phoneListening}>
-                <span className={styles.phoneListeningDot} />
-                <span className={styles.phoneListeningLabel}>{hero.phoneMock.listening}</span>
-              </div>
-              <div className={styles.phoneAlert}>
-                <span className={`${styles.phoneAlertDot} ${styles.danger}`} />
-                <span className={styles.phoneAlertText}>
-                  <span className={styles.phoneAlertTitle}>{hero.phoneMock.obstacleTitle}</span>
-                  <span className={styles.phoneAlertDetail}>{hero.phoneMock.obstacleDetail}</span>
+              <div className={styles.phoneSpeaking}>
+                <span className={styles.phoneSpeakingDisc}>
+                  <Icon name="volume-2" size={16} color="#fff" />
+                </span>
+                <span className={styles.phoneText}>
+                  <span className={styles.phoneSpeakingTitle}>{phone.speaking}</span>
+                  <span className={styles.phoneSpeakingDetail}>{phone.speakingDetail}</span>
                 </span>
               </div>
-              <div className={styles.phoneAlert}>
-                <span className={`${styles.phoneAlertDot} ${styles.safe}`} />
-                <span className={styles.phoneAlertText}>
-                  <span className={styles.phoneAlertTitle}>{hero.phoneMock.clearTitle}</span>
-                  <span className={styles.phoneAlertDetail}>{hero.phoneMock.clearDetail}</span>
+              <div className={styles.phoneCamera}>{phone.camera}</div>
+              <div className={styles.phoneCard}>
+                <span className={`${styles.phoneDisc} ${styles.safe}`}>
+                  <Icon name="check" size={14} color="#fff" />
                 </span>
+                <span className={styles.phoneText}>
+                  <span className={`${styles.phoneCardTitle} ${styles.safeText}`}>{phone.directionsTitle}</span>
+                  <span className={styles.phoneCardDetail}>{phone.directionsDetail}</span>
+                </span>
+              </div>
+              <span className={styles.phoneLabel}>{phone.alertsLabel}</span>
+              {phone.alerts.map((alert) => (
+                <div key={alert.detail} className={styles.phoneCard}>
+                  <span className={`${styles.phoneDisc} ${styles.danger}`}>
+                    <Icon name="triangle-alert" size={14} color="#fff" />
+                  </span>
+                  <span className={styles.phoneText}>
+                    <span className={`${styles.phoneCardTitle} ${styles.dangerText}`}>{alert.title}</span>
+                    <span className={styles.phoneCardDetail}>{alert.detail}</span>
+                  </span>
+                </div>
+              ))}
+              <div className={styles.phoneButtons}>
+                <span className={`${styles.phoneButton} ${styles.repeat}`}>{phone.repeat}</span>
+                <span className={`${styles.phoneButton} ${styles.stop}`}>{phone.stop}</span>
               </div>
             </div>
           </div>

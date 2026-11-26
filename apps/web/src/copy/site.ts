@@ -20,15 +20,24 @@ export const siteCopy = {
     subline: "Accessible assistance designed to help visually impaired users experience greater independence",
     cta: "Download Cue on Android",
     finePrint: "Free. Android only. No account needed to try.",
+    // The app's real Guiding screen, with what Cue really says (2026-11-26):
+    // its own alert wording (feet, a sidestep), a door alert and a turn.
+    // Never "Path Clear" — Cue never tells anyone a path is safe.
     phoneMock: {
       time: "9:41",
-      status: "Connected",
-      brand: "Cue",
-      listening: "Listening…",
-      obstacleTitle: "Obstacle Ahead",
-      obstacleDetail: "Chair detected 2 meters ahead.",
-      clearTitle: "Path Clear",
-      clearDetail: "You can continue straight.",
+      title: "Guiding",
+      speaking: "Speaking",
+      speakingDetail: "Guiding to Home.",
+      camera: "Glasses camera",
+      directionsTitle: "Directions",
+      directionsDetail: "In 30 metres, turn right.",
+      alertsLabel: "Live alerts",
+      alerts: [
+        { title: "Obstacle Ahead", detail: "Sofa ahead, move three feet right." },
+        { title: "Obstacle Ahead", detail: "Door ahead, on your left." },
+      ],
+      repeat: "Repeat",
+      stop: "Stop",
     },
   },
   about: {
@@ -88,7 +97,7 @@ export const siteCopy = {
       { q: "What is CUE?", a: "Cue is an assistive system worn like glasses. A camera reads the space in front of you and a voice tells you what is there." },
       { q: "How does CUE help users?", a: "It names the obstacle, the direction and the distance, so you can decide where to move without asking someone else." },
       { q: "Can CUE be used in unfamiliar or crowded places?", a: "Yes. Cue works indoors and outdoors, and tells you when an area is crowded so you can slow down." },
-      { q: "How does CUE alert the user about obstacles?", a: 'With a short spoken alert through open-ear audio, for example "Chair detected 2 meters ahead."' },
+      { q: "How does CUE alert the user about obstacles?", a: 'With a short spoken alert through open-ear audio, for example "Sofa ahead, move three feet right."' },
       { q: "Is the CUE application available on Android?", a: "Yes. Cue is available for Android. You can download the application from this website." },
     ],
   },

@@ -25,6 +25,10 @@
   gap: 20px;
   grid-template-columns: 1fr;
   counter-reset: step;
+  /* No list indent: the cards line up with the heading. */
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 @media (min-width: 768px) {
@@ -74,4 +78,16 @@
   margin: 0;
   font-size: 16px;
   color: var(--site-muted);
+}
+
+/* Number on the left, the step's line drawing on the right. */
+.stepTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stepDrawing {
+  flex: none;
 }

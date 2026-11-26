@@ -11,7 +11,7 @@ function ObstacleVisual() {
       </div>
       <span className={styles.obstacleChip}>
         <Icon name="triangle-alert" size={16} />
-        2m ahead
+        Sofa ahead
       </span>
     </div>
   );
@@ -26,7 +26,7 @@ function VoiceVisual() {
           <span key={i} className={styles.waveformBar} style={{ height: `${h}px`, background: "rgba(255,255,255,0.85)" }} />
         ))}
       </div>
-      <span className={styles.voiceQuote}>&ldquo;Chair detected, 2 meters ahead.&rdquo;</span>
+      <span className={styles.voiceQuote}>&ldquo;Sofa ahead, move three feet right.&rdquo;</span>
     </div>
   );
 }
