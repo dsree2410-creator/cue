@@ -19,7 +19,7 @@ export const siteCopy = {
     title: "Guiding Your Every Step.",
     subline: "Accessible assistance designed to help visually impaired users experience greater independence",
     cta: "Download Cue on Android",
-    finePrint: "Free. Android only. No account needed to try.",
+    finePrint: "Free. Android only.",
     // The app's real Guiding screen, with what Cue really says (2026-11-26):
     // its own alert wording (feet, a sidestep), a door alert and a turn.
     // Never "Path Clear" — Cue never tells anyone a path is safe.
