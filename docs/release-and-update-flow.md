@@ -71,6 +71,16 @@ test cases in both `supabase/tests/006_update_status.sql` and
 `minimum_supported_version_code` column; if one is added later, it slots into this same function
 signature without any client changes (both booleans already exist independently).
 
+## Download check on the phone (security audit, 2026-11-26)
+
+The app's updater checks the downloaded APK before handing it to Android:
+at least `apk_size_bytes` long, and, when the release has an `apk_sha256`
+(every release published through the portal does), the same SHA-256. A file
+that doesn't match is deleted and the update fails with "download failed"
+instead of being installed. The hash is computed natively
+(`apps/mobile/modules/cue-file-hash`), reading the file in 1 MB pieces.
+Android separately refuses any update not signed with Cue's key.
+
 ## Publish-time verification (Section 7.4)
 
 `admin-release-publish` verifies, before ever calling the DB to flip the row to `published`:

@@ -13,37 +13,36 @@ const PUBLIC_AUTH_PATHS = new Set([
   "/super-admin/accept-invite",
 ]);
 
-/** A strict CSP, minus nonces for script-src. Nonce-based CSP was tried
- * first (Next.js reads a nonce back out of the request's forwarded
- * Content-Security-Policy header and applies it to its own hydration/RSC
- * bootstrap scripts) but this only works for fully dynamically-rendered
- * requests: a statically-generated/ISR page's HTML — inline hydration
- * scripts and all — is generated once, in a separate process/build
- * invocation, from whatever nonce was live *then*. That can never match
- * the nonce this middleware emits for a later cache-hit request to the
- * same page, so the browser refuses both Next's own chunk scripts and its
- * inline bootstrap script. Forcing full dynamic rendering everywhere to
- * make nonces work would sacrifice the deliberate ISR on the marketing
- * pages (revalidate = 60), so instead: 'self' still blocks loading any
- * externally-hosted script file (the main cross-origin injection vector),
- * and this app has zero dangerouslySetInnerHTML or other unsanitized-HTML
- * sinks anywhere — React escapes all rendered text by default — so the
- * realistic surface for injecting a raw inline <script> is negligible.
- * 'unsafe-inline' for script-src is a well-documented, common trade-off
- * for any Next.js App Router site using static generation. object-src,
- * base-uri, form-action, and frame-ancestors stay fully strict regardless.
- * style-src keeps 'unsafe-inline' too, per Next's own documented baseline
- * — the dev overlay and next/image's blur placeholder rely on inline
- * style attributes; CSS Modules never need it (they compile to real
- * stylesheets, not injected <style> tags). */
-function buildCsp(): string {
+/** Public site: a strict CSP, minus nonces for script-src. Nonce-based CSP
+ * only works for dynamically-rendered requests: a statically-generated/ISR
+ * page's HTML (inline hydration scripts and all) is generated once, from
+ * whatever nonce was live then, so it can never match a later request's
+ * nonce. The marketing pages are deliberately static/ISR (revalidate = 60),
+ * so they keep 'unsafe-inline' for scripts. 'self' still blocks any
+ * externally-hosted script, and the app has no dangerouslySetInnerHTML or
+ * other raw-HTML sinks (React escapes all text), so injecting an inline
+ * <script> has no realistic way in. object-src, base-uri, form-action and
+ * frame-ancestors stay fully strict. style-src keeps 'unsafe-inline' per
+ * Next's own baseline (inline style attributes, next/image placeholders).
+ *
+ * Portal (/super-admin, security audit 2026-11-26): every portal page is
+ * rendered per request (their layouts set dynamic = "force-dynamic"), so it
+ * gets a fresh nonce and no 'unsafe-inline' for scripts — an admin session
+ * is where an injected script would matter. connect-src also allows R2:
+ * the release form uploads the APK straight from the browser to a presigned
+ * R2 URL (uploadApkDirectly.ts), which connect-src 'self' blocked. */
+function buildCsp(nonce?: string): string {
+  const isDev = process.env.NODE_ENV === "development";
+  const scriptSrc = nonce
+    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`
+    : "script-src 'self' 'unsafe-inline'";
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
-    "connect-src 'self'",
+    nonce ? "connect-src 'self' https://*.r2.cloudflarestorage.com" : "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -85,10 +84,10 @@ function applySecurityHeaders(response: NextResponse, csp: string): NextResponse
  *    "<base>.1", ... cookies — see server.ts), not a custom cookie this
  *    app manages itself anymore. */
 export function middleware(request: NextRequest): NextResponse {
-  const csp = buildCsp();
-
   const { pathname } = request.nextUrl;
   const isPortalPath = pathname === "/super-admin" || pathname.startsWith("/super-admin/");
+  const nonce = isPortalPath ? btoa(crypto.randomUUID()) : undefined;
+  const csp = buildCsp(nonce);
   const hasSupabaseSessionCookie = request.cookies.getAll().some((c) => c.name.startsWith(SUPABASE_AUTH_COOKIE_BASE));
 
   if (isPortalPath && !PUBLIC_AUTH_PATHS.has(pathname) && !hasSupabaseSessionCookie) {
@@ -97,7 +96,13 @@ export function middleware(request: NextRequest): NextResponse {
     return applySecurityHeaders(NextResponse.redirect(loginUrl), csp);
   }
 
-  return applySecurityHeaders(NextResponse.next(), csp);
+  if (!nonce) return applySecurityHeaders(NextResponse.next(), csp);
+  // Next.js reads the nonce back out of the request's CSP header and puts it
+  // on its own scripts while rendering the page.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+  return applySecurityHeaders(NextResponse.next({ request: { headers: requestHeaders } }), csp);
 }
 
 export const config = {

@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from "expo";
 import { File, Paths } from "expo-file-system";
 import type { ApkDownloader, DownloadProgress } from "@/services/contracts/device.ts";
 
@@ -10,6 +11,9 @@ const APK_FILE_NAME = "cue-update.apk";
  * minted for) and are handed to PackageInstaller as a file:// URI, which it
  * converts to content:// before invoking the install intent.
  */
+/** modules/cue-file-hash: streaming SHA-256 of a local file (security audit, 2026-11-26). */
+type FileHash = { sha256(uri: string): Promise<string> };
+
 export class DeviceApkDownloader implements ApkDownloader {
   private abortController: AbortController | null = null;
 
@@ -19,7 +23,7 @@ export class DeviceApkDownloader implements ApkDownloader {
 
   async download(
     url: string,
-    opts: { expectedSizeBytes: number; onProgress?: (p: DownloadProgress) => void },
+    opts: { expectedSizeBytes: number; expectedSha256?: string | null; onProgress?: (p: DownloadProgress) => void },
   ): Promise<{ localUri: string }> {
     const freeSpace = await this.getFreeDiskSpaceBytes();
     if (freeSpace < opts.expectedSizeBytes) {
@@ -42,6 +46,17 @@ export class DeviceApkDownloader implements ApkDownloader {
 
     if (!file.exists || (file.size ?? 0) < opts.expectedSizeBytes) {
       throw new Error("incomplete_download");
+    }
+
+    // The file must be exactly the APK that was published (the portal records
+    // its SHA-256 when publishing). A different file is deleted, never installed.
+    if (opts.expectedSha256) {
+      const hasher = requireOptionalNativeModule<FileHash>("CueFileHash");
+      const actual = hasher ? await hasher.sha256(file.uri) : null;
+      if (actual?.toLowerCase() !== opts.expectedSha256.toLowerCase()) {
+        file.delete();
+        throw new Error("checksum_mismatch");
+      }
     }
 
     return { localUri: file.uri };

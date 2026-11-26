@@ -3,6 +3,10 @@ import Image from "next/image";
 import cueMark from "../../../../public/images/cue-mark.png";
 import styles from "./layout.module.css";
 
+// Rendered per request so each page gets the nonce from middleware.ts
+// (strict script CSP on the portal; security audit 2026-11-26).
+export const dynamic = "force-dynamic";
+
 /** Shared chrome for the four unauthenticated portal screens (login,
  * forgot-password, reset-password, accept-invite) — the design's login
  * card ported directly, minus the surrounding device-frame box the

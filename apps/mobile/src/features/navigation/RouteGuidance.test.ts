@@ -108,7 +108,7 @@ function setup(router: WalkingRouter, opts: { heading?: number; detour?: boolean
     for (let i = 0; i < seconds && walk.tick; i++) {
       clock += 1000;
       walk.tick();
-      await new Promise((r) => setImmediate(r));
+      await new Promise<void>((r) => setImmediate(r));
     }
   };
   return { guidance, said, run };
@@ -130,7 +130,7 @@ describe("RouteGuidance (navigation step A)", () => {
     const r = router();
     const { guidance, said, run } = setup(r, { heading: 90 });
     await guidance.start();
-    await new Promise((res) => setImmediate(res));
+    await new Promise<void>((res) => setImmediate(res));
     await run(400);
     expect(said).toEqual([
       "Finding a walking route to Office.",
@@ -165,7 +165,7 @@ describe("RouteGuidance (navigation step A)", () => {
       }),
     );
     await guidance.start();
-    await new Promise((res) => setImmediate(res));
+    await new Promise<void>((res) => setImmediate(res));
     expect(said).toEqual(["Finding a walking route to Office.", "Walking directions aren't set up yet. Obstacle alerts are still on."]);
     expect(guidance.state.phase).toBe("unavailable");
   });
@@ -200,7 +200,7 @@ describe("waiting for an accurate first fix", () => {
     expect(calls).toHaveLength(0);
     clock = 2000;
     await send!({ ...START, accuracyMeters: 8 });
-    await new Promise((res) => setImmediate(res));
+    await new Promise<void>((res) => setImmediate(res));
     expect(calls[0]).toMatchObject({ latitude: START.latitude, longitude: START.longitude });
   });
 
@@ -214,7 +214,7 @@ describe("waiting for an accurate first fix", () => {
     expect(r.calls).toBe(0);
     clock = 9000;
     await send!({ ...START, accuracyMeters: 40 });
-    await new Promise((res) => setImmediate(res));
+    await new Promise<void>((res) => setImmediate(res));
     expect(r.calls).toBe(1);
   });
 });

@@ -41,8 +41,13 @@ export interface DownloadProgress {
 
 export interface ApkDownloader {
   /** Resolves with a file:// URI in app-private storage. Follows redirects
-   * (release-download 302s to a presigned R2 URL — Section 9). */
-  download(url: string, opts: { expectedSizeBytes: number; onProgress?: (p: DownloadProgress) => void }): Promise<{ localUri: string }>;
+   * (release-download 302s to a presigned R2 URL — Section 9).
+   * With expectedSha256, a file whose SHA-256 differs is deleted and the
+   * download fails ("checksum_mismatch") instead of being installed. */
+  download(
+    url: string,
+    opts: { expectedSizeBytes: number; expectedSha256?: string | null; onProgress?: (p: DownloadProgress) => void },
+  ): Promise<{ localUri: string }>;
   cancel(): Promise<void>;
   deleteFile(localUri: string): Promise<void>;
   getFreeDiskSpaceBytes(): Promise<number>;

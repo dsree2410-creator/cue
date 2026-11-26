@@ -45,7 +45,7 @@ function setup() {
   return { camera, controller, changes, events };
 }
 
-const flush = () => new Promise((r) => setImmediate(r));
+const flush = () => new Promise<void>((r) => setImmediate(r));
 
 describe("GlassesCameraController", () => {
   it("uses the phone camera when no glasses camera is plugged in", () => {

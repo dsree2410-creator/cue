@@ -36,12 +36,19 @@ function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
+/** How far a hook's webhook-timestamp may be from now, either way. */
+const HOOK_TOLERANCE_SECONDS = 5 * 60;
+
 export async function verifyHookSignature(
   body: string,
   headers: { id: string | null; timestamp: string | null; signature: string | null },
   secret: string,
 ): Promise<boolean> {
   if (!headers.id || !headers.timestamp || !headers.signature) return false;
+  // Replay protection (Standard Webhooks; security audit 2026-11-26): a
+  // captured request stops working after 5 minutes.
+  const sentAt = Number(headers.timestamp);
+  if (!Number.isFinite(sentAt) || Math.abs(Date.now() / 1000 - sentAt) > HOOK_TOLERANCE_SECONDS) return false;
 
   const secretKey = secret.startsWith("v1,whsec_")
     ? secret.slice("v1,whsec_".length)

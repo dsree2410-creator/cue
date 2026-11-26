@@ -47,6 +47,17 @@ Deno.test("verifyHookSignature rejects a signature made with the wrong secret", 
   assertEquals(ok, false);
 });
 
+Deno.test("verifyHookSignature rejects a correctly signed but old (replayed) request", async () => {
+  const keyBytes = crypto.getRandomValues(new Uint8Array(32));
+  const secret = `v1,whsec_${base64Url(keyBytes)}`;
+  const body = JSON.stringify({ hello: "world" });
+  for (const offset of [-301, 301]) {
+    const timestamp = String(Math.floor(Date.now() / 1000) + offset);
+    const signature = await sign("msg_old", timestamp, body, keyBytes);
+    assertEquals(await verifyHookSignature(body, { id: "msg_old", timestamp, signature }, secret), false);
+  }
+});
+
 Deno.test("verifyHookSignature rejects missing headers", async () => {
   const ok = await verifyHookSignature("{}", { id: null, timestamp: "1", signature: "v1,x" }, "v1,whsec_AA==");
   assertEquals(ok, false);

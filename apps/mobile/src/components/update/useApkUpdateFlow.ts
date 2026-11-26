@@ -14,6 +14,8 @@ export interface UpdateTarget {
   version_name: string;
   version_code: number;
   apk_size_bytes: number;
+  /** The published APK's SHA-256 (lowercase hex). The download must match it. */
+  apk_sha256?: string | null;
 }
 
 /**
@@ -49,6 +51,7 @@ export function useApkUpdateFlow(latest: UpdateTarget) {
     try {
       const result = await services.apkDownloader.download(url, {
         expectedSizeBytes: latest.apk_size_bytes,
+        expectedSha256: latest.apk_sha256 ?? null,
         onProgress: ({ bytesWritten, totalBytes }) => {
           const percent = totalBytes > 0 ? Math.round((bytesWritten / totalBytes) * 100) : 0;
           setPhase({ kind: "downloading", percent });
