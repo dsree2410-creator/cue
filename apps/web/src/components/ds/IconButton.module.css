@@ -1,0 +1,60 @@
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  color: var(--icb-fg);
+  background: var(--icb-bg);
+  transition: var(--transition-control);
+}
+
+.iconButton:hover {
+  background: var(--icb-hover);
+}
+
+.shape-circle {
+  border-radius: 999px;
+}
+.shape-square {
+  border-radius: var(--radius-md);
+}
+
+.size-sm {
+  width: 44px;
+  height: 44px;
+}
+.size-md {
+  width: 52px;
+  height: 52px;
+}
+.size-lg {
+  width: 60px;
+  height: 60px;
+}
+
+.tone-plain {
+  --icb-bg: transparent;
+  --icb-fg: var(--cue-navy);
+  --icb-hover: var(--navy-050);
+}
+.tone-soft {
+  --icb-bg: var(--navy-050);
+  --icb-fg: var(--cue-navy);
+  --icb-hover: var(--navy-100);
+}
+.tone-solid {
+  --icb-bg: var(--cue-navy);
+  --icb-fg: #fff;
+  --icb-hover: var(--navy-600);
+}
+.tone-teal {
+  --icb-bg: var(--cue-teal);
+  --icb-fg: #fff;
+  --icb-hover: var(--teal-700);
+}
+.tone-inverse {
+  --icb-bg: rgba(255, 255, 255, 0.1);
+  --icb-fg: #fff;
+  --icb-hover: rgba(255, 255, 255, 0.2);
+}

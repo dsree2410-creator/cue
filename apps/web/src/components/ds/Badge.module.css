@@ -1,0 +1,46 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-pill);
+  font: var(--type-label);
+}
+
+.size-md {
+  padding: 7px 16px;
+  font-size: var(--fs-sm);
+}
+.size-sm {
+  padding: 4px 10px;
+  font-size: var(--fs-xs);
+}
+
+.tone-warning {
+  background: var(--cue-amber);
+  color: var(--cue-navy);
+}
+.tone-danger {
+  /* --danger-700, not --danger-500 — white text on --danger-500 at this
+     weight/size fails WCAG AA contrast (4.38:1 vs 4.5:1 required),
+     caught by an axe-core scan of the portal's release status badges
+     (Task 42). */
+  background: var(--danger-700);
+  color: #fff;
+}
+.tone-safe {
+  /* Same fix, same reason: --safe-500 gives 4.16:1, --safe-700 gives 6.56:1. */
+  background: var(--safe-700);
+  color: #fff;
+}
+.tone-navy {
+  background: var(--cue-navy);
+  color: #fff;
+}
+.tone-teal {
+  background: var(--cue-teal);
+  color: #fff;
+}
+.tone-neutral {
+  background: var(--neutral-100);
+  color: var(--neutral-700);
+}

@@ -1,0 +1,32 @@
+:root{
+/* radii */
+--radius-sm:8px;
+--radius-md:12px;
+--radius-lg:16px;
+--radius-xl:20px;
+--radius-2xl:28px;
+--radius-pill:999px;
+--radius-card:var(--radius-lg);
+--radius-control:var(--radius-pill);
+--radius-field:var(--radius-md);
+
+/* borders */
+--border-width:1px; /* @kind spacing */
+--border-width-strong:2px; /* @kind spacing */
+--border-hairline:1px solid var(--border-subtle); /* @kind other */
+
+/* navy-tinted shadows: cool, low-spread, never black */
+--shadow-xs:0 1px 2px rgba(15,31,61,.06);
+--shadow-sm:0 2px 6px rgba(15,31,61,.08);
+--shadow-md:0 6px 16px rgba(15,31,61,.10);
+--shadow-lg:0 14px 32px rgba(15,31,61,.14);
+--shadow-inset:inset 0 1px 0 rgba(255,255,255,.12);
+--shadow-focus:0 0 0 3px var(--cue-amber);
+
+/* focus ring — amber, 3px, 2px offset, used on every interactive element */
+--focus-ring:3px solid var(--cue-amber); /* @kind other */
+--focus-offset:2px; /* @kind spacing */
+
+/* blur */
+--blur-veil:saturate(140%) blur(12px); /* @kind other */
+}

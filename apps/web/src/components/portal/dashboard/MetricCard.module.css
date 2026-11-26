@@ -1,0 +1,51 @@
+.card {
+  background: #fff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-sm);
+}
+
+.card.brand {
+  background: var(--cue-navy);
+  border-color: var(--cue-navy);
+  color: #fff;
+}
+
+.label {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #5a6b85;
+}
+.brand .label {
+  color: #9fb4d0;
+}
+
+.value {
+  font-family: var(--font-primary);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--cue-navy);
+}
+.brand .value {
+  color: #fff;
+}
+
+.caption {
+  font-size: 14px;
+  color: #5a6b85;
+}
+.brand .caption {
+  color: #d6e3e8;
+}
+
+.captionPositive {
+  color: #2e8b70;
+  font-weight: 600;
+}

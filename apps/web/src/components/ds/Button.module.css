@@ -1,0 +1,93 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  font: var(--type-body-strong);
+  letter-spacing: 0.01em;
+  border-radius: var(--radius-control);
+  border: 2px solid var(--btn-border, transparent);
+  color: var(--btn-fg);
+  background: var(--btn-bg);
+  cursor: pointer;
+  transition: var(--transition-control);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--btn-hover);
+}
+.button:active:not(:disabled) {
+  background: var(--btn-active);
+  transform: scale(0.985);
+}
+.button:disabled {
+  cursor: not-allowed;
+  color: var(--action-disabled-fg);
+  background: var(--action-disabled-bg);
+  border-color: transparent;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.size-sm {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: var(--fs-sm);
+}
+.size-md {
+  min-height: 52px;
+  padding: 0 24px;
+  font-size: var(--fs-body);
+}
+.size-lg {
+  min-height: 60px;
+  padding: 0 32px;
+  font-size: var(--fs-lg);
+}
+
+.tone-primary {
+  --btn-bg: var(--action-primary-bg);
+  --btn-fg: var(--action-primary-fg);
+  --btn-hover: var(--action-primary-bg-hover);
+  --btn-active: var(--action-primary-bg-active);
+}
+.tone-secondary {
+  --btn-bg: var(--action-secondary-bg);
+  --btn-fg: var(--action-secondary-fg);
+  --btn-hover: var(--action-secondary-bg-hover);
+  --btn-active: var(--action-secondary-bg-active);
+}
+.tone-accent {
+  --btn-bg: var(--action-accent-bg);
+  --btn-fg: var(--action-accent-fg);
+  --btn-hover: var(--action-accent-bg-hover);
+  --btn-active: var(--amber-700);
+}
+.tone-danger {
+  /* --danger-700, not --danger-500 — white text on --danger-500 fails
+     WCAG AA contrast (4.38:1 vs 4.5:1 required), the same issue already
+     fixed in Badge.module.css's tone-danger/tone-safe (caught there by an
+     axe-core scan of the release-management page; this one surfaced from
+     its own confirm dialog's danger-toned button). Hover/active reuse the
+     same shade — no lighter danger token exists to shift to on hover
+     without reintroducing the failure. */
+  --btn-bg: var(--danger-700);
+  --btn-fg: #fff;
+  --btn-hover: var(--danger-700);
+  --btn-active: var(--danger-700);
+}
+.tone-outline {
+  --btn-bg: transparent;
+  --btn-fg: var(--action-ghost-fg);
+  --btn-border: var(--border-brand);
+  --btn-hover: var(--action-ghost-bg-hover);
+  --btn-active: var(--navy-100);
+}
+.tone-ghost {
+  --btn-bg: transparent;
+  --btn-fg: var(--action-ghost-fg);
+  --btn-hover: var(--action-ghost-bg-hover);
+  --btn-active: var(--navy-100);
+}

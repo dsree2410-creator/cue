@@ -1,0 +1,165 @@
+.features {
+  padding: 72px 24px;
+  background: var(--site-bg);
+}
+
+.inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: clamp(28px, 3.6vw, 38px);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: var(--site-heading);
+}
+
+.grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+}
+
+/* Three cards: 3-across on desktop, single column below. The 768–1023
+   range stays single-column rather than 2+1 so no card is orphaned or
+   stretched to double width, and 3-across is only used where each card
+   is wide enough (≥ ~260px of content) for its mini-visual to fit. */
+@media (min-width: 1024px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.card {
+  background: var(--site-card);
+  border: 1px solid var(--site-border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.iconDisc {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cardTitle {
+  font-family: var(--font-primary);
+  font-size: 23px;
+  margin: 0;
+  color: var(--site-heading);
+  letter-spacing: -0.01em;
+}
+
+.cardBody {
+  margin: 0;
+  font-size: 17px;
+  color: var(--site-muted);
+}
+
+.visual {
+  margin-top: auto;
+  border-radius: var(--radius-md);
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Obstacle detection card */
+.obstacleVisual {
+  background: var(--site-bg);
+  justify-content: space-between;
+}
+.obstacleBars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.obstacleBar {
+  height: 8px;
+  border-radius: 999px;
+}
+.obstacleChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  /* --danger-700, not the lighter --danger-500 used elsewhere in the
+     design (e.g. Hero's alert dot, which has no text on it) — white text
+     directly on --danger-500 fails WCAG AA contrast (4.37:1 vs 4.5:1
+     required), caught by an axe-core scan of this page. */
+  background: var(--danger-700);
+  color: #fff;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Voice alerts card */
+.voiceVisual {
+  background: var(--cue-teal);
+}
+.waveform {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.waveformBar {
+  width: 4px;
+  border-radius: 999px;
+}
+.voiceQuote {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Location awareness card */
+.locationVisual {
+  background: var(--site-bg);
+  border: 1px solid var(--site-border);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.locationHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--site-heading);
+}
+.locationList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--site-muted);
+}
+.locationRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.locationDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex: none;
+}

@@ -1,0 +1,32 @@
+:root{
+--space-0:0;
+--space-1:2px;
+--space-2:4px;
+--space-3:8px;
+--space-4:12px;
+--space-5:16px;
+--space-6:20px;
+--space-7:24px;
+--space-8:32px;
+--space-9:40px;
+--space-10:48px;
+--space-11:64px;
+--space-12:80px;
+
+/* semantic spacing */
+--gap-inline:var(--space-3);
+--gap-stack:var(--space-5);
+--gap-section:var(--space-10);
+--pad-card:var(--space-5);
+--pad-card-lg:var(--space-7);
+--pad-screen:var(--space-5);
+--pad-control-y:var(--space-4);
+--pad-control-x:var(--space-6);
+
+/* layout */
+--tap-min:56px; /* @kind spacing */        /* minimum touch target — larger than the 44px floor, on purpose */
+--tap-min-compact:48px; /* @kind spacing */
+--content-max:640px; /* @kind spacing */
+--page-max:1120px; /* @kind spacing */
+--app-width:390px; /* @kind spacing */
+}

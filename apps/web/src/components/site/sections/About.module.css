@@ -1,0 +1,59 @@
+.about {
+  padding: 72px 24px;
+  background: var(--site-bg-alt);
+}
+
+/* Text, with the drawings beside it on wider screens and below it on phones. */
+.layout {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: grid;
+  gap: 32px;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.drawings {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+}
+
+.inner {
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.overline {
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--site-overline);
+  font-weight: 700;
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: clamp(30px, 4vw, 42px);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: var(--site-heading);
+}
+
+.body {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.6;
+  color: var(--site-text);
+  text-wrap: pretty;
+}

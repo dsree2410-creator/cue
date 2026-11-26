@@ -1,0 +1,44 @@
+/* Public website colours (2026-11-26, user's choice "navy-led, dark"):
+   Cue's own palette only — navy surfaces, teal for "active", amber for
+   attention and calls to action — instead of the off-white/white sections.
+   Scoped to the public site; the Super Admin portal is unchanged.
+   Contrast (WCAG): body #E7ECF4 on #0F1F3D ≈ 14:1; muted #B9C4D6 on the
+   lightest card #1B3159 ≈ 7.4:1; navy text on amber ≈ 10:1. */
+.site {
+  --site-bg: var(--navy-800);
+  --site-bg-alt: var(--cue-navy);
+  --site-card: var(--navy-600);
+  --site-card-hover: var(--navy-500);
+  --site-border: rgba(255, 255, 255, 0.12);
+  --site-heading: #ffffff;
+  --site-text: #e7ecf4;
+  --site-muted: #b9c4d6;
+  --site-overline: var(--teal-200);
+  background: var(--site-bg);
+  color: var(--site-text);
+  min-height: 100vh;
+}
+
+.skipLink {
+  position: absolute;
+  top: -48px;
+  left: 12px;
+  z-index: 50;
+  background: var(--cue-navy);
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  text-decoration: none;
+  transition: top 0.15s ease;
+}
+
+.skipLink:focus {
+  top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skipLink {
+    transition: none;
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Perception Spike",
+    "slug": "perception-spike",
+    "scheme": "perception-spike",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.cue.perceptionspike",
+      "permissions": ["android.permission.CAMERA"]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "This throwaway spike needs the camera to measure real on-device detection performance."
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@cue/supabase-scripts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Operator scripts run against this Supabase project directly (never imported by apps/web or apps/mobile) — see docs/local-setup.md.",
+  "scripts": {
+    "bootstrap-super-admin": "node scripts/bootstrap-super-admin.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.116.0"
+  }
+}

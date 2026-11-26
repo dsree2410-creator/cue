@@ -1,0 +1,93 @@
+.howItWorks {
+  padding: 72px 24px;
+  background: var(--site-bg-alt);
+}
+
+.inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: clamp(28px, 3.6vw, 38px);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: var(--site-heading);
+}
+
+.steps {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+  counter-reset: step;
+  /* No list indent: the cards line up with the heading. */
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.step {
+  counter-increment: step;
+  background: var(--site-card);
+  border: 1px solid var(--site-border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stepNumber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--cue-amber);
+  color: var(--cue-navy);
+  font-family: var(--font-primary);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.stepNumber::before {
+  content: counter(step);
+}
+
+.stepTitle {
+  font-family: var(--font-primary);
+  font-size: 19px;
+  margin: 0;
+  color: var(--site-heading);
+  letter-spacing: -0.01em;
+}
+
+.stepBody {
+  margin: 0;
+  font-size: 16px;
+  color: var(--site-muted);
+}
+
+/* Number on the left, the step's line drawing on the right. */
+.stepTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stepDrawing {
+  flex: none;
+}

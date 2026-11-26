@@ -1,0 +1,55 @@
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: 28px;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: var(--cue-navy);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 16px;
+  color: #5a6b85;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.linkButton {
+  background: transparent;
+  border: 0;
+  padding: 12px 0;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--cue-teal);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.linkButton:hover {
+  color: var(--cue-navy);
+}
+
+.footNote {
+  margin: 0;
+  font-size: 14px;
+  color: #5a6b85;
+}

@@ -1,0 +1,113 @@
+:root{
+/* ---- Brand base palette (from the Cue colour palette sheet) ---- */
+--cue-navy:#0F1F3D;
+--cue-teal:#1A7F8F;
+--cue-amber:#FFB703;
+--cue-amber-light:#FFD166;
+--cue-offwhite:#F6F8FB;
+--cue-charcoal:#111827;
+--cue-red:#D64545;
+--cue-green:#2E8B70;
+--cue-white:#FFFFFF;
+
+/* ---- Navy ramp (tints/shades of the primary, for depth only) ---- */
+--navy-900:#080F1F;
+--navy-800:#0B172E;
+--navy-700:#0F1F3D;
+--navy-600:#1B3159;
+--navy-500:#2A4374;
+--navy-300:#7488A8;
+--navy-100:#D6DDE8;
+--navy-050:#EBEFF5;
+
+/* ---- Teal ramp ---- */
+--teal-800:#0F5B67;
+--teal-700:#166C79;
+--teal-600:#1A7F8F;
+--teal-400:#4FA3AF;
+--teal-200:#A9D2D8;
+--teal-050:#E8F3F5;
+
+/* ---- Amber ramp ---- */
+--amber-700:#C98C00;
+--amber-600:#E5A200;
+--amber-500:#FFB703;
+--amber-300:#FFD166;
+--amber-100:#FFF0CC;
+--amber-050:#FFF8E8;
+
+/* ---- Semantic status ramps ---- */
+--danger-700:#A62F2F;
+--danger-500:#D64545;
+--danger-100:#F9DEDE;
+--danger-050:#FDF1F1;
+--safe-700:#1F6952;
+--safe-500:#2E8B70;
+--safe-100:#D7EDE5;
+--safe-050:#EFF8F4;
+
+/* ---- Neutrals ---- */
+--neutral-000:#FFFFFF;
+--neutral-050:#F6F8FB;
+--neutral-100:#EEF1F6;
+--neutral-200:#DFE4EC;
+--neutral-300:#C4CBD6;
+--neutral-500:#6B7484;
+--neutral-700:#3A4250;
+--neutral-900:#111827;
+
+/* ---- Semantic aliases: surfaces ---- */
+--surface-page:var(--cue-offwhite);
+--surface-card:var(--neutral-000);
+--surface-sunken:var(--neutral-100);
+--surface-inverse:var(--cue-navy);
+--surface-inverse-raised:var(--navy-600);
+--surface-brand:var(--cue-navy);
+--surface-brand-soft:var(--navy-050);
+--surface-accent:var(--cue-amber);
+--surface-accent-soft:var(--amber-050);
+--surface-info:var(--teal-050);
+--surface-danger:var(--danger-050);
+--surface-safe:var(--safe-050);
+
+/* ---- Semantic aliases: text ---- */
+--text-body:var(--cue-charcoal);
+--text-heading:var(--cue-navy);
+--text-muted:var(--neutral-500);
+--text-on-inverse:var(--neutral-000);
+--text-on-inverse-muted:#B9C4D6;
+--text-link:var(--teal-800);
+--text-link-hover:var(--cue-navy);
+--text-danger:var(--danger-700);
+--text-safe:var(--safe-700);
+--text-warning:var(--amber-700);
+
+/* ---- Semantic aliases: borders ---- */
+--border-subtle:var(--neutral-200);
+--border-strong:var(--neutral-300);
+--border-brand:var(--cue-navy);
+--border-focus:var(--cue-amber);
+--border-inverse:rgba(255,255,255,.18);
+
+/* ---- Semantic aliases: interactive ---- */
+--action-primary-bg:var(--cue-navy);
+--action-primary-bg-hover:var(--navy-600);
+--action-primary-bg-active:var(--navy-900);
+--action-primary-fg:var(--neutral-000);
+--action-secondary-bg:var(--cue-teal);
+--action-secondary-bg-hover:var(--teal-700);
+--action-secondary-bg-active:var(--teal-800);
+--action-secondary-fg:var(--neutral-000);
+--action-accent-bg:var(--cue-amber);
+--action-accent-bg-hover:var(--amber-600);
+--action-accent-fg:var(--cue-navy);
+--action-ghost-fg:var(--cue-navy);
+--action-ghost-bg-hover:var(--navy-050);
+--action-disabled-bg:var(--neutral-200);
+--action-disabled-fg:var(--neutral-500);
+
+/* ---- Gradients (optional, hero + highlight use only) ---- */
+--gradient-brand:linear-gradient(135deg,#0F1F3D 0%,#1A7F8F 100%); /* @kind color */
+--gradient-accent:linear-gradient(135deg,#FFB703 0%,#FFD166 100%); /* @kind color */
+--gradient-scrim:linear-gradient(180deg,rgba(15,31,61,0) 0%,rgba(15,31,61,.86) 100%); /* @kind color */
+}

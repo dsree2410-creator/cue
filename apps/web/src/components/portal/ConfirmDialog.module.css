@@ -1,0 +1,65 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 31, 61, 0.55);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 24px;
+  z-index: 40;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 480px;
+  background: #fff;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px rgba(6, 14, 30, 0.4);
+  overflow: hidden;
+}
+
+.head {
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--surface-page);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: 22px;
+  margin: 0;
+  color: var(--cue-navy);
+}
+
+.body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.message {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: #1b2536;
+}
+
+.footer {
+  padding: 18px 24px;
+  border-top: 1px solid var(--surface-page);
+  background: var(--surface-page);
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--danger-700);
+  font-weight: 600;
+}

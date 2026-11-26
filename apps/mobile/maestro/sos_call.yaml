@@ -1,0 +1,19 @@
+# Maestro E2E flow (Section 12 / Task 31) — Emergency call from Home. M6:
+# a 2000ms hold arms a 3-second countdown that calls automatically once it
+# reaches zero, no further holding required. Not executed in this sandbox
+# — see onboarding.yaml's header comment for why.
+appId: com.cue.app
+---
+- launchApp
+- tapOn: "Emergency call"
+- assertVisible: "Hold to call Priya"
+
+# Hold past the 2000ms arm threshold, then release — the countdown that
+# follows ticks down on its own.
+- longPressOn:
+    id: "sos-target"
+    duration: 2200
+- assertVisible: "Calling Priya in"
+- extendedWaitUntil:
+    visible: "Calling now."
+    timeout: 4000
