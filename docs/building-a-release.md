@@ -45,3 +45,13 @@ APK builds but stops at launch with "Missing required environment variable".
   Never delete it.
 - The APK is built for 64-bit ARM phones only (`arm64-v8a`), like the
   development build: the glasses-camera library ships only that.
+
+## Known issue fixed (2026-11-26)
+
+The first production build failed in Gradle's `createBundleReleaseJsAndAssets`
+step (the release build bundles the JavaScript itself; development builds load
+it from Metro, so they never run this): `Cannot find module 'babel-preset-expo'`.
+`babel.config.js` names that preset, but it was only an indirect dependency
+(through `expo`), so it wasn't always findable. It is now a direct devDependency
+of `apps/mobile` (`~57.0.12`, the version Expo SDK 57 uses). Reproduced and
+checked locally: the release bundle builds with it.
