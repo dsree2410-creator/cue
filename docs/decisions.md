@@ -597,6 +597,8 @@ status line (new copy, listed in the Phase 3 report's "Design Gaps and Adaptatio
 the design's copy and re-flagged here rather than resolved, since it's a marketing/product call
 outside a single phase's scope.
 
+
+**Update 2026-11-26 (owner):** the line now reads "Free. Android only." The app needs an account, so "No account needed to try" was untrue.
 ## W8 — Prototype bugs
 
 **Decision:** Corrected while building the website (Task 37) against the actual template source
