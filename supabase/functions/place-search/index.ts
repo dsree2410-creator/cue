@@ -8,7 +8,7 @@
 // POST { query: string, near?: {latitude, longitude} }
 // → 200 { places: [{ id, name, address, latitude, longitude }] } (at most 5)
 // → 4xx/5xx { error: { code, message } }, code one of: unauthenticated,
-//   invalid_input, not_configured, unavailable.
+//   invalid_input, not_configured, rate_limited, unavailable.
 
 const SEARCH_URL = "https://places.googleapis.com/v1/places:searchText";
 const FIELD_MASK = "places.id,places.displayName,places.shortFormattedAddress,places.formattedAddress,places.location";
@@ -61,6 +61,25 @@ async function requireUser(req: Request, fetchFn: typeof fetch): Promise<void> {
   if (!user?.id) throw new HttpError(401, "unauthenticated", "Invalid or expired session.");
 }
 
+/** Security audit (2026-11-26): every call takes one unit of the caller's
+ * Google quota first (public.consume_api_quota: per user per hour and day,
+ * and for all users per day), so one account can't run up the Google bill. */
+async function consumeQuota(req: Request, fetchFn: typeof fetch, kind: "place_search" | "walking_route"): Promise<void> {
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const res = await fetchFn(`${url}/rest/v1/rpc/consume_api_quota`, {
+    method: "POST",
+    headers: { Authorization: req.headers.get("Authorization")!, apikey: anon, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_kind: kind }),
+  });
+  if (res.ok) return;
+  const text = await res.text();
+  if (res.status === 429) throw new HttpError(429, "rate_limited", "Too many requests. Try again later.");
+  if (res.status === 401 || res.status === 403) throw new HttpError(401, "unauthenticated", "Invalid or expired session.");
+  console.error("Quota check failed", res.status, text);
+  throw new HttpError(503, "unavailable", "Try again in a moment.");
+}
+
 interface GooglePlace {
   id?: string;
   displayName?: { text?: string };
@@ -88,6 +107,7 @@ export async function handler(req: Request, fetchFn: typeof fetch = fetch): Prom
 
     const key = Deno.env.get("GOOGLE_MAPS_API_KEY");
     if (!key) throw new HttpError(503, "not_configured", "Place search is not set up.");
+    await consumeQuota(req, fetchFn, "place_search");
 
     const res = await fetchFn(SEARCH_URL, {
       method: "POST",

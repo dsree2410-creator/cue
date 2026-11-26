@@ -16,12 +16,13 @@ function req(body: unknown, auth = "Bearer user-jwt"): Request {
 }
 
 /** Fake network: the auth check, then Google. */
-function fakeFetch(google: () => Response, userOk = true) {
+function fakeFetch(google: () => Response, userOk = true, quota: () => Response = () => new Response(null, { status: 204 })) {
   const calls: { url: string; init?: RequestInit }[] = [];
   const fn = ((input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     calls.push({ url, init });
     if (url.endsWith("/auth/v1/user")) return Promise.resolve(userOk ? Response.json({ id: "u1" }) : new Response("no", { status: 401 }));
+    if (url.endsWith("/rest/v1/rpc/consume_api_quota")) return Promise.resolve(quota());
     return Promise.resolve(google());
   }) as typeof fetch;
   return { fn, calls };
@@ -62,7 +63,7 @@ Deno.test("returns a trimmed walking route", async () => {
     warnings: [],
     steps: [{ instruction: "Head north on Road No. 12", maneuver: "DEPART", distanceMeters: 200, polyline: "s1", start: A, end: B }],
   });
-  const google = calls[1]!;
+  const google = calls.at(-1)!;
   const sent = JSON.parse(String(google.init!.body));
   assertEquals(sent.travelMode, "WALK");
   assertEquals((google.init!.headers as Record<string, string>)["X-Goog-Api-Key"], "k");
@@ -100,4 +101,12 @@ Deno.test("no_route when Google finds none", async () => {
   const { fn } = fakeFetch(() => Response.json({}));
   const res = await handler(req({ origin: A, destination: B }), fn);
   assertEquals([res.status, (await res.json()).error.code], [404, "no_route"]);
+});
+
+Deno.test("rate_limited (429) when the caller's quota is used up, without calling Google", async () => {
+  Deno.env.set("GOOGLE_MAPS_API_KEY", "k");
+  const { fn, calls } = fakeFetch(() => Response.json(GOOGLE_OK), true, () => Response.json({ code: "PT429", message: "rate_limited" }, { status: 429 }));
+  const res = await handler(req({ origin: A, destination: B }), fn);
+  assertEquals([res.status, (await res.json()).error.code], [429, "rate_limited"]);
+  assertEquals(calls.some((c) => c.url.includes("googleapis")), false);
 });

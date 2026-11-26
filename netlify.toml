@@ -1,0 +1,28 @@
+# Netlify build for the public website and super-admin portal (apps/web).
+# Security audit, 2026-11-26. Not yet tried on Netlify (no Cue site exists
+# there yet): check the first deploy log.
+#
+# Environment variables to set in Netlify (Site configuration → Environment
+# variables), all read only on the server:
+#   SUPABASE_URL, SUPABASE_ANON_KEY  public by design (they ship inside the
+#                                    app too). Do NOT tick "Contains secret
+#                                    values" for them.
+#   ADMIN_PORTAL_URL                 e.g. https://<site>/super-admin
+# Never add SUPABASE_SERVICE_ROLE_KEY: the website doesn't use it.
+#
+# Netlify's secret scanning stays on. Its smart detection may flag the anon
+# key, which is written in docs/hosted-setup.md. The anon key is public, so
+# the right fix is to list that one value in SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES,
+# not to turn scanning off.
+
+[build]
+  base = "apps/web"
+  command = "pnpm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # The workspace install would otherwise download the Android app's ~150 MB
+  # on-device ML libraries (react-native-executorch postinstall); the website
+  # doesn't use them.
+  RNET_SKIP_DOWNLOAD = "1"
