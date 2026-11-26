@@ -102,6 +102,6 @@ describe("apkFileNameFor / apkObjectKeyFor / downloadLinkFor", () => {
   });
 
   it("builds the public download link shown in the design", () => {
-    expect(downloadLinkFor("2.4.0", 240)).toBe("https://releases.cue.app/android/cue-2.4.0-240.apk");
+    expect(downloadLinkFor("2.4.0", 240)).toBe("https://cue-navigation.netlify.app/android/cue-2.4.0-240.apk");
   });
 });

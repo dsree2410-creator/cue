@@ -14,7 +14,7 @@ export type UpdateScenario = "none" | "optional" | "mandatory" | "skipped-mandat
  */
 export class MockUpdateService implements UpdateService {
   scenario: UpdateScenario = "none";
-  downloadUrl = "https://releases.cue.app/android/cue-1.1.0-10100.apk";
+  downloadUrl = "https://cue-navigation.netlify.app/android/cue-1.1.0-10100.apk";
 
   async getUpdateStatus(installedVersionCode: number): Promise<UpdateStatus> {
     if (this.scenario === "check-fails") {

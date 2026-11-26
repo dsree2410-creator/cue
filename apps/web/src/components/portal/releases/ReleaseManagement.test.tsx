@@ -82,7 +82,7 @@ describe("ReleaseManagement", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
 
-    expect(writeTextMock).toHaveBeenCalledWith("https://releases.cue.app/android/cue-2.4.0-240.apk");
+    expect(writeTextMock).toHaveBeenCalledWith("https://cue-navigation.netlify.app/android/cue-2.4.0-240.apk");
     expect(await screen.findByRole("button", { name: "Copied!" })).toBeInTheDocument();
   });
 
