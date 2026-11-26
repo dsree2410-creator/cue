@@ -1,6 +1,6 @@
 .features {
-  padding: 8px 24px 72px;
-  background: var(--surface-page);
+  padding: 72px 24px;
+  background: var(--site-bg);
 }
 
 .inner {
@@ -17,7 +17,7 @@
   line-height: 1.15;
   letter-spacing: -0.01em;
   margin: 0;
-  color: var(--cue-navy);
+  color: var(--site-heading);
 }
 
 .grid {
@@ -37,8 +37,8 @@
 }
 
 .card {
-  background: #fff;
-  border: 1px solid var(--border-subtle);
+  background: var(--site-card);
+  border: 1px solid var(--site-border);
   border-radius: var(--radius-lg);
   padding: 24px;
   display: flex;
@@ -60,14 +60,14 @@
   font-family: var(--font-primary);
   font-size: 23px;
   margin: 0;
-  color: var(--cue-navy);
+  color: var(--site-heading);
   letter-spacing: -0.01em;
 }
 
 .cardBody {
   margin: 0;
   font-size: 17px;
-  color: #3a4a63;
+  color: var(--site-muted);
 }
 
 .visual {
@@ -81,7 +81,7 @@
 
 /* Obstacle detection card */
 .obstacleVisual {
-  background: var(--cue-navy);
+  background: var(--site-bg);
   justify-content: space-between;
 }
 .obstacleBars {
@@ -131,8 +131,8 @@
 
 /* Location awareness card */
 .locationVisual {
-  background: var(--surface-page);
-  border: 1px solid var(--border-subtle);
+  background: var(--site-bg);
+  border: 1px solid var(--site-border);
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
@@ -143,14 +143,14 @@
   gap: 10px;
   font-size: 15px;
   font-weight: 700;
-  color: var(--cue-navy);
+  color: var(--site-heading);
 }
 .locationList {
   display: flex;
   flex-direction: column;
   gap: 8px;
   font-size: 14px;
-  color: #3a4a63;
+  color: var(--site-muted);
 }
 .locationRow {
   display: flex;

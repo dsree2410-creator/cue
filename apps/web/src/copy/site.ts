@@ -41,22 +41,23 @@ export const siteCopy = {
     cards: [
       {
         icon: "scan-eye",
-        iconBg: "#E8EDF6",
+        // Solid palette discs on the navy cards (2026-11-26 dark website).
+        iconBg: "#FFB703",
         iconColor: "#0F1F3D",
         title: "Obstacle Detection",
         body: "Detects obstacles in your path and gives an audio alert before you reach them.",
       },
       {
         icon: "volume-2",
-        iconBg: "#E0F0F2",
-        iconColor: "#0F5B67",
+        iconBg: "#1A7F8F",
+        iconColor: "#FFFFFF",
         title: "Voice Alerts",
         body: "Clear voice instructions about detected obstacles and the direction they are in.",
       },
       {
         icon: "map-pin",
-        iconBg: "#FFF2D4",
-        iconColor: "#0F1F3D",
+        iconBg: "#0B172E",
+        iconColor: "#FFB703",
         title: "Location Awareness",
         body: "Helps you understand where you are and navigate unfamiliar places.",
       },

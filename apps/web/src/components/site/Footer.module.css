@@ -3,6 +3,8 @@
      the closest token (--navy-800: #0B172E) and used as-is for pixel
      fidelity rather than substituting the near-but-not-exact token. */
   background: #0b1730;
+  /* The page above is now navy too: a hairline keeps the footer distinct. */
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
   color: #c7d3e4;
   padding: 48px 24px;
 }

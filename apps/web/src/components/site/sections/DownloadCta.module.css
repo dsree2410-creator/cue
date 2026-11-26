@@ -1,6 +1,6 @@
 .download {
   padding: 72px 24px;
-  background: var(--surface-page);
+  background: var(--site-bg);
 }
 
 .inner {
@@ -19,14 +19,14 @@
   line-height: 1.15;
   letter-spacing: -0.01em;
   margin: 0;
-  color: var(--cue-navy);
+  color: var(--site-heading);
 }
 
 .body {
   margin: 0;
   font-size: 18px;
   line-height: 1.6;
-  color: #3a4a63;
+  color: var(--site-muted);
   max-width: 56ch;
 }
 
@@ -52,26 +52,28 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--surface-muted, #eef2f8);
+  background: var(--site-card);
+  border: 1px solid var(--site-border);
   border-radius: 999px;
   padding: 8px 16px;
   font-size: 14px;
   font-weight: 700;
-  color: var(--cue-navy);
+  color: var(--site-heading);
 }
 
 .finePrint {
   margin: 0;
   font-size: 14px;
-  color: #5a6b85;
+  color: var(--site-muted);
 }
 
 .unavailable {
   margin: 0;
   font-size: 17px;
   font-weight: 600;
-  color: var(--cue-navy);
-  background: var(--surface-muted, #eef2f8);
+  color: var(--site-heading);
+  background: var(--site-card);
+  border: 1px solid var(--site-border);
   border-radius: var(--radius-md);
   padding: 16px 24px;
 }

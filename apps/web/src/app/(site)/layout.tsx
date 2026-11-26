@@ -11,13 +11,13 @@ import styles from "./layout.module.css";
  * one Next.js app but never one chrome. */
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
-    <>
+    <div className={styles.site}>
       <a href="#main" className={styles.skipLink}>
         {siteCopy.skipLink}
       </a>
       <Header />
       <main id="main">{children}</main>
       <Footer />
-    </>
+    </div>
   );
 }
