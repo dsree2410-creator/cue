@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { apkFileNameFor } from "@cue/shared";
 import { Button } from "@/components/ds/Button";
 import { IconButton } from "@/components/ds/IconButton";
 import { Icon } from "@/components/ds/Icon";
@@ -105,7 +106,10 @@ export function AddReleaseModal({ onClose }: { onClose: () => void }) {
       versionCode,
       releaseNotes,
       isMandatory: mandatory,
-      apkFileName: file.name,
+      // The standard name, not whatever the uploaded file is called (EAS
+      // names it application-<build id>.apk): the website's /android/<file>
+      // link and the downloaded file's name both use cue-<version>-<code>.apk.
+      apkFileName: apkFileNameFor(versionName, versionCode),
       apkSizeBytes: file.size,
     });
     if (draftResult.error || !draftResult.release || !draftResult.uploadUrl) {
