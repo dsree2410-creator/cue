@@ -53,11 +53,10 @@ refresh_token_reuse_interval = 10
 enable_signup = true
 enable_anonymous_sign_ins = false
 minimum_password_length = 8
-# D13: closest available policy to "8+ characters and a number" is a character-class requirement.
-# Supabase only offers whole-class options (letters+digits, or lower+upper+digits+symbols), not
-# "digits only" on top of length. We use letters_digits, which is slightly stricter than the
-# design (also requires a letter). Documented in docs/decisions.md under D13.
-password_requirements = "letters_digits"
+# D13, updated 2026-11-26 (owner's choice): the hosted project requires lowercase and uppercase
+# letters and digits, 8+ characters; the app's checklist, the portal and packages/shared's
+# passwordSchema check the same rule. Documented in docs/decisions.md under D13.
+password_requirements = "lower_upper_letters_digits"
 
 [auth.email]
 enable_signup = true

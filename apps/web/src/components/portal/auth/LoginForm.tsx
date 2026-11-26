@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ds/Button";
 import { Checkbox } from "@/components/ds/Checkbox";
 import { Input } from "@/components/ds/Input";
+import { PasswordInput } from "@/components/ds/PasswordInput";
 import { StatusAlert } from "@/components/ds/StatusAlert";
 import { signInAction, type SignInState } from "@/app/super-admin/(auth)/actions";
 import styles from "./AuthForm.module.css";
@@ -26,7 +27,7 @@ export function LoginForm({ next }: { next: string }) {
       <input type="hidden" name="next" value={next} />
 
       <Input label="Work email" name="email" type="email" placeholder="you@cue.app" autoComplete="username" required />
-      <Input label="Password" name="password" type="password" placeholder="••••••••" autoComplete="current-password" required />
+      <PasswordInput label="Password" name="password" placeholder="••••••••" autoComplete="current-password" required />
 
       <div className={styles.row}>
         <Checkbox name="remember" label="Keep me signed in" checked={remember} onChange={setRemember} />

@@ -2,7 +2,7 @@
 
 import { useActionState, useState, type FormEvent } from "react";
 import { Button } from "@/components/ds/Button";
-import { Input } from "@/components/ds/Input";
+import { PasswordInput } from "@/components/ds/PasswordInput";
 import { StatusAlert } from "@/components/ds/StatusAlert";
 import { resetPasswordAction, type ResetPasswordState } from "@/app/super-admin/(auth)/actions";
 import styles from "./AuthForm.module.css";
@@ -36,19 +36,18 @@ export function ResetPasswordForm() {
         <p className={styles.subtitle}>Set a new password for your Cue admin account.</p>
       </div>
 
-      <Input
+      <PasswordInput
         label="New password"
         name="password"
-        type="password"
         placeholder="At least 8 characters"
+        hint="8+ characters with a capital letter, a lowercase letter and a number."
         autoComplete="new-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         required
       />
-      <Input
+      <PasswordInput
         label="Confirm new password"
-        type="password"
         placeholder="Type it again"
         autoComplete="new-password"
         value={confirm}

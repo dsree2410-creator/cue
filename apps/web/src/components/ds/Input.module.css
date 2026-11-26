@@ -50,3 +50,28 @@
 .description.hasError {
   color: var(--text-danger);
 }
+
+/* PasswordInput's show/hide button (2026-11-26). */
+.reveal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  margin-right: calc(-1 * var(--space-3));
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: var(--neutral-500);
+  cursor: pointer;
+}
+
+.reveal:hover {
+  color: var(--text-heading);
+}
+
+.reveal:focus-visible {
+  outline: 3px solid var(--cue-teal);
+  outline-offset: -3px;
+}
