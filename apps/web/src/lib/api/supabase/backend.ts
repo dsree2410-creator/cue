@@ -89,7 +89,15 @@ export class SupabaseAdminBackend implements AdminApi, AuthApi, PublicApi {
     const client = await createSupabaseServerClient();
     const { error } = await client.auth.updateUser({ password: newPassword });
     if (error) {
-      throw new ApiError(400, "invalid_token", "This reset link is invalid or has expired.");
+      // 2026-11-26: say what's actually wrong. Supabase's password rule is
+      // a project setting, so its own wording of the rule is shown.
+      if (error.code === "weak_password") {
+        throw new ApiError(400, "weak_password", `This password isn't strong enough. ${error.message}`);
+      }
+      if (error.code === "same_password") {
+        throw new ApiError(400, "same_password", "Choose a password that's different from your current one.");
+      }
+      throw new ApiError(400, "invalid_token", "This reset link or code is invalid or has expired. Start again from Forgot password.");
     }
   }
 

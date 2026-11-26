@@ -14,10 +14,10 @@ import {
 
 describe("passwordSchema", () => {
   it("accepts 8+ chars with a number", () => {
-    expect(passwordSchema.safeParse("password1").success).toBe(true);
+    expect(passwordSchema.safeParse("Password1").success).toBe(true);
   });
   it("rejects passwords shorter than 8 characters", () => {
-    expect(passwordSchema.safeParse("pass1").success).toBe(false);
+    expect(passwordSchema.safeParse("Pass1").success).toBe(false);
   });
   it("rejects passwords with no digit", () => {
     expect(passwordSchema.safeParse("passwordonly").success).toBe(false);
@@ -29,7 +29,7 @@ describe("signUpInputSchema", () => {
     const result = signUpInputSchema.safeParse({
       fullName: "  Alice  ",
       email: "Alice@Example.com",
-      password: "password1",
+      password: "Password1",
       termsAccepted: true,
     });
     expect(result.success).toBe(true);
@@ -43,7 +43,7 @@ describe("signUpInputSchema", () => {
     const result = signUpInputSchema.safeParse({
       fullName: "Alice",
       email: "alice@example.com",
-      password: "password1",
+      password: "Password1",
       termsAccepted: false,
     });
     expect(result.success).toBe(false);
@@ -161,7 +161,10 @@ describe("adminForgotPasswordInputSchema", () => {
 describe("adminResetPasswordInputSchema", () => {
   it("applies the same strength rule as signup", () => {
     expect(adminResetPasswordInputSchema.safeParse({ password: "short" }).success).toBe(false);
-    expect(adminResetPasswordInputSchema.safeParse({ password: "password1" }).success).toBe(true);
+    expect(adminResetPasswordInputSchema.safeParse({ password: "Password1" }).success).toBe(true);
+    // Supabase's live rule also needs a capital and a lowercase letter.
+    expect(adminResetPasswordInputSchema.safeParse({ password: "password1" }).success).toBe(false);
+    expect(adminResetPasswordInputSchema.safeParse({ password: "PASSWORD1" }).success).toBe(false);
   });
 });
 

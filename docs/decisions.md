@@ -168,6 +168,15 @@ require a letter), so no design-compliant password is ever rejected by this poli
 rejects passwords Cue's own design already disallows implicitly (all-digit passwords), which is
 actually a security improvement. Minimum length is set to 8, matching the design exactly.
 
+
+**Update 2026-11-26 (owner's choice):** the hosted project's policy is
+"lowercase, uppercase letters and digits" (8+ characters), and that is now
+the rule everywhere: `packages/shared` `passwordSchema` (portal, invite
+acceptance), the app's sign-up and reset checklists (separate lowercase and
+capital-letter rows), and `supabase/config.toml`
+(`lower_upper_letters_digits`). Before this, the app's checklist could go
+all green for a password the server then refused.
+
 ## D14 — Android identity
 
 **Decision:** Android `applicationId` = **`com.cue.app`** (confirmed by product owner). Recorded

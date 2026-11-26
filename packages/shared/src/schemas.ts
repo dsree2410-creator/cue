@@ -5,12 +5,14 @@
 import { z } from "zod";
 
 // D13: Supabase's own password policy is enforced server-side (see
-// docs/decisions.md). This schema mirrors the design's stated client-side
-// rule ("8+ characters and a number") so the app can validate before
-// submitting.
+// docs/decisions.md). Since 2026-11-26 (owner's choice) that policy is
+// "lowercase, uppercase letters and digits", 8+ characters; this schema
+// mirrors it so forms can say what's missing before submitting.
 export const passwordSchema = z
   .string()
   .min(8, "Password must be at least 8 characters long.")
+  .regex(/[a-z]/, "Password must contain a lowercase letter.")
+  .regex(/[A-Z]/, "Password must contain an uppercase letter.")
   .regex(/[0-9]/, "Password must contain at least one number.");
 
 export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address.");

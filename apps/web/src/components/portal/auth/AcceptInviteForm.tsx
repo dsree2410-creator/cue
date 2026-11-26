@@ -2,7 +2,7 @@
 
 import { useActionState, useState, type FormEvent } from "react";
 import { Button } from "@/components/ds/Button";
-import { Input } from "@/components/ds/Input";
+import { PasswordInput } from "@/components/ds/PasswordInput";
 import { StatusAlert } from "@/components/ds/StatusAlert";
 import { acceptInviteAction, type AcceptInviteState } from "@/app/super-admin/(auth)/actions";
 import styles from "./AuthForm.module.css";
@@ -35,19 +35,18 @@ export function AcceptInviteForm({ token }: { token: string }) {
 
       <input type="hidden" name="token" value={token} />
 
-      <Input
+      <PasswordInput
         label="New password"
         name="password"
-        type="password"
         placeholder="At least 8 characters"
+        hint="8+ characters with a capital letter, a lowercase letter and a number."
         autoComplete="new-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         required
       />
-      <Input
+      <PasswordInput
         label="Confirm new password"
-        type="password"
         placeholder="Type it again"
         autoComplete="new-password"
         value={confirm}

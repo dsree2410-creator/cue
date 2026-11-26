@@ -7,7 +7,7 @@
 // silently requires a letter.
 
 export interface PasswordRule {
-  key: "length" | "number" | "letter" | "match";
+  key: "length" | "number" | "lowercase" | "uppercase" | "match";
   text: string;
   test: (password: string, confirm?: string) => boolean;
 }
@@ -15,7 +15,8 @@ export interface PasswordRule {
 export const passwordRules = {
   length: { key: "length", text: "At least 8 characters", test: (pw: string) => pw.length >= 8 } as PasswordRule,
   number: { key: "number", text: "Contains a number", test: (pw: string) => /\d/.test(pw) } as PasswordRule,
-  letter: { key: "letter", text: "Contains a letter", test: (pw: string) => /[a-zA-Z]/.test(pw) } as PasswordRule,
+  lowercase: { key: "lowercase", text: "Contains a lowercase letter", test: (pw: string) => /[a-z]/.test(pw) } as PasswordRule,
+  uppercase: { key: "uppercase", text: "Contains a capital letter", test: (pw: string) => /[A-Z]/.test(pw) } as PasswordRule,
   match: {
     key: "match",
     text: "Both passwords match",
@@ -23,10 +24,13 @@ export const passwordRules = {
   } as PasswordRule,
 };
 
-// Signup (screen 2): length, number, letter — matches the source's order,
-// with the M16 row appended.
-export const signupPasswordRules: PasswordRule[] = [passwordRules.length, passwordRules.number, passwordRules.letter];
+// 2026-11-26: the live Supabase policy is "lowercase, uppercase letters and
+// digits" (owner's choice), so the single "Contains a letter" row became a
+// lowercase row and a capital-letter row. A checklist that went all green
+// for "walking22" while the server refused it was the bug this fixes.
+// Signup (screen 2): length, number, lowercase, capital.
+export const signupPasswordRules: PasswordRule[] = [passwordRules.length, passwordRules.number, passwordRules.lowercase, passwordRules.uppercase];
 
-// Reset / change password (screen 6): the same three, plus the
+// Reset / change password (screen 6): the same four, plus the
 // confirm-password match check.
-export const resetPasswordRules: PasswordRule[] = [passwordRules.length, passwordRules.number, passwordRules.letter, passwordRules.match];
+export const resetPasswordRules: PasswordRule[] = [passwordRules.length, passwordRules.number, passwordRules.lowercase, passwordRules.uppercase, passwordRules.match];
