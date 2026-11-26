@@ -59,7 +59,7 @@ describe("UpdateOptionalScreen", () => {
     await fireEvent.press(screen.getByText(updateCopy.optional.updateNow));
 
     await waitFor(() => expect(installSpy).toHaveBeenCalledWith("file:///cache/cue-update.apk"));
-    expect(downloadSpy).toHaveBeenCalledWith("https://releases.cue.app/android/cue-1.1.0-10100.apk", expect.objectContaining({ expectedSizeBytes: 40265318 }));
+    expect(downloadSpy).toHaveBeenCalledWith("https://cue-navigation.netlify.app/android/cue-1.1.0-10100.apk", expect.objectContaining({ expectedSizeBytes: 40265318 }));
     expect(canInstallSpy).toHaveBeenCalled();
   });
 

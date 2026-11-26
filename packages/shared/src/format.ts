@@ -32,12 +32,18 @@ export function apkObjectKeyFor(versionName: string, versionCode: number): strin
   return `android/releases/${versionCode}/${apkFileNameFor(versionName, versionCode)}`;
 }
 
-// D15: releases.cue.app is a placeholder until the domain is confirmed and
-// mapped in front of the release-download Edge Function.
+// D15: the public download address. 2026-11-26: the website (Netlify)
+// serves /android/<file> itself (apps/web/src/app/android/[file]/route.ts,
+// in front of the release-download Edge Function), so links point there.
+// The placeholder releases.cue.app never existed. The app's updater uses
+// this too, so if the site moves to its own domain, change it here AND
+// ship an app update before the old address goes away.
+export const DOWNLOAD_HOST = "cue-navigation.netlify.app";
+
 export function downloadLinkFor(
   versionName: string,
   versionCode: number,
-  host = "releases.cue.app",
+  host = DOWNLOAD_HOST,
 ): string {
   return `https://${host}/android/${apkFileNameFor(versionName, versionCode)}`;
 }
