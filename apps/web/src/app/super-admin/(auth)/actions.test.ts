@@ -14,6 +14,7 @@ const authApiMock = {
   getUser: vi.fn(),
   resetPasswordForEmail: vi.fn(),
   updatePasswordWithRecoveryToken: vi.fn(),
+  verifyRecoveryCode: vi.fn(),
   acceptInvite: vi.fn(),
   restoreSession: vi.fn(),
 };
@@ -31,7 +32,7 @@ vi.mock("next/navigation", () => ({
   redirect: (path: string) => redirectSpy(path),
 }));
 
-const { signInAction, forgotPasswordAction, resetPasswordAction, acceptInviteAction, signOutAction } = await import("./actions");
+const { signInAction, forgotPasswordAction, verifyRecoveryCodeAction, resetPasswordAction, acceptInviteAction, signOutAction } = await import("./actions");
 
 function formData(fields: Record<string, string>): FormData {
   const fd = new FormData();
@@ -101,6 +102,26 @@ describe("forgotPasswordAction", () => {
     expect(state.sent).toBe(false);
     expect(state.error).toBeTruthy();
     expect(authApiMock.resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("verifyRecoveryCodeAction", () => {
+  it("continues to the new-password page for a correct code", async () => {
+    authApiMock.verifyRecoveryCode.mockResolvedValueOnce(undefined);
+    await expect(verifyRecoveryCodeAction({}, formData({ email: "amara@cue.app", code: "123 456" }))).rejects.toThrow("REDIRECT:/super-admin/reset-password");
+    expect(authApiMock.verifyRecoveryCode).toHaveBeenCalledWith("amara@cue.app", "123456");
+  });
+
+  it("shows the backend's error for a wrong or expired code", async () => {
+    authApiMock.verifyRecoveryCode.mockRejectedValueOnce(new ApiError(400, "invalid_code", "That code is incorrect or has expired."));
+    const state = await verifyRecoveryCodeAction({}, formData({ email: "amara@cue.app", code: "000000" }));
+    expect(state.error).toBe("That code is incorrect or has expired.");
+  });
+
+  it("rejects a code that isn't 6+ digits, without calling authApi", async () => {
+    const state = await verifyRecoveryCodeAction({}, formData({ email: "amara@cue.app", code: "12ab" }));
+    expect(state.error).toBeTruthy();
+    expect(authApiMock.verifyRecoveryCode).not.toHaveBeenCalled();
   });
 });
 

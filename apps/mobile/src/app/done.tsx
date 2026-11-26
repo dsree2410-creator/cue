@@ -20,7 +20,7 @@ export default function DoneScreen() {
       <StatusAlert tone="safe" title={authCopy.alertTitles.passwordChanged} detail={authCopy.passwordChangedDetail} chevron={false} />
 
       <Text style={{ fontFamily: typography.fontFamily.body, fontSize: typography.fontSize.body, lineHeight: typography.fontSize.body * 1.55, color: colors.text.body }}>
-        If you did not make this change, contact cue@gmail.com straight away.
+        If you did not make this change, contact cue213133@gmail.com straight away.
       </Text>
 
       <View style={{ marginTop: "auto" }}>

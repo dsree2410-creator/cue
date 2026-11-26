@@ -109,7 +109,7 @@ export const siteCopy = {
   footer: {
     tagline: "Cue is an AI-powered assistive system worn like glasses. It names what is ahead so you can decide where to move.",
     contactLabel: "Contact",
-    contactEmail: "cue@gmail.com",
+    contactEmail: "cue213133@gmail.com",
     legalLabel: "Legal",
     privacy: "Privacy Policy",
     terms: "Terms & Conditions",

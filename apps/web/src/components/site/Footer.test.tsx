@@ -11,7 +11,7 @@ describe("Footer", () => {
 
   it("links the contact email as a mailto", () => {
     render(<Footer />);
-    expect(screen.getByRole("link", { name: "cue@gmail.com" })).toHaveAttribute("href", "mailto:cue@gmail.com");
+    expect(screen.getByRole("link", { name: "cue213133@gmail.com" })).toHaveAttribute("href", "mailto:cue213133@gmail.com");
   });
 
   it("renders the copyright line", () => {

@@ -42,7 +42,7 @@ export function LoginForm({ next }: { next: string }) {
       </Button>
 
       <p className={styles.footNote}>
-        Access is limited to invited Cue team members. Contact <a href="mailto:cue@gmail.com">cue@gmail.com</a> for an invite.
+        Access is limited to invited Cue team members. Contact <a href="mailto:cue213133@gmail.com">cue213133@gmail.com</a> for an invite.
       </p>
     </form>
   );

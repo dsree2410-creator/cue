@@ -164,6 +164,11 @@ export class MockAdminBackend implements AdminApi, AuthApi, PublicApi {
     // shows the same "Reset link sent" confirmation either way (Section 7.1).
   }
 
+  async verifyRecoveryCode(_email: string, code: string): Promise<void> {
+    // Mock: "123456" is the one code that works, so both outcomes can be exercised.
+    if (code !== "123456") throw new ApiError(400, "invalid_code", "That code is incorrect or has expired.");
+  }
+
   async updatePasswordWithRecoveryToken(recoveryToken: string, _newPassword: string): Promise<void> {
     // Mock limitation: no real recovery-token issuance/verification exists
     // here (that's GoTrue's job) — any non-empty token is accepted so the
