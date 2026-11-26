@@ -93,6 +93,15 @@ export class SupabaseAdminBackend implements AdminApi, AuthApi, PublicApi {
     }
   }
 
+  async verifyRecoveryCode(email: string, code: string): Promise<void> {
+    // Supabase's built-in reset email carries a 6-digit code (the same one
+    // the app uses). Verifying it sets this request's session cookies, so
+    // the reset-password page that follows sees a signed-in identity.
+    const client = await createSupabaseServerClient();
+    const { error } = await client.auth.verifyOtp({ email, token: code, type: "recovery" });
+    if (error) throw new ApiError(400, "invalid_code", "That code is incorrect or has expired.");
+  }
+
   async acceptInvite(token: string, password: string): Promise<void> {
     // Public, token-based (Section 7.3 #6) — no signed-in session exists
     // yet, so this calls the Edge Function directly rather than through a

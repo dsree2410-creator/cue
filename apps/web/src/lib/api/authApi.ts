@@ -28,6 +28,11 @@ export interface AuthApi {
    * which (Section 7.1). */
   resetPasswordForEmail(email: string): Promise<void>;
   updatePasswordWithRecoveryToken(recoveryToken: string, newPassword: string): Promise<void>;
+  /** The 6-digit code from the reset email (2026-11-26): a correct,
+   * unexpired code signs this request in with a recovery session, after
+   * which updatePasswordWithRecoveryToken sets the new password. Throws
+   * ApiError(400, "invalid_code") otherwise. */
+  verifyRecoveryCode(email: string, code: string): Promise<void>;
   acceptInvite(token: string, password: string): Promise<void>;
   /** Phase 3's mock ran this on a userId its own hand-rolled, HMAC-signed
    * cookie (src/lib/session.ts, removed in Phase 4) proved came from a

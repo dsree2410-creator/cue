@@ -64,6 +64,28 @@ export async function forgotPasswordAction(_prev: ForgotPasswordState, formData:
   return { sent: true };
 }
 
+export interface VerifyRecoveryCodeState {
+  error?: string;
+}
+
+/** Step 2 of "Forgot password" (2026-11-26): the 6-digit code from the
+ * email. A correct code signs the request in for the reset, then the
+ * existing reset-password page sets the new password. */
+export async function verifyRecoveryCodeAction(_prev: VerifyRecoveryCodeState, formData: FormData): Promise<VerifyRecoveryCodeState> {
+  const email = adminForgotPasswordInputSchema.safeParse({ email: formData.get("email") });
+  const code = String(formData.get("code") ?? "").replace(/\s/g, "");
+  if (!email.success) return { error: "Enter your work email again." };
+  if (!/^\d{6,10}$/.test(code)) return { error: "Enter the code from the email (numbers only)." };
+
+  try {
+    await authApi.verifyRecoveryCode(email.data.email, code);
+  } catch (err) {
+    if (err instanceof ApiError) return { error: err.message };
+    throw err;
+  }
+  redirect("/super-admin/reset-password");
+}
+
 export interface ResetPasswordState {
   error?: string;
 }
