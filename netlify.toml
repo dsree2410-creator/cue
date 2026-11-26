@@ -26,3 +26,10 @@
   # on-device ML libraries (react-native-executorch postinstall); the website
   # doesn't use them.
   RNET_SKIP_DOWNLOAD = "1"
+
+# Netlify's Next.js adapter (OpenNext). Named explicitly because a site
+# created through the API doesn't get it attached automatically: without it
+# the first deploy uploaded the raw build and every page returned 404.
+# Not pinned: Netlify keeps it up to date.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
